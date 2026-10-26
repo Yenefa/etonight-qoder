@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+data/*.sqlite*
+android/.gradle/
+android/local.properties
+android/**/build/
+android/app/src/main/assets/public/
+playwright-report/
+test-results/
+*.log
+.env
+*.tsbuildinfo
+*.jks
+*.keystore

@@ -1,0 +1,7 @@
+node_modules
+android
+test-results
+__pycache__
+**/__pycache__
+.git
+data/*.sqlite*
