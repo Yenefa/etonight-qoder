@@ -10,6 +10,7 @@ android/**/build/
 android/app/src/main/assets/public/
 playwright-report/
 test-results/
+.tmp/
 *.log
 .env
 *.tsbuildinfo

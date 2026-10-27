@@ -43,7 +43,7 @@ async function pick(page: Page, vote: boolean) {
   const oldName = await page.locator(".swipe-card h2").innerText();
   await page
     .getByRole("button", {
-      name: vote ? "想吃这家" : "不想吃这家",
+      name: vote ? "想吃这家" : "不吃这家",
       exact: true,
     })
     .click();

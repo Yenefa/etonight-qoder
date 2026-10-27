@@ -15,12 +15,23 @@ export function storageRead<T>(key: string, fallback: T): T {
   }
 }
 export function storageWrite(key: string, value: unknown) {
-  localStorage.setItem(key, JSON.stringify(value));
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Private mode, disabled WebView storage or a full quota must not take the
+    // whole app down: the in-memory token still lets this tab keep working.
+  }
 }
 let token = storageRead("te-device", "");
 if (!token) {
   token = randomId();
   storageWrite("te-device", token);
+}
+// A rejected credential would otherwise be retried forever with the same value.
+export function resetDeviceToken() {
+  token = randomId();
+  storageWrite("te-device", token);
+  return token;
 }
 export function getEndpoint() {
   return storageRead("te-endpoint", "");

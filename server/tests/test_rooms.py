@@ -12,7 +12,7 @@ from pathlib import Path
 from server.core import Problem, RoomService
 from server.main import make_server
 
-CATALOG = json.loads((Path(__file__).resolve().parents[2] / 'data/restaurants.json').read_text())
+CATALOG = json.loads((Path(__file__).resolve().parents[2] / 'data/restaurants.json').read_text(encoding='utf-8'))
 
 
 class MatchingTests(unittest.TestCase):
