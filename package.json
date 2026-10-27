@@ -13,7 +13,8 @@
     "android:open": "cap open android",
     "prebuild": "node scripts/sync-catalog.mjs",
     "predev": "node scripts/sync-catalog.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:ingredients": "playwright test tests/ingredients.spec.ts tests/ingredients-engine.spec.ts"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

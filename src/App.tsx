@@ -48,6 +48,7 @@ import {
   navigationUrl,
   randomId,
   request,
+  resetDeviceToken,
   roomRequest,
   storageRead,
   storageWrite,
@@ -179,10 +180,18 @@ export default function App() {
     }
   }, [toast]);
   useEffect(() => {
-    fetch("/catalog.json")
-      .then((r) => r.json())
+    const controller = new AbortController();
+    fetch("/catalog.json", { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
       .then(setCatalog)
-      .catch(() => setError("美食图鉴加载失败，请重新打开"));
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setError("美食图鉴加载失败，请重新打开");
+      });
+    return () => controller.abort();
   }, []);
   useEffect(() => {
     if (connected) {
@@ -251,7 +260,18 @@ export default function App() {
             undefined,
             abort.signal,
           );
-          if (active) acceptRoom(response.room);
+          const next = response.room;
+          const current = roomRef.current;
+          // A slow response for a room the user already left must not reopen it,
+          // and an unchanged revision must not re-render the whole app every tick.
+          if (
+            active &&
+            next.code === saved.code &&
+            (!current ||
+              next.code !== current.code ||
+              next.revision !== current.revision)
+          )
+            acceptRoom(next);
         } else {
           const health = await request<{ service: string }>(
             "/api/health",
@@ -270,7 +290,14 @@ export default function App() {
         if (saved) {
           setRestoring(false);
           setNetworkError(err.message);
-          if ([403, 404, 410].includes(err.status)) {
+          if (err.status === 401) {
+            resetDeviceToken();
+            setSaved(null);
+            storageWrite("te-session", null);
+            setRoom(null);
+            roomRef.current = null;
+            notify("设备凭证已失效，已为你重新签发，请重新加入饭局");
+          } else if ([403, 404, 410].includes(err.status)) {
             setSaved(null);
             storageWrite("te-session", null);
             setRoom(null);
@@ -303,9 +330,11 @@ export default function App() {
         width: 200,
         margin: 1,
         color: { dark: "#322a25", light: "#ffffff" },
-      }).then((value) => {
-        if (active) setQr(value);
-      });
+      })
+        .then((value) => {
+          if (active) setQr(value);
+        })
+        .catch(() => {});
     return () => {
       active = false;
     };
@@ -580,7 +609,7 @@ export default function App() {
                         <img src="/emoji/1f345.svg" alt="" />
                         <img src="/emoji/1f969.svg" alt="" />
                         <img src="/emoji/1f35a.svg" alt="" />
-                        <span className="preview-entry-label">UI 预览</span>
+                        <span className="preview-entry-label">新玩法</span>
                       </div>
                       <strong>食材合成</strong>
                       <small>用喜欢的食材，碰点灵感</small>
@@ -789,6 +818,7 @@ export default function App() {
                 <button
                   key={item.id}
                   className={tab === item.id ? "active" : ""}
+                  aria-current={tab === item.id ? "page" : undefined}
                   onClick={() => {
                     setTab(item.id);
                     setCategory("全部");
@@ -817,9 +847,6 @@ export default function App() {
               setIngredientOpen(false);
               window.scrollTo({ top: 0 });
             }}
-            onPreviewAction={() =>
-              notify("这是 UI 预览，食材合成与推荐服务将在后续接入")
-            }
           />
         )}
         {room && (
@@ -956,13 +983,7 @@ export default function App() {
                       </button>
                     </div>
                   </div>
-                  <a
-                    className="invite-link"
-                    href={inviteUrl(room.code)}
-                    onClick={(e) => e.preventDefault()}
-                  >
-                    {inviteUrl(room.code)}
-                  </a>
+                  <span className="invite-link">{inviteUrl(room.code)}</span>
                 </section>
                 <button
                   className="filter-summary"
@@ -1044,7 +1065,7 @@ export default function App() {
                         }}
                         className={`vote-no ${voteDirection === -1 ? "is-deciding" : ""}`}
                         onClick={() => void choose(false)}
-                        aria-label="不想吃这家"
+                        aria-label="不吃这家"
                       >
                         <X size={37} strokeWidth={2.8} />
                         <span>不吃</span>
@@ -1643,7 +1664,7 @@ export default function App() {
                     <p>
                       <MapPin size={18} />
                       <span>
-                        当前 24
+                        当前 {catalog.length}
                         条餐饮都是示例，价格与区域仅演示；地址、距离与经纬度待实地核实。
                       </span>
                     </p>
@@ -1798,18 +1819,21 @@ function Sheet({
   onClose: () => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const titleId = useRef(`sheet-title-${Math.random().toString(36).slice(2)}`);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const scrollY = window.scrollY;
     const old = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const focus = setTimeout(
-      () =>
-        container.current
-          ?.querySelector<HTMLElement>("input,button,a")
-          ?.focus(),
-      50,
-    );
+    const focus = setTimeout(() => {
+      const root = container.current;
+      if (!root) return;
+      // Put the caret on the field people came here to fill in, not on Close.
+      const field = root.querySelector<HTMLElement>(
+        "input:not([type=hidden]),select,textarea",
+      );
+      (field ?? root.querySelector<HTMLElement>("button"))?.focus();
+    }, 50);
     function key(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
       if (e.key === "Tab" && container.current) {
@@ -1852,7 +1876,7 @@ function Sheet({
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId.current}
         ref={container}
         initial={{ y: 80 }}
         animate={{ y: 0 }}
@@ -1861,7 +1885,7 @@ function Sheet({
       >
         <div className="sheet-handle" />
         <div className="sheet-heading">
-          <h2>{title}</h2>
+          <h2 id={titleId.current}>{title}</h2>
           <button
             className="icon-button"
             aria-label="关闭弹窗"
