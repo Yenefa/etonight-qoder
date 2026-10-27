@@ -1,13 +1,9 @@
+import SwipeDeck, { SWIPE_FLIGHT_MS } from "./features/swipe/SwipeDeck";
+import MatchConfetti from "./features/swipe/MatchConfetti";
 import IngredientPage from "./features/ingredients/IngredientPage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  AnimatePresence,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -39,7 +35,7 @@ import {
   X,
 } from "lucide-react";
 import QRCode from "qrcode";
-import { Haptics, ImpactStyle } from "@capacitor/haptics";
+import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { Share } from "@capacitor/share";
 import { App as NativeApp } from "@capacitor/app";
 import type { Filters, Restaurant, Room } from "./types";
@@ -136,6 +132,14 @@ export default function App() {
   const [category, setCategory] = useState("全部");
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
+  const pendingVote = useRef<{
+    code: string;
+    round: number;
+    submitted: number;
+  } | null>(null);
+  const queuedRoom = useRef<Room | null>(null);
+  const celebrated = useRef("");
+  const reducedMotion = useReducedMotion();
   const [saved, setSaved] = useState(() =>
     storageRead<{ code: string; endpoint: string } | null>("te-session", null),
   );
@@ -208,6 +212,20 @@ export default function App() {
   const acceptRoom = useCallback((next: Room) => {
     const old = roomRef.current;
     if (old && next.code === old.code && next.revision < old.revision) return;
+    const pending = pendingVote.current;
+    if (
+      pending &&
+      next.code === pending.code &&
+      next.round === pending.round &&
+      next.me.submitted > pending.submitted &&
+      next.phase !== "closed"
+    ) {
+      if (!queuedRoom.current || next.revision >= queuedRoom.current.revision)
+        queuedRoom.current = next;
+      setConnected(true);
+      setNetworkError("");
+      return;
+    }
     roomRef.current = next;
     setRoom(next);
     setConnected(true);
@@ -312,6 +330,16 @@ export default function App() {
     };
   }, [modal, detail, tab, ingredientOpen]);
 
+  useEffect(() => {
+    if (!native || room?.phase !== "complete" || !room.result?.chosen) return;
+    const key = `${room.code}:${room.round}`;
+    if (celebrated.current === key) return;
+    celebrated.current = key;
+    void Haptics.notification({ type: NotificationType.Success }).catch(
+      () => {},
+    );
+  }, [room?.code, room?.round, room?.phase, room?.result?.chosen]);
+
   function favorite(id: string) {
     setFavorites((list) =>
       list.includes(id) ? list.filter((i) => i !== id) : [...list, id],
@@ -367,22 +395,44 @@ export default function App() {
     const restaurant = current.restaurants[current.me.submitted];
     if (!restaurant) return;
     await action(async () => {
+      pendingVote.current = {
+        code: current.code,
+        round: current.round,
+        submitted: current.me.submitted,
+      };
+      queuedRoom.current = null;
       setVoteDirection(vote ? 1 : -1);
-      await new Promise((resolve) => setTimeout(resolve, 170));
+      if (native)
+        void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+      let confirmed: Room | null = null;
       try {
-        const next = await roomRequest(`/api/rooms/${current.code}/choose`, {
-          round: current.round,
-          restaurantId: restaurant.id,
-          vote,
-        });
-        acceptRoom(next);
-        if (native)
-          void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+        [confirmed] = await Promise.all([
+          roomRequest(`/api/rooms/${current.code}/choose`, {
+            round: current.round,
+            restaurantId: restaurant.id,
+            vote,
+          }),
+          new Promise<void>((resolve) =>
+            setTimeout(resolve, reducedMotion ? 80 : SWIPE_FLIGHT_MS),
+          ),
+        ]);
       } finally {
+        pendingVote.current = null;
+        const latest = queuedRoom.current as Room | null;
+        queuedRoom.current = null;
+        if (confirmed || latest)
+          acceptRoom(
+            !confirmed
+              ? latest!
+              : latest && latest.revision > confirmed.revision
+                ? latest
+                : confirmed,
+          );
         setVoteDirection(null);
       }
     });
   }
+
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -436,7 +486,9 @@ export default function App() {
         </p>
         <span className="scribble">✳</span>
       </aside>
-      <div className="app-shell">
+      <div
+        className={`app-shell ${room?.phase === "choosing" ? "swipe-shell" : ""}`}
+      >
         {!room && !ingredientOpen && (
           <>
             <header className="home-header">
@@ -772,7 +824,9 @@ export default function App() {
         )}
         {room && (
           <>
-            <header className="room-header">
+            <header
+              className={`room-header ${room.phase === "choosing" ? "swipe-room-header" : ""}`}
+            >
               <button
                 className="icon-button"
                 aria-label="离开饭局"
@@ -788,15 +842,42 @@ export default function App() {
                       ? "我们的晚饭答案"
                       : room.phase === "closed"
                         ? "饭局已结束"
-                        : "和饭搭子一起选"}
+                        : "和好友一起选"}
                 </strong>
-                <span>
-                  饭局 {room.code} <i /> 第 {room.round} 轮
-                </span>
+                {room.phase === "choosing" ? (
+                  <span className="swipe-progress compact-count">
+                    <b>
+                      {Math.min(room.me.submitted + 1, room.restaurants.length)}
+                      <span> / {room.restaurants.length}</span>
+                    </b>
+                  </span>
+                ) : (
+                  <span>
+                    饭局 {room.code} <i /> 第 {room.round} 轮
+                  </span>
+                )}
               </div>
-              <div className="paired-avatars">
-                <Avatar />
-                <Avatar guest empty={!room.partner} />
+              <div
+                className={
+                  room.phase === "choosing"
+                    ? "participant-status"
+                    : "paired-avatars"
+                }
+              >
+                {room.phase === "choosing" ? (
+                  <>
+                    <div className="paired-avatars">
+                      <Avatar />
+                      <Avatar guest empty={!room.partner} />
+                    </div>
+                    <small>{room.memberCount}人已加入</small>
+                  </>
+                ) : (
+                  <>
+                    <Avatar />
+                    <Avatar guest empty={!room.partner} />
+                  </>
+                )}
               </div>
             </header>
             {networkError && (
@@ -940,62 +1021,64 @@ export default function App() {
 
             {room.phase === "choosing" && (
               <main className="swipe-main">
-                <div className="swipe-progress">
-                  <div>
-                    <b>
-                      {Math.min(room.me.submitted + 1, room.restaurants.length)}
-                      <span> / {room.restaurants.length}</span>
-                    </b>
-                    <span>
-                      {current ? "好好吃饭，认真心动" : "我的选择已全部送达"}
-                    </span>
-                  </div>
-                  <div className="progress-track">
-                    <i
-                      style={{
-                        width: `${(100 * room.me.submitted) / room.restaurants.length}%`,
-                      }}
-                    />
-                  </div>
-                </div>
                 {current ? (
                   <>
-                    <SwipeCard
-                      key={`${room.round}-${current.id}`}
-                      restaurant={current}
+                    <SwipeDeck
+                      restaurants={room.restaurants.slice(
+                        room.me.submitted,
+                        room.me.submitted + 3,
+                      )}
                       onChoose={choose}
                       busy={busy || !connected}
                       direction={voteDirection}
                       onDetail={() => setDetail(current)}
                     />
-                    <div className="swipe-instruction">
-                      <span>← 左滑不吃</span>
-                      <span>右滑想吃 →</span>
-                    </div>
                     <div className="vote-actions">
-                      <button
+                      <motion.button
                         disabled={busy || !connected}
-                        className="vote-no"
+                        whileTap={{ scale: 0.88, rotate: -6 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 520,
+                          damping: 22,
+                        }}
+                        className={`vote-no ${voteDirection === -1 ? "is-deciding" : ""}`}
                         onClick={() => void choose(false)}
                         aria-label="不想吃这家"
                       >
                         <X size={37} strokeWidth={2.8} />
-                        <span>下次吧</span>
-                      </button>
+                        <span>不吃</span>
+                      </motion.button>
                       <div className="vote-center">
-                        <span>FOLLOW YOUR</span>
-                        <b>胃觉</b>
+                        <svg
+                          className="swipe-arrows"
+                          viewBox="0 0 130 42"
+                          aria-hidden="true"
+                        >
+                          <path d="M25 35Q8 26 6 6M6 6L4 17M6 6L17 9M105 35Q122 26 124 6M124 6L113 9M124 6L126 17" />
+                        </svg>
+                        <b>
+                          左滑不吃
+                          <br />
+                          右滑想吃
+                        </b>
                         <small>{busy ? "正在保存…" : "选择只对自己可见"}</small>
                       </div>
-                      <button
+                      <motion.button
                         disabled={busy || !connected}
-                        className="vote-yes"
+                        whileTap={{ scale: 0.88, rotate: 6 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 520,
+                          damping: 22,
+                        }}
+                        className={`vote-yes ${voteDirection === 1 ? "is-deciding" : ""}`}
                         onClick={() => void choose(true)}
                         aria-label="想吃这家"
                       >
                         <Heart size={35} fill="currentColor" />
-                        <span>就想吃</span>
-                      </button>
+                        <span>想吃</span>
+                      </motion.button>
                     </div>
                     <div className="partner-progress">
                       <span className="live-dot" />
@@ -1005,6 +1088,7 @@ export default function App() {
                         <ShieldCheck size={12} />
                         彼此保密
                       </span>
+                      <span className="swipe-room-code">{room.code}</span>
                     </div>
                   </>
                 ) : (
@@ -1053,7 +1137,7 @@ export default function App() {
 
             {room.phase === "complete" && (
               <main className="result-main">
-                <Confetti active={!!chosen} />
+                <MatchConfetti active={!!chosen} />
                 <div className="result-head">
                   <span className="eyebrow">
                     {chosen
@@ -1086,8 +1170,14 @@ export default function App() {
                       <span>我们都想吃！</span>
                     </div>
                     <motion.section
-                      initial={{ y: 20, rotate: -3, opacity: 0 }}
-                      animate={{ y: 0, rotate: -2, opacity: 1 }}
+                      initial={{ y: 36, rotate: -6, scale: 0.92, opacity: 0 }}
+                      animate={{ y: 0, rotate: -2, scale: 1, opacity: 1 }}
+                      transition={{
+                        type: "spring",
+                        stiffness: 270,
+                        damping: 20,
+                        delay: 0.1,
+                      }}
                       className="winner-polaroid"
                     >
                       <div className="winner-image">
@@ -1483,7 +1573,7 @@ export default function App() {
                     {busy ? <Spinner /> : <Radio size={18} />}测试并保存连接
                   </button>
                   <p className="settings-footer">
-                    今晚吃啥 · v0.1.0 · 双人校园 Demo
+                    今晚吃啥 · v0.1.1 · 双人校园 Demo
                   </p>
                 </form>
               )}
@@ -1855,136 +1945,6 @@ function FilterControls({
         ))}
       </div>
       <p className="subtle">符合筛选的餐饮不足时，会使用全部符合条件的卡片。</p>
-    </div>
-  );
-}
-
-function SwipeCard({
-  restaurant,
-  onChoose,
-  busy,
-  direction,
-  onDetail,
-}: {
-  restaurant: Restaurant;
-  onChoose: (vote: boolean) => Promise<void>;
-  busy: boolean;
-  direction: number | null;
-  onDetail: () => void;
-}) {
-  const x = useMotionValue(0);
-  const rotate = useTransform(x, [-200, 200], [-16, 16]);
-  const yes = useTransform(x, [20, 100], [0, 1]);
-  const no = useTransform(x, [-100, -20], [1, 0]);
-  const reduced = useReducedMotion();
-  const dragging = useRef(false);
-  return (
-    <div className="card-stack">
-      <div className="stack-back back-two" />
-      <div className="stack-back back-one" />
-      <motion.article
-        className={`swipe-card ${busy ? "card-busy" : ""}`}
-        style={{ x, rotate }}
-        initial={reduced ? { opacity: 0 } : { y: 20, scale: 0.96, opacity: 0 }}
-        animate={{
-          y: 0,
-          x: direction === null ? 0 : direction * 550,
-          scale: 1,
-          opacity: direction === null ? 1 : 0,
-        }}
-        drag={busy ? false : "x"}
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.85}
-        onDragStart={() => {
-          dragging.current = true;
-        }}
-        onDragEnd={(_, info) => {
-          if (
-            !busy &&
-            (Math.abs(info.offset.x) > 75 || Math.abs(info.velocity.x) > 650)
-          )
-            void onChoose(
-              info.offset.x !== 0 ? info.offset.x > 0 : info.velocity.x > 0,
-            );
-          setTimeout(() => {
-            dragging.current = false;
-          }, 100);
-        }}
-        transition={{ type: "spring", stiffness: 270, damping: 25 }}
-      >
-        <div className="swipe-food-image">
-          <FoodImage
-            restaurant={restaurant}
-            loading="eager"
-            draggable={false}
-          />
-          <span className="region-badge">
-            <MapPin size={13} fill="currentColor" />
-            {restaurant.region}
-          </span>
-          <span className="card-demo">DEMO 示例</span>
-          <motion.div className="vote-stamp yes-stamp" style={{ opacity: yes }}>
-            <Heart size={35} fill="currentColor" />
-            想吃！
-          </motion.div>
-          <motion.div className="vote-stamp no-stamp" style={{ opacity: no }}>
-            <X size={37} />
-            下次吧
-          </motion.div>
-          <span className="photo-caption">菜品示意配图</span>
-        </div>
-        <div className="swipe-food-info">
-          <div className="food-title-row">
-            <h2>{restaurant.name}</h2>
-            <span className="price-pill">
-              ¥{restaurant.price}
-              <small>/人</small>
-            </span>
-          </div>
-          <div className="food-meta">
-            <span>
-              <Emote symbol={emoji[restaurant.category] ?? "🍽"} />{" "}
-              {restaurant.category}
-            </span>
-            <span>
-              <MapPin size={12} />
-              {restaurant.distanceMeters === null
-                ? "距离待核实"
-                : `${restaurant.distanceMeters}m`}
-            </span>
-          </div>
-          <p>{restaurant.description}</p>
-          <button
-            onClick={() => {
-              if (!dragging.current) onDetail();
-            }}
-          >
-            看看这家
-            <ArrowUpRight size={14} />
-          </button>
-        </div>
-      </motion.article>
-    </div>
-  );
-}
-
-function Confetti({ active }: { active: boolean }) {
-  const reduced = useReducedMotion();
-  if (!active || reduced) return null;
-  return (
-    <div className="confetti" aria-hidden="true">
-      {Array.from({ length: 22 }, (_, i) => (
-        <i
-          key={i}
-          style={{
-            left: `${(i * 37) % 100}%`,
-            background: ["#ff634b", "#ffcc52", "#9dbd88", "#f5a6b9"][i % 4],
-            animationDelay: `${(i % 7) * 0.16}s`,
-            transform: `rotate(${i * 41}deg)`,
-            borderRadius: i % 3 === 0 ? "50%" : "2px",
-          }}
-        />
-      ))}
     </div>
   );
 }
