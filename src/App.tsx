@@ -4,6 +4,7 @@ import IngredientPage from "./features/ingredients/IngredientPage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { DURATION, EASE_OUT } from "./motion";
 import {
   ArrowDown,
   ArrowLeft,
@@ -499,6 +500,15 @@ export default function App() {
   const myLikes = room
     ? Object.values(room.me.choices).filter(Boolean).length
     : 0;
+  const screen = room ? "room" : ingredientOpen ? "ingredients" : "home";
+  const screenMotion = reducedMotion
+    ? { initial: false as const, animate: {}, exit: {} }
+    : {
+        initial: { opacity: 0, y: 12, scale: 0.995 },
+        animate: { opacity: 1, y: 0, scale: 1 },
+        exit: { opacity: 0, y: -8, scale: 0.995 },
+        transition: { duration: DURATION.base, ease: EASE_OUT },
+      };
 
   return (
     <div className="app-surround">
@@ -518,7 +528,9 @@ export default function App() {
       <div
         className={`app-shell ${room?.phase === "choosing" ? "swipe-shell" : ""}`}
       >
-        {!room && !ingredientOpen && (
+        <AnimatePresence mode="popLayout" initial={false}>
+        {screen === "home" && (
+          <motion.div key="home" className="app-screen" {...screenMotion}>
           <>
             <header className="home-header">
               <button
@@ -559,6 +571,13 @@ export default function App() {
             <main
               className={`home-main ${tab !== "home" ? "library-main" : ""}`}
             >
+              <motion.div
+                key={tab}
+                className="tab-panel"
+                initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+              >
               {tab === "home" ? (
                 <>
                   <section className="hero">
@@ -806,6 +825,7 @@ export default function App() {
                   <DemoNote />
                 </>
               )}
+              </motion.div>
             </main>
             <nav className="bottom-nav" aria-label="主导航">
               {(
@@ -839,17 +859,21 @@ export default function App() {
               ))}
             </nav>
           </>
+          </motion.div>
         )}
 
-        {!room && ingredientOpen && (
-          <IngredientPage
-            onBack={() => {
-              setIngredientOpen(false);
-              window.scrollTo({ top: 0 });
-            }}
-          />
+        {screen === "ingredients" && (
+          <motion.div key="ingredients" className="app-screen" {...screenMotion}>
+            <IngredientPage
+              onBack={() => {
+                setIngredientOpen(false);
+                window.scrollTo({ top: 0 });
+              }}
+            />
+          </motion.div>
         )}
-        {room && (
+        {screen === "room" && room && (
+          <motion.div key="room" className="app-screen" {...screenMotion}>
           <>
             <header
               className={`room-header ${room.phase === "choosing" ? "swipe-room-header" : ""}`}
@@ -1374,7 +1398,9 @@ export default function App() {
               </main>
             )}
           </>
+          </motion.div>
         )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {modal && (

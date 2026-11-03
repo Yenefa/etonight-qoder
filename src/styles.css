@@ -103,6 +103,12 @@ button:active:not(:disabled) {
   overflow-x: clip;
   box-shadow: 0 0 70px #5141310c;
 }
+.app-screen {
+  min-height: 100dvh;
+}
+.tab-panel {
+  display: flow-root;
+}
 .desktop-note {
   position: fixed;
   top: 34%;
