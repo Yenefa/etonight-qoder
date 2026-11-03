@@ -32,6 +32,7 @@ import {
   randomSelection,
   STAPLE_OPTIONS,
 } from "./compose";
+import { DURATION, EASE_OUT, SPRING_SNAP, SPRING_SOFT, STAGGER } from "../../motion";
 import "./ingredients.css";
 
 type Props = { onBack: () => void };
@@ -307,60 +308,68 @@ export default function IngredientPage({ onBack }: Props) {
         </button>
       </header>
       <main className="ingredients-main">
-        {filtersOpen && (
-          <section
-            id="ingredient-filters"
-            className="filter-panel"
-            aria-label="口味与忌口"
-          >
-            <div className="filter-row">
-              <span className="filter-label" id="flavor-label">
-                口味
-              </span>
-              <div
-                className="filter-segment"
-                role="group"
-                aria-labelledby="flavor-label"
-              >
-                {FLAVOR_OPTIONS.map((option) => (
-                  <button
-                    key={option.id}
-                    className={flavor === option.id ? "active" : ""}
-                    aria-pressed={flavor === option.id}
-                    onClick={() => pickFlavor(option.id)}
+        <AnimatePresence initial={false}>
+          {filtersOpen && (
+            <motion.section
+              id="ingredient-filters"
+              className="filter-panel"
+              initial={reduced ? false : { height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={reduced ? undefined : { height: 0, opacity: 0 }}
+              transition={{ duration: DURATION.base, ease: EASE_OUT }}
+              aria-label="口味与忌口"
+            >
+              <div className="filter-panel-inner">
+                <div className="filter-row">
+                  <span className="filter-label" id="flavor-label">
+                    口味
+                  </span>
+                  <div
+                    className="filter-segment"
+                    role="group"
+                    aria-labelledby="flavor-label"
                   >
-                    {option.label}
-                  </button>
-                ))}
+                    {FLAVOR_OPTIONS.map((option) => (
+                      <button
+                        key={option.id}
+                        className={flavor === option.id ? "active" : ""}
+                        aria-pressed={flavor === option.id}
+                        onClick={() => pickFlavor(option.id)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="filter-row">
+                  <span className="filter-label" id="avoid-label">
+                    忌口
+                  </span>
+                  <div
+                    className="avoid-chips"
+                    role="group"
+                    aria-labelledby="avoid-label"
+                  >
+                    {INGREDIENTS.map((ingredient) => {
+                      const on = avoid.includes(ingredient.id);
+                      return (
+                        <button
+                          key={ingredient.id}
+                          className={on ? "avoiding" : ""}
+                          aria-pressed={on}
+                          aria-label={`${on ? "取消忌口" : "忌口"}${ingredient.label}`}
+                          onClick={() => toggleAvoid(ingredient.id)}
+                        >
+                          {ingredient.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="filter-row">
-              <span className="filter-label" id="avoid-label">
-                忌口
-              </span>
-              <div
-                className="avoid-chips"
-                role="group"
-                aria-labelledby="avoid-label"
-              >
-                {INGREDIENTS.map((ingredient) => {
-                  const on = avoid.includes(ingredient.id);
-                  return (
-                    <button
-                      key={ingredient.id}
-                      className={on ? "avoiding" : ""}
-                      aria-pressed={on}
-                      aria-label={`${on ? "取消忌口" : "忌口"}${ingredient.label}`}
-                      onClick={() => toggleAvoid(ingredient.id)}
-                    >
-                      {ingredient.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        )}
+            </motion.section>
+          )}
+        </AnimatePresence>
         <section className="ingredients-intro">
           <span className="eyebrow">A LITTLE MIX, A LITTLE MAGIC</span>
           <h1>
@@ -372,60 +381,66 @@ export default function IngredientPage({ onBack }: Props) {
 
         <section className="ingredient-lab" aria-label="选择食材">
           <div
-            className={`mix-plate ${over ? "drop-over" : ""} ${selected.length ? "has-ingredients" : ""}`}
+            className={`mix-plate ${over ? "drop-over" : ""} ${selected.length ? "has-ingredients" : ""} ${composing ? "is-composing" : ""}`}
             ref={plate}
           >
             <div className="plate-inner">
-              <AnimatePresence mode="wait">
-                {!selected.length ? (
-                  <motion.div
-                    key="empty"
-                    initial={{ opacity: 0 }}
+              {!selected.length && (
+                <motion.div
+                  key="empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: DURATION.fast }}
+                  className="plate-placeholder"
+                >
+                  <ChefHat size={36} strokeWidth={1.6} />
+                  <b>把喜欢的放进来</b>
+                  <span>
+                    拖拽或轻点食材
+                    <br />
+                    给晚饭加一点灵感
+                  </span>
+                </motion.div>
+              )}
+              {selected.length > 0 && (
+                <div className="plate-selection">
+                  <div className={`plate-items count-${selected.length}`}>
+                    {pickedIngredients.map((item) => (
+                      <motion.button
+                        key={item.id}
+                        layout={!reduced}
+                        className="plated-item"
+                        aria-label={`把${item.label}拿出餐盘`}
+                        onClick={() => toggle(item.id)}
+                      >
+                        <motion.img
+                          layoutId={reduced ? undefined : `ing-${item.id}`}
+                          transition={SPRING_SNAP}
+                          src={`/emoji/${item.emojiCode}.svg`}
+                          alt=""
+                        />
+                        <span aria-hidden="true">
+                          <X size={8} />
+                        </span>
+                      </motion.button>
+                    ))}
+                  </div>
+                  <motion.b
+                    initial={reduced ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="plate-placeholder"
+                    transition={{ duration: DURATION.fast, delay: 0.08 }}
                   >
-                    <ChefHat size={36} strokeWidth={1.6} />
-                    <b>把喜欢的放进来</b>
-                    <span>
-                      拖拽或轻点食材
-                      <br />
-                      给晚饭加一点灵感
-                    </span>
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="filled"
-                    className="plate-selection"
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
+                    今天想吃这 {selected.length} 样
+                  </motion.b>
+                  <motion.span
+                    initial={reduced ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: DURATION.fast, delay: 0.08 }}
                   >
-                    <div className={`plate-items count-${selected.length}`}>
-                      {pickedIngredients.map((item) => (
-                        <motion.button
-                          key={item.id}
-                          layout={!reduced}
-                          initial={{ scale: 0.5 }}
-                          animate={{ scale: 1 }}
-                          className="plated-item"
-                          aria-label={`把${item.label}拿出餐盘`}
-                          onClick={() => toggle(item.id)}
-                        >
-                          <img
-                            src={`/emoji/${item.emojiCode}.svg`}
-                            alt=""
-                          />
-                          <span aria-hidden="true">
-                            <X size={8} />
-                          </span>
-                        </motion.button>
-                      ))}
-                    </div>
-                    <b>今天想吃这 {selected.length} 样</b>
-                    <span>点一下，可以拿出餐盘</span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    点一下，可以拿出餐盘
+                  </motion.span>
+                </div>
+              )}
             </div>
             <span className="plate-sparkle one" aria-hidden="true">
               ✦
@@ -513,10 +528,13 @@ export default function IngredientPage({ onBack }: Props) {
                 : "先挑一两样食材，或者点「随机来点」。"))}
         </p>
 
-        <button
+        <motion.button
           className="primary full synthesize-preview"
           onClick={() => compose()}
           disabled={!selected.length || composing}
+          whileTap={
+            reduced || composing || !selected.length ? undefined : { scale: 0.985 }
+          }
         >
           {composing ? (
             <>
@@ -530,7 +548,7 @@ export default function IngredientPage({ onBack }: Props) {
               <ArrowRight size={18} />
             </>
           )}
-        </button>
+        </motion.button>
 
         {favoritesNotice && (
           <p className="favorites-notice" role="status">
@@ -576,7 +594,17 @@ export default function IngredientPage({ onBack }: Props) {
                 〟
               </span>
               <h2 ref={resultsRef} tabIndex={-1}>
-                按这盘，可以做 <b>{result.total}</b> 道
+                按这盘，可以做{" "}
+                <motion.b
+                  key={result.total}
+                  initial={reduced ? false : { scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={SPRING_SNAP}
+                  style={{ display: "inline-block" }}
+                >
+                  {result.total}
+                </motion.b>{" "}
+                道
               </h2>
               <Sparkles size={18} aria-hidden="true" />
             </div>
@@ -588,23 +616,33 @@ export default function IngredientPage({ onBack }: Props) {
               </p>
             </details>
             <div className="dish-list">
-              {visible.map((dish, index) =>
-                index === 0 && page === 0 ? (
-                  <FeaturedDish
-                    key={dish.recipe.id}
-                    dish={dish}
-                    saved={saved.includes(dish.recipe.id)}
-                    onFavorite={() => toggleFavorite(dish.recipe.id)}
-                  />
-                ) : (
-                  <CompactDish
-                    key={dish.recipe.id}
-                    dish={dish}
-                    saved={saved.includes(dish.recipe.id)}
-                    onFavorite={() => toggleFavorite(dish.recipe.id)}
-                  />
-                ),
-              )}
+              {visible.map((dish, index) => (
+                <motion.div
+                  key={dish.recipe.id}
+                  initial={
+                    reduced ? false : { opacity: 0, y: 14, scale: 0.97 }
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{
+                    ...SPRING_SOFT,
+                    delay: reduced ? 0 : index * STAGGER,
+                  }}
+                >
+                  {index === 0 && page === 0 ? (
+                    <FeaturedDish
+                      dish={dish}
+                      saved={saved.includes(dish.recipe.id)}
+                      onFavorite={() => toggleFavorite(dish.recipe.id)}
+                    />
+                  ) : (
+                    <CompactDish
+                      dish={dish}
+                      saved={saved.includes(dish.recipe.id)}
+                      onFavorite={() => toggleFavorite(dish.recipe.id)}
+                    />
+                  )}
+                </motion.div>
+              ))}
             </div>
             {(idle.length > 0 || result.suggestions.length > 0) && (
               <div className="adjust-row">
@@ -731,6 +769,39 @@ export default function IngredientPage({ onBack }: Props) {
   );
 }
 
+function FavoriteButton({
+  saved,
+  label,
+  size,
+  onToggle,
+}: {
+  saved: boolean;
+  label: string;
+  size: number;
+  onToggle: () => void;
+}) {
+  const reduced = useReducedMotion();
+  const previous = useRef(saved);
+  const popped = saved && !previous.current;
+  useEffect(() => {
+    previous.current = saved;
+  }, [saved]);
+  return (
+    <motion.button
+      className={`dish-favorite ${saved ? "saved" : ""}`}
+      aria-pressed={saved}
+      aria-label={`收藏${label}`}
+      onClick={onToggle}
+      // Pop only when the heart is turned on, never on the first render.
+      animate={popped && !reduced ? { scale: [1, 1.3, 1] } : { scale: 1 }}
+      whileTap={reduced ? undefined : { scale: 0.88 }}
+      transition={{ duration: DURATION.enter, ease: EASE_OUT }}
+    >
+      <Heart size={size} fill={saved ? "currentColor" : "none"} />
+    </motion.button>
+  );
+}
+
 function FeaturedDish({
   dish,
   saved,
@@ -746,14 +817,12 @@ function FeaturedDish({
       <div className="dish-photo">
         <img src={recipe.image} alt={`${recipe.name}的示意配图`} />
         <span className="dish-photo-tag">首推 · 示意配图</span>
-        <button
-          className={`dish-favorite ${saved ? "saved" : ""}`}
-          aria-pressed={saved}
-          aria-label={`收藏${recipe.name}`}
-          onClick={onFavorite}
-        >
-          <Heart size={17} fill={saved ? "currentColor" : "none"} />
-        </button>
+        <FavoriteButton
+          saved={saved}
+          label={recipe.name}
+          size={17}
+          onToggle={onFavorite}
+        />
       </div>
       <div className="dish-body">
         <div className="dish-title-row">
@@ -787,14 +856,12 @@ function CompactDish({
       <div className="dish-row-body">
         <div className="dish-title-row">
           <h3>{recipe.name}</h3>
-          <button
-            className={`dish-favorite ${saved ? "saved" : ""}`}
-            aria-pressed={saved}
-            aria-label={`收藏${recipe.name}`}
-            onClick={onFavorite}
-          >
-            <Heart size={15} fill={saved ? "currentColor" : "none"} />
-          </button>
+          <FavoriteButton
+            saved={saved}
+            label={recipe.name}
+            size={15}
+            onToggle={onFavorite}
+          />
         </div>
         <DishIngredients dish={dish} />
         <div className="dish-tags">
@@ -880,6 +947,7 @@ function IngredientButton({
   const dragging = useRef(false);
   const moved = useRef(0);
   const selectedOnStart = useRef(false);
+  const reduced = useReducedMotion();
   return (
     <motion.button
       className={`ingredient-pick ingredient-${index} ${selected ? "picked" : ""}`}
@@ -928,12 +996,23 @@ function IngredientButton({
         if (!dragging.current || moved.current < 10) onToggle();
       }}
     >
-      <span className="ingredient-art">
-        <img
-          src={`/emoji/${ingredient.emojiCode}.svg`}
-          alt=""
-          draggable={false}
-        />
+      <span className={`ingredient-art ${selected ? "on-plate" : ""}`}>
+        {selected ? (
+          <img
+            className="ingredient-ghost"
+            src={`/emoji/${ingredient.emojiCode}.svg`}
+            alt=""
+            draggable={false}
+          />
+        ) : (
+          <motion.img
+            layoutId={reduced ? undefined : `ing-${ingredient.id}`}
+            transition={SPRING_SNAP}
+            src={`/emoji/${ingredient.emojiCode}.svg`}
+            alt=""
+            draggable={false}
+          />
+        )}
         {selected && (
           <i aria-hidden="true">
             <Check size={10} />

@@ -216,6 +216,72 @@ test("the plate, staple and filters survive leaving the page", async ({
   await expect(page.locator(".active-filters")).toContainText("下饭");
 });
 
+test("a picked ingredient flies into the plate instead of appearing there", async ({
+  page,
+}) => {
+  await openIngredients(page);
+  const samples = await page.evaluate(async () => {
+    const button = document.querySelector(
+      'button[aria-label="选择番茄"]',
+    ) as HTMLButtonElement | null;
+    button?.click();
+    const start = performance.now();
+    const points: Array<{ t: number; x: number; y: number }> = [];
+    return await new Promise<typeof points>((resolve) => {
+      function tick() {
+        const image = document.querySelector(".plated-item img");
+        if (image) {
+          const rect = image.getBoundingClientRect();
+          points.push({
+            t: performance.now() - start,
+            x: rect.x + rect.width / 2,
+            y: rect.y + rect.height / 2,
+          });
+        }
+        if (performance.now() - start < 450) requestAnimationFrame(tick);
+        else resolve(points);
+      }
+      requestAnimationFrame(tick);
+    });
+  });
+
+  const plate = (await page.locator(".mix-plate").boundingBox())!;
+  const inside = (p: { x: number; y: number }) =>
+    p.x > plate.x && p.x < plate.x + plate.width &&
+    p.y > plate.y && p.y < plate.y + plate.height;
+
+  expect(samples.length).toBeGreaterThan(5);
+  // It must travel: at least one frame is still outside the plate's circle.
+  expect(samples.some((point) => !inside(point))).toBe(true);
+  // And it must land inside it, not stop halfway.
+  expect(inside(samples.at(-1)!)).toBe(true);
+});
+
+test("reduced motion drops the fly but keeps the plate usable", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openIngredients(page);
+  await page.getByRole("button", { name: "选择番茄" }).click();
+
+  const item = (await page.locator(".plated-item").boundingBox())!;
+  const plate = (await page.locator(".mix-plate").boundingBox())!;
+  expect(item.x).toBeGreaterThan(plate.x);
+  expect(item.x + item.width).toBeLessThan(plate.x + plate.width);
+
+  const animation = await page.locator(".mix-plate").evaluate((element) => {
+    element.classList.add("is-composing");
+    const name = getComputedStyle(element).animationName;
+    element.classList.remove("is-composing");
+    return name;
+  });
+  expect(animation).toBe("none");
+
+  await page.getByRole("button", { name: "选择鸡蛋" }).click();
+  await compose(page);
+  await expect(page.locator(".compose-results")).toBeVisible();
+});
+
 test("the dice button actually changes the plate", async ({ page }) => {
   await openIngredients(page);
   await page.getByRole("button", { name: /随机来点/ }).click();
