@@ -242,11 +242,15 @@ svg{display:block}
 
 /* phone stage */
 .phone-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+
+/* ============================================================
+   4. APP SHELL
+   ============================================================ */
 .phone{
   --t-tap:120ms; --t-fast:180ms; --t-base:240ms; --t-enter:320ms; --loop:1.1s;
   box-sizing:content-box;
   position:relative;width:390px;height:844px;border-radius:44px;
-  border:9px solid #241c18;background:var(--bg);
+  border:9px solid #241c18;background:#fff8ef;
   box-shadow:0 44px 90px -46px rgba(48,30,20,.6),0 8px 20px -14px rgba(48,30,20,.3),0 0 0 1px rgba(36,28,24,.14);
   isolation:isolate;
 }
@@ -258,307 +262,382 @@ svg{display:block}
 .phone-cap .dot{width:5px;height:5px;border-radius:50%;background:var(--tomato)}
 .phone-cap b{color:var(--fg);font-weight:600}
 
-/* ============================================================
-   4. APP SHELL
-   ============================================================ */
 .app{
+  --app-bg:#fff8ef;
+  --app-surface:#fffdf9;
+  --app-ink:#2b2119;
+  --app-muted:#7d6b5d;
+  --app-line:#f1dfd0;
+  --app-yellow:#ffe08a;
+  --app-red:#f65b42;
+  --app-red-ink:#b3341f;
+  --font-app:"Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --font-black:"Noto Sans SC Black","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
   position:absolute;inset:0;border-radius:34px;overflow:hidden;
-  background:var(--bg);display:flex;flex-direction:column;color:var(--fg);
+  background:var(--app-bg);display:flex;flex-direction:column;
+  color:var(--app-ink);font-family:var(--font-app);font-size:12px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;
 }
-.statusbar{
-  flex:0 0 auto;height:32px;padding:0 22px 0 24px;
-  display:flex;align-items:center;justify-content:space-between;
-  font-family:var(--font-mono);font-size:10px;letter-spacing:.02em;color:var(--ink);
-}
-.statusbar .sig{display:flex;align-items:center;gap:5px;opacity:.85}
 .screens{position:relative;flex:1;overflow:hidden}
-.screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--bg)}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--app-bg)}
 .screen.is-active{display:flex}
-
-/* generic app header */
-.scr-head{
-  flex:0 0 auto;height:52px;display:flex;align-items:center;justify-content:space-between;
-  padding:0 14px;gap:10px;
-}
-.scr-title{
-  font-family:var(--font-display);font-size:19px;font-weight:700;letter-spacing:.02em;
-  display:flex;align-items:baseline;gap:7px;
-}
-.scr-title .step{font-family:var(--font-mono);font-size:9px;color:var(--faint);font-weight:400}
+.ic{width:18px;height:18px;display:block}
 .icon-btn{
-  width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
-  color:var(--fg);border:1px solid transparent;
-  transition:background-color 160ms var(--ease),transform 120ms var(--ease);
-}
-.icon-btn:hover{background:var(--surface-2)}
-.icon-btn:active{transform:scale(.94)}
-.icon-btn svg{width:18px;height:18px}
-.icon-btn,.chip-btn,.heart,.vote-btn{position:relative}
-.icon-btn::after,.chip-btn::after,.heart::after{content:"";position:absolute;inset:-7px;border-radius:inherit}
-.chip-btn{
-  height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--border-strong);
-  background:var(--surface);font-size:11.5px;font-weight:600;color:var(--fg);
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  color:var(--app-ink);border:1px solid transparent;flex:0 0 auto;
   transition:background-color 160ms var(--ease);
 }
-.chip-btn:hover{background:var(--surface-2)}
-
-/* spec labels inside the app */
-.spec{
-  display:inline-flex;align-items:center;gap:5px;
-  font-family:var(--font-mono);font-size:8.5px;font-weight:600;letter-spacing:.02em;
-  color:var(--tomato-ink);background:rgba(255,253,249,.94);
-  border:1px dashed rgba(179,52,31,.4);border-radius:999px;padding:4px 7px;
-  white-space:nowrap;pointer-events:none;line-height:1;
+.icon-btn:hover{background:#fff1e2}
+.icon-btn:active{transform:scale(.94)}
+.icon-btn svg{width:19px;height:19px}
+.scr-head{
+  flex:0 0 auto;height:50px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;gap:8px;position:relative;
 }
-.spec::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--tomato);flex:0 0 auto}
-.spec-row{display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.scr-head .mid{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:11px;font-weight:600;color:var(--app-ink);white-space:nowrap;
+}
+.scr-head .step{
+  font-family:var(--font-mono);font-size:8px;color:var(--app-muted);font-weight:400;margin-left:5px;
+}
+
+/* shared components */
+.heart{position:relative;display:grid;place-items:center;color:var(--app-muted);border-radius:50%}
+.heart .h-out,.heart .h-fill{grid-area:1/1;width:18px;height:18px;transition:opacity 120ms linear}
+.heart .h-fill{color:var(--app-red-ink);opacity:0}
+.heart[aria-pressed="true"] .h-fill{opacity:1}
+.heart[aria-pressed="true"] .h-out{opacity:0}
+.heart::after{content:"";position:absolute;inset:-7px;border-radius:inherit}
+.heart:focus-visible{outline-color:var(--app-ink)}
+
+.cta{
+  width:100%;height:50px;border-radius:14px;background:var(--app-red);color:#fff;
+  font-family:var(--font-app);font-size:19px;font-weight:900;letter-spacing:.01em;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  transition:background-color 160ms var(--ease),transform 120ms var(--ease);
+}
+.cta:active{transform:scale(.985)}
+.cta:disabled{background:#f8ecdd;color:#c9b6a6;box-shadow:none}
+.cta.ghost{background:var(--app-surface);color:var(--app-ink);border:1px solid var(--app-line);font-size:15px;font-weight:700}
+.cta svg{width:16px;height:16px}
+
+.ghost{
+  position:fixed;z-index:999;display:grid;place-items:center;
+  font-size:24px;line-height:1;border-radius:50%;
+  background:#fffdf9;border:1px solid #f1dfd0;
+  box-shadow:0 14px 28px -14px rgba(80,50,30,.55);
+  pointer-events:none;will-change:transform;
+}
 
 /* ============================================================
    5. HOME
    ============================================================ */
 .home-body{position:relative;flex:1;overflow:hidden}
-.panel{position:absolute;inset:0;display:none;overflow-y:auto;padding:0 20px 26px;scrollbar-width:none}
+.panel{position:absolute;inset:0;display:none;overflow-y:auto;padding:0 16px 22px;scrollbar-width:none}
 .panel::-webkit-scrollbar{display:none}
 .panel.is-active{display:block}
 
-.home-head{display:flex;align-items:center;justify-content:space-between;padding:8px 0 0;gap:10px}
-.home-brand{
-  display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);letter-spacing:.01em;
+.top-row{display:flex;align-items:center;justify-content:space-between;padding:26px 2px 0}
+.loc{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;letter-spacing:.01em}
+.loc .pin{width:17px;height:17px;color:var(--app-red)}
+.loc .chev{width:13px;height:13px;color:var(--app-ink);margin-left:1px}
+.connect{
+  position:relative;width:34px;height:34px;border-radius:50%;
+  background:var(--app-surface);border:1px solid var(--app-line);color:var(--app-muted);
+  display:grid;place-items:center;transition:background-color 160ms var(--ease);
 }
-.home-brand svg{width:12px;height:12px;color:var(--tomato)}
-.sticker{
-  font-family:var(--font-mono);font-size:8.5px;font-weight:600;letter-spacing:.08em;
-  background:var(--surface);border:1px solid var(--border-strong);border-radius:999px;
-  padding:4px 8px;color:var(--fg);transform:rotate(-2deg);
+.connect:hover{background:#fff3e4}
+.connect svg{width:17px;height:17px}
+.connect::after{
+  content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;
+  background:#5cb878;border:1.5px solid var(--app-surface);transition:opacity 160ms linear;
 }
-.hero{padding:14px 1px 16px;position:relative}
-.eyebrow{
-  font-family:var(--font-mono);font-size:9.5px;letter-spacing:.1em;color:var(--muted);
-  display:flex;align-items:center;gap:6px;
-}
-.eyebrow::before{content:"";width:14px;height:1px;background:var(--tomato)}
-.hero-title{
-  position:relative;display:inline-block;
-  font-family:var(--font-display);font-weight:700;font-size:46px;line-height:1.12;
-  letter-spacing:.01em;margin:8px 0 0;
-}
-.hero-title .q{color:var(--tomato)}
-.scribble{width:196px;height:14px;margin:2px 0 0 -2px;overflow:visible}
-.lede{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.55}
+.connect[aria-pressed="false"]::after{opacity:.25}
 
-/* ticket entry */
-.ticket{
-  position:relative;display:block;width:100%;text-align:left;overflow:hidden;
-  background:var(--tomato);border-radius:26px;padding:15px 15px 13px;
-  box-shadow:0 18px 30px -24px rgba(200,60,35,.8);
+.home-intro{text-align:center;padding-top:24px}
+.eyebrow-red{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:10.5px;font-weight:700;color:var(--app-red-ink);letter-spacing:.02em;
+}
+.eyebrow-red::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--app-red)}
+.home-title{
+  position:relative;display:inline-block;margin-top:6px;
+  font-family:var(--font-black);font-weight:900;font-size:46px;line-height:1.06;
+  letter-spacing:-.015em;color:var(--app-ink);
+}
+.home-title .q{color:var(--app-red)}
+.home-title .u{position:absolute;left:0;bottom:-7px;width:80%;height:11px;pointer-events:none}
+.home-sub{
+  margin-top:16px;font-size:11.5px;color:var(--app-muted);
+  display:flex;align-items:center;justify-content:center;gap:4px;
+}
+.home-sub .sp{color:#f2c14e;font-size:14px;line-height:1}
+
+.mascot{
+  position:relative;height:172px;margin-top:28px;
+  background:radial-gradient(ellipse 64% 62% at 50% 52%,#ffefd3 0%,#ffe9cc 46%,rgba(255,246,232,0) 78%);
+}
+.mascot .blob{position:absolute;border-radius:50%;filter:blur(2px)}
+.mascot .b1{width:96px;height:96px;left:26px;bottom:34px;background:rgba(255,216,160,.45)}
+.mascot .b2{width:80px;height:80px;right:34px;bottom:40px;background:rgba(255,190,170,.35)}
+.m-plate{
+  position:absolute;left:50%;bottom:30px;transform:translateX(-50%);
+  width:118px;height:104px;display:grid;place-items:center;
+  font-size:56px;line-height:1;
+  filter:drop-shadow(0 14px 12px rgba(150,90,40,.18));
+}
+.m-plate::after{
+  content:"";position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);
+  width:104px;height:14px;border-radius:50%;background:rgba(120,70,30,.12);filter:blur(5px);
+}
+.m-emoji{position:absolute;font-size:44px;line-height:1;filter:drop-shadow(0 4px 5px rgba(120,60,20,.16))}
+.m-cat{left:36px;bottom:46px;font-size:58px;transform:rotate(-4deg)}
+.m-tom{right:44px;bottom:50px;font-size:40px;transform:rotate(6deg)}
+.m-sushi{left:14px;top:34px;font-size:22px;opacity:.9;transform:rotate(-10deg)}
+.m-burger{right:18px;top:18px;font-size:24px;transform:rotate(8deg)}
+.m-heart{
+  position:absolute;right:78px;bottom:104px;color:var(--app-red);font-size:11px;
+  transform:rotate(-8deg);
+}
+.m-spark{position:absolute;color:#f3c84e;line-height:1}
+.m-spark.s1{left:104px;top:42px;font-size:13px}
+.m-spark.s2{left:70px;top:86px;font-size:9px;opacity:.8}
+.m-spark.s3{right:100px;bottom:34px;font-size:11px}
+.m-bubble{
+  position:absolute;right:6px;top:52px;
+  background:var(--app-yellow);color:#7a5200;border-radius:10px;
+  padding:6px 8px;font-size:8px;font-weight:700;line-height:1.35;text-align:center;
+  transform:rotate(-7deg);box-shadow:0 3px 0 rgba(180,130,20,.14);
+}
+.m-bubble::after{
+  content:"";position:absolute;left:-4px;bottom:5px;border:4px solid transparent;
+  border-right-color:var(--app-yellow);border-left:0;
+}
+
+.entry-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.entry{
+  position:relative;height:146px;border-radius:18px;padding:12px;
+  display:flex;flex-direction:column;justify-content:flex-end;
+  overflow:hidden;text-align:left;
   transition:transform 160ms var(--ease),box-shadow 160ms var(--ease);
 }
-.ticket::before{
-  content:"";position:absolute;inset:-40% -10% auto -10%;height:120%;
-  background:radial-gradient(circle at 26% 14%,rgba(255,255,255,.34),transparent 62%);
-  pointer-events:none;
+.entry:hover{transform:translateY(-2px)}
+.entry:active{transform:scale(.985)}
+.entry-yellow{background:var(--app-yellow);color:#3d2a10}
+.entry-red{background:var(--app-red);color:#fff}
+.entry-badge{
+  position:absolute;top:8px;right:8px;z-index:2;
+  background:rgba(255,253,249,.86);color:#8a6a12;
+  font-size:7.5px;font-weight:700;letter-spacing:.04em;
+  border-radius:999px;padding:3px 6px;
 }
-.ticket:hover{transform:translateY(-2px);box-shadow:0 22px 36px -24px rgba(200,60,35,.9)}
-.ticket:active{transform:scale(.985)}
-.ticket:focus-visible{outline-color:#fff;outline-offset:-5px}
-.ticket-sticker{
-  position:absolute;top:11px;right:11px;z-index:2;
-  font-family:var(--font-mono);font-size:8.5px;font-weight:600;letter-spacing:.06em;
-  background:#fffaf3;color:var(--tomato-ink);border-radius:999px;padding:5px 8px;
-  transform:rotate(3deg);box-shadow:0 2px 0 rgba(0,0,0,.08);
+.entry-art{position:absolute;top:10px;left:0;right:0;height:70px}
+.yellow-art{display:flex;align-items:center;justify-content:center;gap:0}
+.yellow-art i{font-style:normal;position:relative;line-height:1}
+.yellow-art i:nth-child(1){font-size:30px;transform:translate(6px,-6px) rotate(-8deg);z-index:2}
+.yellow-art i:nth-child(2){font-size:31px;transform:translate(-2px,4px) rotate(5deg);z-index:3}
+.yellow-art i:nth-child(3){font-size:30px;transform:translate(-8px,-4px) rotate(8deg);z-index:1}
+.yellow-art::before{
+  content:"";position:absolute;left:50%;top:50%;width:86px;height:64px;border-radius:50%;
+  transform:translate(-50%,-50%);background:rgba(255,253,249,.72);
 }
-.ticket-art{position:relative;height:84px;display:grid;place-items:center;margin:2px 0 4px}
-.art-plate{
-  position:absolute;left:50%;top:50%;width:84px;height:84px;border-radius:50%;
-  transform:translate(-50%,-50%);
-  background:radial-gradient(circle at 40% 32%,#fffdf9,#fdf2e2 74%);
-  box-shadow:0 10px 18px -12px rgba(80,20,10,.7),inset 0 -6px 10px rgba(150,90,60,.1);
+.red-art{display:flex;align-items:center;justify-content:center;gap:5px}
+.pair-tile{
+  position:relative;width:44px;height:34px;border-radius:9px;background:#fffdf9;
+  display:flex;align-items:center;justify-content:center;gap:2px;
 }
-.art-plate::after{
-  content:"";position:absolute;inset:9px;border-radius:50%;border:1px dashed rgba(180,120,90,.4);
+.pair-tile i{width:12px;height:12px;border-radius:50%;background:#3a2b22;display:block}
+.pair-tile em{position:absolute;top:3px;right:4px;font-style:normal;color:var(--app-red);font-size:8px;line-height:1}
+.tomato-chip{width:30px;height:30px;border-radius:50%;background:#fffdf9;display:grid;place-items:center;font-size:18px}
+.entry-copy{position:relative;z-index:2;padding-right:30px}
+.entry-title{display:block;font-family:var(--font-black);font-size:19px;font-weight:900;letter-spacing:-.01em;line-height:1.15}
+.entry-sub{display:block;font-size:9.5px;line-height:1.35;margin-top:2px;color:rgba(61,42,16,.72)}
+.entry-red .entry-sub{color:rgba(255,255,255,.9)}
+.entry-arrow{
+  position:absolute;right:10px;bottom:10px;z-index:2;width:26px;height:26px;border-radius:50%;
+  background:var(--app-surface);color:var(--app-ink);display:grid;place-items:center;
 }
-.art-emoji{grid-area:1/1;position:relative;font-size:25px;line-height:1;filter:drop-shadow(0 2px 2px rgba(90,30,15,.18))}
-.art-emoji.a1{transform:translate(-13px,-7px) rotate(-8deg)}
-.art-emoji.a2{transform:translate(12px,8px) rotate(6deg)}
-.ticket-label{
-  position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;
-  background:var(--surface);border-radius:17px;padding:10px 11px;
-}
-.ticket-label h2{font-size:18px;font-weight:800;letter-spacing:.01em}
-.ticket-label p{font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.4}
-.round-arrow{
-  flex:0 0 auto;width:32px;height:32px;border-radius:50%;
-  background:var(--tomato);color:#fff;display:grid;place-items:center;
-}
-.round-arrow svg{width:15px;height:15px}
-.round-arrow.dark{background:var(--ink);color:var(--bg)}
+.entry-arrow svg{width:13px;height:13px}
+.entry-red .entry-arrow{background:#fff;color:var(--app-red)}
 
-.duo-entry{
-  width:100%;display:flex;align-items:center;gap:12px;margin-top:10px;
-  background:var(--warm);border-radius:20px;padding:11px 12px;
-  transition:transform 160ms var(--ease),filter 160ms var(--ease);
+.duo-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.duo-btn{
+  height:58px;border-radius:14px;border:1px solid #f3d6c6;background:var(--app-surface);
+  display:flex;align-items:center;gap:8px;padding:0 12px;text-align:left;
+  transition:background-color 160ms var(--ease),transform 120ms var(--ease);
 }
-.duo-entry:hover{transform:translateY(-2px)}
-.duo-entry:active{transform:scale(.99)}
-.duo-entry:focus-visible{outline-color:var(--ink);outline-offset:3px}
-.duo-art{position:relative;width:48px;height:48px;flex:0 0 auto}
-.duo-art i{
-  position:absolute;left:3px;top:5px;width:29px;height:38px;border-radius:8px;background:var(--surface);
-  border:1px solid rgba(120,80,40,.22);display:grid;place-items:center;font-style:normal;font-size:14px;
-  box-shadow:0 4px 8px -6px rgba(90,60,20,.5);
-}
-.duo-art i:last-child{left:17px;top:3px;transform:rotate(9deg)}
-.duo-copy{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px}
-.duo-copy strong{font-size:14px;font-weight:800}
-.duo-copy small{font-size:10.5px;color:#7a5a0d}
-.duo-entry .round-arrow{width:28px;height:28px;background:rgba(36,28,24,.9);color:var(--warm)}
-.duo-entry .round-arrow svg{width:13px;height:13px}
+.duo-btn:hover{background:#fff6ec}
+.duo-btn:active{transform:scale(.985)}
+.duo-btn .ic{width:24px;height:24px;color:var(--app-red);flex:0 0 auto}
+.duo-btn b{display:block;font-size:12.5px;font-weight:800;line-height:1.2}
+.duo-btn small{display:block;font-size:8.5px;color:var(--app-muted);margin-top:2px;line-height:1.2}
+.duo-btn.center{justify-content:center;gap:7px}
 
-.recent{margin-top:18px}
-.mini-label{
-  font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--faint);margin-bottom:8px;
+.privacy{
+  margin-top:12px;display:flex;align-items:center;justify-content:center;gap:5px;
+  font-size:9px;color:var(--app-muted);
 }
-.recent-row{display:flex;gap:6px;flex-wrap:wrap}
-.pill{
-  display:inline-flex;align-items:center;gap:5px;
-  background:var(--surface);border:1px solid var(--border);border-radius:999px;
-  padding:6px 9px 6px 7px;font-size:10.5px;font-weight:600;color:var(--fg);
-  transition:border-color 160ms var(--ease),transform 160ms var(--ease);
-}
-.pill:hover{border-color:var(--border-strong);transform:translateY(-1px)}
-.pill i{font-style:normal;font-size:12px}
+.privacy svg{width:12px;height:12px;color:#7fa78c;flex:0 0 auto}
 
-.home-spec{margin-top:16px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
-.home-foot{
-  margin:26px 2px 4px;text-align:center;
-  font-family:var(--font-display);font-size:12.5px;letter-spacing:.05em;color:var(--muted);
+.guide{margin-top:30px}
+.guide-kicker{
+  font-family:var(--font-mono);font-size:7.5px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--app-muted);
 }
-
-/* atlas */
-.atlas-head{padding:8px 1px 14px}
-.atlas-head h2{font-family:var(--font-display);font-size:30px;font-weight:700;line-height:1.1}
-.atlas-head p{font-size:11px;color:var(--muted);margin-top:6px}
-.atlas-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.dish-card{
-  position:relative;background:var(--surface);border:1px solid var(--border);border-radius:16px;
-  padding:10px 10px 9px;text-align:left;
-  transition:border-color 160ms var(--ease),transform 160ms var(--ease),box-shadow 160ms var(--ease);
+.guide-head{display:flex;align-items:flex-end;justify-content:space-between;margin-top:5px}
+.guide-head h2{
+  font-family:var(--font-black);font-weight:900;font-size:19px;letter-spacing:-.01em;
+  display:flex;align-items:center;gap:5px;
 }
-.dish-card:hover{border-color:var(--border-strong);transform:translateY(-2px);box-shadow:var(--shadow-1)}
-.dish-card .emoji{font-size:27px;line-height:1.2;display:block}
-.dish-card h3{font-size:12.5px;font-weight:700;margin-top:5px;line-height:1.3}
-.dish-card p{font-size:9px;color:var(--muted);margin-top:2px;font-family:var(--font-mono)}
-.dish-card .heart{position:absolute;top:5px;right:5px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
-.dish-card .heart:hover{background:var(--surface-2)}
-.dish-card .heart svg{width:15px;height:15px}
-
-/* hearts */
-.heart{position:relative;display:grid;place-items:center;color:var(--muted);border-radius:50%}
-.heart .h-out,.heart .h-fill{grid-area:1/1;width:18px;height:18px;transition:opacity 120ms linear}
-.heart .h-fill{color:var(--tomato-ink);opacity:0}
-.heart[aria-pressed="true"] .h-fill{opacity:1}
-.heart[aria-pressed="true"] .h-out{opacity:0}
-.heart[aria-pressed="true"]{color:var(--tomato)}
-
-/* saved */
-.saved-list{display:flex;flex-direction:column;gap:8px;margin-top:4px}
-.saved-row{
-  display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);
-  border-radius:14px;padding:9px 10px;
+.guide-head .up{color:var(--app-red);font-size:15px;transform:rotate(-6deg) translateY(-2px)}
+.guide-more{display:flex;align-items:center;gap:2px;font-size:9.5px;color:var(--app-muted);padding-bottom:3px}
+.guide-more svg{width:11px;height:11px}
+.guide-row{display:flex;gap:10px;overflow-x:auto;padding:12px 1px 4px;scrollbar-width:none}
+.guide-row::-webkit-scrollbar{display:none}
+.food-card{
+  flex:0 0 168px;border-radius:16px;background:var(--app-surface);
+  border:1px solid var(--app-line);overflow:hidden;text-align:left;
+  transition:transform 160ms var(--ease);
 }
-.saved-row .emoji{font-size:22px}
-.saved-row .txt{flex:1;min-width:0}
-.saved-row h3{font-size:12.5px;font-weight:700}
-.saved-row p{font-size:9.5px;color:var(--muted);font-family:var(--font-mono)}
-.saved-row .heart{width:32px;height:32px}
-.empty{
-  text-align:center;padding:42px 16px;border:1px dashed var(--border-strong);border-radius:18px;
-  background:rgba(255,253,249,.6);
+.food-card:hover{transform:translateY(-2px)}
+.food-art{
+  height:92px;display:grid;place-items:center;font-size:42px;line-height:1;
+  background:radial-gradient(circle at 42% 34%,#fff4e0,#ffe9cf 72%);
 }
-.empty .big{font-size:30px;opacity:.55}
-.empty h3{font-size:13px;font-weight:700;margin-top:8px}
-.empty p{font-size:11px;color:var(--muted);margin-top:4px}
-.empty button{margin-top:12px;font-size:11.5px;font-weight:700;color:var(--tomato-ink);text-decoration:underline;text-underline-offset:3px}
+.food-meta{padding:8px 9px 9px}
+.food-name{display:block;font-size:11.5px;font-weight:800;line-height:1.2}
+.food-row{
+  display:flex;justify-content:space-between;gap:6px;
+  font-size:8px;color:var(--app-muted);margin-top:3px;font-family:var(--font-mono);
+}
 
 /* tab bar */
 .tabbar{
   flex:0 0 auto;position:relative;height:68px;
   display:grid;grid-template-columns:repeat(3,1fr);
-  border-top:1px solid var(--border);background:rgba(255,253,249,.92);
-  padding-bottom:5px;
+  border-top:1px solid #f4e5d7;background:var(--app-bg);
+  padding-top:5px;
 }
 .tab{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  color:var(--muted);font-size:9.5px;font-weight:600;letter-spacing:.01em;
+  color:#7d6b5d;font-size:9.5px;font-weight:600;
   transition:color 160ms var(--ease),transform 120ms var(--ease);
 }
 .tab svg{width:21px;height:21px}
-.tab.is-on{color:var(--tomato-ink)}
+.tab.is-on{color:var(--app-red-ink)}
 .tab:active{transform:scale(.94)}
 .tab-ind{
-  position:absolute;top:0;left:0;width:33.3333%;height:2.5px;padding:0 34px;
-  transition:transform var(--t-fast) var(--ease);pointer-events:none;
+  position:absolute;top:3px;left:0;width:33.3333%;height:5px;
+  display:flex;justify-content:center;pointer-events:none;
+  transition:transform var(--t-fast) var(--ease);
 }
-.tab-ind::after{content:"";display:block;height:2.5px;border-radius:999px;background:var(--tomato)}
-.home-spec-float{
-  position:absolute;right:14px;bottom:76px;z-index:4;
+.tab-ind::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--app-red)}
+
+/* atlas + saved */
+.page-head{padding:26px 2px 14px}
+.page-kicker{
+  font-family:var(--font-mono);font-size:7.5px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--app-muted);
 }
+.page-head h2{
+  font-family:var(--font-black);font-weight:900;font-size:27px;letter-spacing:-.01em;margin-top:4px;
+}
+.page-head p{font-size:10.5px;color:var(--app-muted);margin-top:5px}
+.atlas-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.dish-card{
+  position:relative;background:var(--app-surface);border:1px solid var(--app-line);
+  border-radius:15px;padding:8px;text-align:left;
+  transition:border-color 160ms var(--ease),transform 160ms var(--ease);
+}
+.dish-card:hover{transform:translateY(-2px);border-color:#ecd2bf}
+.dish-tile{
+  height:82px;border-radius:11px;display:grid;place-items:center;font-size:34px;
+  background:radial-gradient(circle at 42% 34%,#fff4e0,#ffead0 72%);
+}
+.dish-card h3{font-size:11.5px;font-weight:800;margin-top:7px;line-height:1.25}
+.dish-card p{font-size:8px;color:var(--app-muted);margin-top:2px;font-family:var(--font-mono)}
+.dish-card .heart{position:absolute;top:5px;right:5px;width:28px;height:28px;background:rgba(255,253,249,.9)}
+.dish-card .heart svg{width:14px;height:14px}
+.saved-list{display:flex;flex-direction:column;gap:8px}
+.saved-row{
+  display:flex;align-items:center;gap:9px;background:var(--app-surface);
+  border:1px solid var(--app-line);border-radius:14px;padding:8px 9px;
+}
+.saved-row .emoji{
+  width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:21px;
+  background:radial-gradient(circle at 42% 34%,#fff4e0,#ffead0 72%);flex:0 0 auto;
+}
+.saved-row .txt{flex:1;min-width:0}
+.saved-row h3{font-size:11.5px;font-weight:800}
+.saved-row p{font-size:8px;color:var(--app-muted);font-family:var(--font-mono);margin-top:1px}
+.saved-row .heart{width:30px;height:30px}
+.empty{
+  text-align:center;padding:38px 16px;border:1px dashed #ead6c4;border-radius:16px;
+  background:rgba(255,253,249,.6);
+}
+.empty .big{font-size:28px;opacity:.45}
+.empty h3{font-size:12.5px;font-weight:800;margin-top:8px}
+.empty p{font-size:10px;color:var(--app-muted);margin-top:3px}
+.empty button{margin-top:10px;font-size:10.5px;font-weight:700;color:var(--app-red-ink);text-decoration:underline;text-underline-offset:3px}
 
 /* ============================================================
    6. COMPOSE
    ============================================================ */
-.compose-stage{
-  position:relative;flex:0 0 auto;height:580px;margin-top:2px;
+.compose-pane{
+  position:absolute;inset:0;overflow-y:auto;
+  padding:10px 16px 20px;scrollbar-width:none;
 }
-.stage-spec{
-  position:absolute;top:2px;left:10px;right:10px;display:flex;gap:5px;justify-content:center;
-  flex-wrap:wrap;z-index:4;transition:opacity 120ms linear;
+.compose-pane::-webkit-scrollbar{display:none}
+.compose-pane[hidden]{display:none}
+
+.mix-kicker{
+  text-align:center;font-size:8px;font-weight:800;letter-spacing:.2em;
+  color:var(--app-red-ink);margin-top:4px;
 }
-.spec-bottom{
-  position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:4;
-  transition:opacity 120ms linear;
+.compose-title{
+  text-align:center;font-family:var(--font-black);font-weight:900;
+  font-size:26px;letter-spacing:-.02em;line-height:1.2;margin-top:6px;
 }
-.compose-stage.is-composed .spec-bottom{opacity:0}
+.compose-title .sp{color:#f2c14e;font-size:16px;vertical-align:2px}
+.compose-sub{text-align:center;font-size:10.5px;color:var(--app-muted);margin-top:5px}
+
+.plate-stage{position:relative;height:360px;margin:2px -16px 0}
 .plate-slot{
-  position:absolute;left:50%;top:50%;width:200px;height:200px;
-  margin:-100px 0 0 -100px;
-  transform:translateY(0) scale(1);
+  position:absolute;left:50%;top:50%;width:196px;height:196px;
+  margin:-98px 0 0 -98px;transform:translateY(0) scale(1);
   transition:transform var(--t-enter) var(--ease-soft);
   z-index:2;
 }
 .plate{
   position:absolute;inset:0;border-radius:50%;
-  background:radial-gradient(circle at 38% 30%,#fffefb,#fdf3e5 68%,#f7e9d7);
-  border:1px solid #eedbc4;
-  box-shadow:inset 0 -10px 20px rgba(140,90,55,.09),0 16px 30px -20px rgba(120,75,45,.55);
+  background:
+    radial-gradient(circle at 38% 30%,#fffefb 0%,#fdf4e7 62%,#f8e9d6 100%);
+  border:1px solid #f0dcc5;
+  box-shadow:inset 0 -10px 20px rgba(150,95,55,.08),0 18px 30px -22px rgba(120,75,45,.5);
   transform:scale(1);
   transition:transform var(--t-fast) var(--ease-soft);
   display:grid;place-items:center;
 }
 .plate::before{
-  content:"";position:absolute;inset:11px;border-radius:50%;
-  border:1px dashed rgba(190,145,105,.42);
+  content:"";position:absolute;inset:10px;border-radius:50%;
+  border:1px solid rgba(214,176,140,.45);
+}
+.plate::after{
+  content:"";position:absolute;inset:18px;border-radius:50%;
+  border:1px dashed rgba(214,176,140,.32);
 }
 .plate-halo{
-  position:absolute;inset:-10px;border-radius:50%;pointer-events:none;
-  box-shadow:0 0 0 9px rgba(246,91,66,.05),0 0 46px 4px rgba(246,91,66,.3);
+  position:absolute;inset:-12px;border-radius:50%;pointer-events:none;
+  box-shadow:0 0 0 10px rgba(246,91,66,.04),0 0 44px 2px rgba(246,91,66,.28);
   opacity:0;transition:opacity var(--t-enter) var(--ease);
 }
 .plate-ring{
   position:absolute;inset:-13px;border-radius:50%;pointer-events:none;
-  border:2px dashed var(--tomato-ink);
+  border:2px dashed var(--app-red-ink);
   opacity:0;transform:scale(.97);
   transition:opacity var(--t-fast) var(--ease),transform var(--t-fast) var(--ease);
 }
-.plate-hint{
-  position:relative;z-index:1;font-size:10px;color:var(--faint);text-align:center;line-height:1.5;
-  padding:0 24px;pointer-events:none;transition:opacity 160ms var(--ease);
-}
-.plate.is-empty .plate-hint{opacity:1}
-.plate:not(.is-empty) .plate-hint{opacity:0}
-.plate-hint b{display:block;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.06em;color:var(--tomato-ink);margin-bottom:3px;font-weight:600}
-
 .plate-slot.is-target .plate{transform:scale(1.06)}
 .plate-slot.is-target .plate-ring{
   opacity:1;transform:scale(1);
@@ -570,153 +649,250 @@ svg{display:block}
   50%{opacity:1;transform:scale(1.035)}
 }
 
-.bites{position:absolute;inset:0;z-index:2}
+.plate-empty,.plate-filled{
+  position:relative;z-index:3;text-align:center;pointer-events:none;width:100%;
+  transition:opacity 160ms var(--ease);
+}
+.plate-empty .chef{
+  width:30px;height:30px;margin:0 auto 6px;color:#b9a897;display:block;
+}
+.plate-empty b{display:block;font-size:11.5px;font-weight:700;color:#7b6a5c}
+.plate-empty em{display:block;font-style:normal;font-size:8.5px;color:#7d6b5d;line-height:1.7}
+.plate-filled{
+  position:absolute;left:0;right:0;bottom:26px;
+  font-size:9.5px;color:#7b6a5c;line-height:1.5;
+}
+.plate-filled span{display:block;font-size:10px;font-weight:700}
+.plate-filled span b{font-family:var(--font-black);font-size:12px;color:var(--app-red-ink)}
+.plate-filled em{display:block;font-style:normal;font-size:8px;color:#7d6b5d;margin-top:2px}
+.bites{position:absolute;inset:0;z-index:2;transform:translateY(-14px)}
 .bite{
-  position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:14px;
-  background:var(--surface);border:1px solid var(--border);
-  display:grid;place-items:center;font-size:21px;line-height:1;
-  box-shadow:0 6px 12px -8px rgba(90,55,30,.6);
+  position:absolute;left:50%;top:50%;width:42px;height:42px;border-radius:13px;
+  background:var(--app-surface);border:1px solid #f0ddcb;
+  display:grid;place-items:center;font-size:20px;line-height:1;
+  box-shadow:0 6px 12px -8px rgba(120,75,40,.55);
   transform:translate(calc(-50% + var(--x,0px)),calc(-50% + var(--y,0px)));
   transition:transform var(--t-enter) var(--ease-snap),opacity 120ms linear;
   will-change:transform;
 }
-.bite:hover{border-color:var(--border-strong);background:#fff}
-.bite:active{transform:translate(calc(-50% + var(--x,0px)),calc(-50% + var(--y,0px))) scale(.94)}
+.bite:hover{background:#fff}
 
 .ing{
   position:absolute;left:var(--px);top:var(--py);transform:translate(-50%,-50%);
-  width:64px;display:flex;flex-direction:column;align-items:center;gap:4px;
-  z-index:3;transition:opacity 120ms linear;touch-action:none;
+  width:68px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  z-index:3;touch-action:none;
 }
 .ing-face{
-  position:relative;width:52px;height:52px;border-radius:50%;
-  background:var(--surface);border:1px solid var(--border);
-  display:grid;place-items:center;font-size:23px;line-height:1;
-  box-shadow:0 8px 16px -12px rgba(90,55,30,.6);
-  transition:background-color 160ms var(--ease),border-color 160ms var(--ease),box-shadow 160ms var(--ease);
+  position:relative;width:58px;height:58px;border-radius:50%;
+  background:var(--app-surface);border:1px solid #f0ddcb;
+  display:grid;place-items:center;font-size:28px;line-height:1;
+  box-shadow:0 8px 16px -12px rgba(120,75,40,.55),0 0 0 4px rgba(255,253,249,.55);
+  transition:border-color 160ms var(--ease),box-shadow 160ms var(--ease);
 }
-.ing-name{font-size:10px;font-weight:600;color:var(--muted);transition:color 160ms var(--ease)}
-.ing:hover .ing-face{border-color:var(--border-strong);box-shadow:0 10px 18px -12px rgba(90,55,30,.7)}
+.ing:hover .ing-face{border-color:#e8cdb6;box-shadow:0 10px 18px -12px rgba(120,75,40,.6),0 0 0 4px rgba(255,253,249,.8)}
 .ing:active .ing-face{transform:scale(.94)}
-.ing.is-in .ing-face{
-  background:#f2e9df;border-color:#e6d8c9;filter:grayscale(1);opacity:.55;
-}
-.ing.is-in .ing-name{color:var(--faint)}
-.ing .check{
-  position:absolute;top:-4px;right:-2px;width:19px;height:19px;border-radius:50%;
-  background:var(--tomato);color:#fff;display:grid;place-items:center;
-  border:2px solid var(--bg);opacity:0;transform:scale(.6);
+.ing-name{font-size:9.5px;font-weight:600;color:#6b5a4d;transition:color 160ms var(--ease)}
+.ing .minus{
+  position:absolute;top:-3px;right:-2px;width:18px;height:18px;border-radius:50%;
+  background:var(--app-red);color:#fff;display:grid;place-items:center;
+  border:2px solid var(--app-bg);opacity:0;transform:scale(.6);
   transition:opacity 160ms var(--ease),transform 160ms var(--ease);
-  box-shadow:0 2px 5px rgba(120,40,25,.25);
+  box-shadow:0 2px 5px rgba(140,40,25,.25);
 }
-.ing .check svg{width:9px;height:9px}
-.ing.is-in .check{opacity:1;transform:scale(1)}
+.ing .minus::before{content:"";width:7px;height:2px;border-radius:2px;background:#fff}
+.ing.is-in .minus{opacity:1;transform:scale(1)}
+.ing.is-in .ing-name{color:#9d8b7d}
 
-.compose-foot{flex:0 0 auto;padding:2px 16px 14px}
-.sel-line{
-  display:flex;align-items:baseline;justify-content:space-between;gap:10px;
-  padding:0 2px 9px;font-size:11px;
+.staple-bar{
+  display:flex;align-items:center;gap:8px;height:54px;margin-top:4px;
+  background:var(--app-surface);border:1px solid var(--app-line);
+  border-radius:16px;padding:0 6px 0 10px;
 }
-.sel-line strong{font-size:12px;font-weight:700;color:var(--fg)}
-.sel-line span{color:var(--muted);font-size:10px}
-.cta{
-  width:100%;height:54px;border-radius:18px;background:var(--tomato);color:#fff;
-  font-size:19px;font-weight:800;letter-spacing:.02em;
-  display:flex;align-items:center;justify-content:center;gap:8px;
-  box-shadow:0 14px 24px -18px rgba(200,60,35,.9),inset 0 -2px 0 rgba(0,0,0,.07);
-  transition:background-color 160ms var(--ease),transform 120ms var(--ease),box-shadow 160ms var(--ease);
+.staple-label{display:flex;align-items:center;gap:5px;flex:0 0 auto;font-size:10px;font-weight:800}
+.staple-label .bowl{
+  width:22px;height:22px;border-radius:50%;background:#ffe9e2;display:grid;place-items:center;
+  font-size:12px;line-height:1;
 }
-.cta:hover{background:color-mix(in oklab,var(--tomato) 88%,#4a1206)}
-.cta:active{transform:scale(.985)}
-.cta svg{width:17px;height:17px}
-.cta:disabled{
-  background:var(--surface-3);color:var(--faint);box-shadow:none;
-  border:1px dashed var(--border-strong);
+.staple-seg{
+  flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;
+  background:#f8ecdc;border-radius:11px;padding:3px;height:42px;
 }
-.cta.ghost{
-  background:var(--surface);color:var(--fg);border:1px solid var(--border-strong);
-  box-shadow:none;font-size:14px;height:54px;font-weight:700;
+.staple-opt{
+  border-radius:9px;font-size:10.5px;font-weight:600;color:#7d6b5d;
+  transition:background-color 160ms var(--ease),color 160ms var(--ease);
 }
-.cta.ghost svg{display:none}
-.cta.ghost:hover{background:var(--surface-2)}
+.staple-opt.is-on{
+  background:var(--app-surface);color:var(--app-red-ink);font-weight:800;
+  box-shadow:0 1px 3px rgba(120,70,30,.12),0 0 0 1px #f3ddc9;
+}
 
-.win-strip{margin-top:13px;padding-top:10px;border-top:1px dashed var(--border)}
-.win-strip .mini-label{margin-bottom:7px}
-.win-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
-.win-row::-webkit-scrollbar{display:none}
-.win-row .pill{white-space:nowrap;font-size:9.5px;padding:5px 8px 5px 6px}
-.win-row .pill i{font-size:11px}
+.quick-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.quick{
+  height:46px;border-radius:13px;border:1px solid var(--app-line);background:var(--app-surface);
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  font-size:11px;font-weight:700;color:#5b4a3e;
+  transition:background-color 160ms var(--ease),transform 120ms var(--ease);
+}
+.quick:hover{background:#fff6ec}
+.quick:active{transform:scale(.985)}
+.quick:disabled{color:#cdbfb2;background:#fdf7ee}
+.quick svg{width:15px;height:15px;opacity:.75}
 
-/* composed state */
-.compose-stage.is-composed .ing{opacity:0;pointer-events:none}
-.compose-stage.is-composed .plate-slot{
-  transform:translateY(-196px) scale(.4);
-  transition-duration:var(--t-fast);
-}
-.compose-stage.is-composed .plate-halo{opacity:.55}
-.compose-stage.is-composed .plate-ring{opacity:0;animation:none}
-.compose-stage.is-composed .stage-spec{opacity:0}
+.pick-hint{margin:9px 2px 0;font-size:9px;color:var(--app-muted);min-height:13px}
 
-.results{
-  position:absolute;left:14px;right:14px;top:150px;bottom:14px;z-index:5;
-  display:flex;flex-direction:column;justify-content:center;
+.compose-btn{margin-top:9px;height:50px;font-size:19px;border-radius:14px}
+.compose-btn .sp{color:#ffe08a;font-size:13px;margin-right:1px}
+.compose-btn:disabled .sp{color:#d8c5b3}
+.compose-btn svg{width:15px;height:15px}
+
+.suggest{margin-top:14px}
+.suggest-label{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--app-muted)}
+.suggest-label svg{width:12px;height:12px;color:#e0a83a}
+.suggest-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:7px}
+.suggest-card{
+  height:54px;border-radius:12px;border:1px solid var(--app-line);background:var(--app-surface);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font-size:8.5px;font-weight:600;color:#5b4a3e;
+  transition:border-color 160ms var(--ease),transform 120ms var(--ease);
 }
-.res-count{
-  font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;color:var(--muted);
-  text-align:center;margin-bottom:8px;
+.suggest-card:hover{border-color:#e9cdb6}
+.suggest-card:active{transform:scale(.98)}
+.suggest-card .em{font-size:16px;line-height:1.1}
+
+.local-note{
+  margin-top:12px;display:flex;gap:6px;align-items:flex-start;
+  background:#fbf0e1;border-radius:12px;padding:9px 10px;
+  font-size:8.5px;line-height:1.6;color:#6f5a41;
 }
-.res-card{
-  position:relative;display:grid;grid-template-columns:44px 1fr auto;gap:11px;align-items:center;
-  background:var(--surface);border:1px solid var(--border);border-radius:16px;
-  padding:11px;margin-top:8px;min-height:92px;box-shadow:var(--shadow-1);
-  will-change:transform,opacity;
+.local-tag{
+  flex:0 0 auto;font-family:var(--font-mono);font-size:7px;letter-spacing:.06em;
+  border:1px solid #cbb093;border-radius:3px;padding:1px 3px;margin-top:1px;color:#7c6247;
 }
-.res-card:first-of-type{margin-top:0}
-.res-card.is-top{border-color:#f3c2b6;background:linear-gradient(180deg,#fff8f4,var(--surface))}
-.res-emoji{
-  width:44px;height:44px;border-radius:13px;background:var(--surface-2);
-  display:grid;place-items:center;font-size:23px;line-height:1;
-}
-.res-main{min-width:0}
-.res-rank{
-  display:inline-block;font-size:8.5px;font-weight:700;letter-spacing:.06em;
-  color:var(--tomato-ink);background:var(--tomato-tint);border-radius:5px;
-  padding:1.5px 5px;margin-bottom:2px;vertical-align:1px;
-}
-.res-main h3{
-  font-size:14.5px;font-weight:800;letter-spacing:.01em;line-height:1.25;
-  display:inline-block;margin-left:5px;
-}
-.res-main p{
-  font-size:9.5px;color:var(--muted);font-family:var(--font-mono);margin-top:3px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-.res-card .heart{width:34px;height:34px}
-.res-card .heart .h-out,.res-card .heart .h-fill{width:18px;height:18px}
 
 /* ============================================================
-   7. DUO
+   7. RESULTS
+   ============================================================ */
+.results-pane{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--app-bg)}
+.results-head{flex:0 0 auto;position:relative;padding:14px 16px 0}
+.results-back{
+  position:absolute;left:12px;top:12px;width:32px;height:32px;border-radius:50%;
+  background:var(--app-surface);border:1px solid var(--app-line);color:var(--app-ink);
+  display:grid;place-items:center;
+}
+.results-back svg{width:17px;height:17px}
+.results-title{
+  text-align:center;font-family:var(--font-black);font-weight:900;
+  font-size:19px;letter-spacing:-.01em;line-height:1.25;padding:0 34px;
+}
+.results-title b{color:var(--app-red);font-weight:900;padding:0 2px}
+.results-title .sp{color:#f2c14e;font-size:14px;vertical-align:1px}
+.sort-chip{
+  display:flex;align-items:center;gap:3px;width:max-content;margin:7px auto 0;
+  background:#fdf3e6;color:#7d6b5d;font-size:8.5px;border-radius:999px;padding:3px 8px;
+}
+.sort-chip svg{width:9px;height:9px}
+.results-scroll{flex:1;overflow-y:auto;padding:11px 16px 22px;scrollbar-width:none}
+.results-scroll::-webkit-scrollbar{display:none}
+
+.res-top{
+  background:var(--app-surface);border:1px solid var(--app-line);
+  border-radius:18px;overflow:hidden;
+}
+.res-art{
+  position:relative;height:150px;display:grid;place-items:center;
+  background:radial-gradient(circle at 42% 34%,#fff3dd 0%,#ffe6c8 60%,#fcdcc0 100%);
+  font-size:64px;line-height:1;
+}
+.res-art .dish-emoji{filter:drop-shadow(0 10px 12px rgba(130,70,30,.2))}
+.first-tag{
+  position:absolute;left:10px;bottom:10px;
+  background:rgba(255,253,249,.94);color:#5b4a3e;
+  font-size:8px;font-weight:600;border-radius:4px;padding:3px 6px;
+}
+.res-heart{
+  position:absolute;right:8px;top:8px;width:32px;height:32px;
+  background:rgba(255,253,249,.94);border:1px solid rgba(240,220,200,.6);
+  color:#6b5a4d;
+}
+.res-heart .h-out,.res-heart .h-fill{width:16px;height:16px}
+.res-body{padding:11px 12px 12px}
+.res-name{font-family:var(--font-black);font-size:19px;font-weight:900;letter-spacing:-.01em;line-height:1.25}
+.chip-row{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}
+.fchip{
+  display:inline-flex;align-items:center;gap:3px;
+  font-size:8.5px;font-weight:600;color:#5b4a3e;
+  background:#fffaf4;border:1px solid #f2ded0;border-radius:999px;padding:3px 7px;
+}
+.fchip .dot{width:4px;height:4px;border-radius:50%;background:var(--app-red);opacity:.55}
+.fchip .staple-ico{font-size:9px;line-height:1}
+.res-note{font-size:9px;color:#7d6b5d;margin-top:9px}
+.res-desc{font-size:10.5px;color:#5f4c3f;margin-top:5px;line-height:1.5}
+.tag-row{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+.rtag{font-size:8px;background:#fbf0e0;color:#8a6a12;border-radius:4px;padding:2px 5px}
+
+.alt-card{
+  position:relative;display:flex;align-items:flex-start;gap:10px;margin-top:9px;
+  background:var(--app-surface);border:1px solid var(--app-line);
+  border-radius:16px;padding:9px;
+}
+.alt-art{
+  flex:0 0 auto;width:76px;height:76px;border-radius:12px;
+  display:grid;place-items:center;font-size:33px;line-height:1;
+  background:radial-gradient(circle at 42% 34%,#fff3dd,#ffe7ca 75%);
+}
+.alt-main{flex:1;min-width:0;padding-top:2px}
+.alt-name{font-size:12.5px;font-weight:800;line-height:1.25;letter-spacing:-.005em}
+.alt-card .chip-row{margin-top:5px;gap:4px}
+.alt-card .fchip{font-size:8px;padding:2px 6px}
+.alt-card .tag-row{margin-top:5px}
+.alt-heart{width:28px;height:28px;flex:0 0 auto;margin-left:2px}
+.alt-heart .h-out,.alt-heart .h-fill{width:15px;height:15px}
+
+.adjust{margin-top:14px}
+.adjust-label{font-size:9px;color:var(--app-muted)}
+.adjust-row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.adjust-chip{
+  font-size:9px;font-weight:700;color:var(--app-red-ink);
+  background:#fff3ee;border:1px solid #f6d1c4;border-radius:999px;padding:6px 9px;
+  transition:background-color 160ms var(--ease);
+}
+.adjust-chip:hover{background:#ffe9e2}
+
+.res-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.res-btn{
+  height:44px;border-radius:12px;border:1px solid var(--app-line);background:var(--app-surface);
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  font-size:10px;font-weight:700;color:var(--app-ink);
+  transition:background-color 160ms var(--ease);
+}
+.res-btn:hover{background:#fff6ec}
+.res-btn:disabled{color:#c8b8a9}
+.res-btn svg{width:14px;height:14px}
+
+/* ============================================================
+   8. DUO
    ============================================================ */
 .duo-pair{display:flex;align-items:center}
 .duo-pair i{
-  width:26px;height:26px;border-radius:50%;background:var(--warm);border:2px solid var(--bg);
-  display:grid;place-items:center;font-style:normal;font-size:9px;font-weight:700;color:#6b4d08;
+  width:25px;height:25px;border-radius:50%;background:var(--app-yellow);border:2px solid var(--app-bg);
+  display:grid;place-items:center;font-style:normal;font-size:8px;font-weight:800;color:#6b4d08;
   margin-left:-7px;
 }
-.duo-pair i:last-child{background:var(--tomato-tint);color:var(--tomato-ink)}
+.duo-pair i:last-child{background:#ffe3da;color:var(--app-red-ink)}
 .matchline{
   flex:0 0 auto;margin:0 16px 10px;padding:8px 10px;border-radius:12px;
-  background:var(--surface-2);border:1px dashed var(--border-strong);
+  background:#fdf2e5;border:1px dashed #ecd6c2;
   display:flex;align-items:center;justify-content:space-between;gap:8px;
-  font-size:9.5px;color:var(--muted);font-family:var(--font-mono);
+  font-size:8.5px;color:#7d6b5d;font-family:var(--font-mono);
 }
-.matchline b{color:var(--fg);font-weight:600}
-.deck{position:relative;flex:1;min-height:0;margin:0 16px;display:flex;align-items:flex-start;justify-content:center;padding-top:6px}
+.matchline b{color:var(--app-ink);font-weight:600}
+.deck{position:relative;flex:1;min-height:0;margin:0 16px;padding-top:4px}
 .d-card{
-  position:absolute;top:50%;margin-top:-220px;width:306px;height:440px;border-radius:26px;
-  background:var(--surface);border:1px solid var(--border);
-  box-shadow:0 24px 44px -34px rgba(80,50,30,.6);
-  padding:16px 16px 14px;display:flex;flex-direction:column;
+  position:absolute;left:50%;top:50%;margin:-220px 0 0 -153px;
+  width:306px;height:440px;border-radius:24px;
+  background:var(--app-surface);border:1px solid var(--app-line);
+  box-shadow:0 24px 44px -34px rgba(90,55,30,.55);
+  padding:15px;display:flex;flex-direction:column;
   will-change:transform;transform-origin:50% 88%;
   transition:transform var(--t-enter) var(--ease-soft),opacity var(--t-enter) var(--ease);
   touch-action:none;user-select:none;
@@ -725,66 +901,68 @@ svg{display:block}
 .d-card.is-top:active{cursor:grabbing}
 .d-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .d-window{
-  font-family:var(--font-mono);font-size:9px;letter-spacing:.04em;color:var(--muted);
-  background:var(--surface-2);border-radius:999px;padding:4px 7px;
+  font-family:var(--font-mono);font-size:8px;color:#7d6b5d;
+  background:#fdf2e5;border-radius:999px;padding:4px 7px;
 }
-.d-pair{display:flex;align-items:center;gap:5px;font-size:9px;color:var(--muted)}
-.d-pair i{width:18px;height:18px;border-radius:50%;background:var(--warm);display:grid;place-items:center;font-style:normal;font-size:7.5px;font-weight:700;color:#6b4d08}
+.d-pair{display:flex;align-items:center;gap:4px;font-size:8.5px;color:#7d6b5d}
+.d-pair i{width:17px;height:17px;border-radius:50%;background:var(--app-yellow);display:grid;place-items:center;font-style:normal;font-size:7px;font-weight:800;color:#6b4d08}
 .d-art{
-  margin:16px auto 12px;width:168px;height:168px;border-radius:50%;
-  background:radial-gradient(circle at 40% 32%,#fffdf8,#fdf2e1 70%);
-  border:1px solid var(--border);display:grid;place-items:center;font-size:72px;line-height:1;
-  box-shadow:inset 0 -8px 16px rgba(140,90,55,.07);
+  margin:14px auto 10px;width:164px;height:164px;border-radius:50%;
+  display:grid;place-items:center;font-size:70px;line-height:1;
+  background:radial-gradient(circle at 42% 34%,#fff4e0,#ffe9cf 72%);
+  border:1px solid #f3e2d1;box-shadow:inset 0 -8px 16px rgba(150,95,55,.06);
 }
-.d-card h3{font-family:var(--font-display);font-size:27px;font-weight:700;text-align:center;line-height:1.2;margin-top:2px}
-.d-meta{text-align:center;font-size:10px;color:var(--muted);margin-top:5px;font-family:var(--font-mono)}
-.d-tags{display:flex;justify-content:center;gap:5px;margin-top:9px;flex-wrap:wrap}
-.d-tags span{font-size:9px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:3px 7px;background:var(--surface)}
+.d-card h3{
+  font-family:var(--font-black);font-weight:900;font-size:24px;line-height:1.2;
+  text-align:center;letter-spacing:-.01em;
+}
+.d-meta{text-align:center;font-size:9px;color:#7d6b5d;margin-top:4px;font-family:var(--font-mono)}
+.d-tags{display:flex;justify-content:center;gap:5px;margin-top:8px;flex-wrap:wrap}
+.d-tags span{font-size:8px;color:#7d6b5d;border:1px solid #f0ddcb;border-radius:999px;padding:3px 7px;background:#fffaf4}
 .d-note{
-  margin-top:11px;text-align:center;font-size:10.5px;color:var(--muted);
-  font-family:var(--font-display);letter-spacing:.02em;
+  margin-top:9px;text-align:center;font-size:9.5px;color:#7d6b5d;
 }
-.d-votes{display:flex;gap:7px;margin-top:auto}
+.d-votes{display:flex;gap:6px;margin-top:auto}
 .d-vote{
-  flex:1;border-radius:12px;border:1px solid var(--border);background:var(--surface-2);
+  flex:1;border-radius:11px;border:1px solid #f2dfcd;background:#fdf4e7;
   padding:7px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;
-  font-size:9px;color:var(--muted);
+  font-size:8px;color:#7d6b5d;
 }
-.d-vote b{font-size:9.5px;color:var(--fg);font-weight:700}
-.d-vote.them b{color:var(--tomato-ink)}
+.d-vote b{font-size:8.5px;color:var(--app-ink);font-weight:700}
+.d-vote.them b{color:var(--app-red-ink)}
 .d-stamp{
-  position:absolute;top:26px;padding:5px 12px;border:2.5px solid;border-radius:8px;
-  font-size:15px;font-weight:800;letter-spacing:.12em;opacity:0;pointer-events:none;
+  position:absolute;top:24px;padding:5px 12px;border:2.5px solid;border-radius:8px;
+  font-size:15px;font-weight:900;letter-spacing:.12em;opacity:0;pointer-events:none;
 }
-.d-stamp.like{right:14px;color:var(--tomato-ink);border-color:var(--tomato-ink);transform:rotate(12deg)}
-.d-stamp.nope{left:14px;color:var(--muted);border-color:var(--muted);transform:rotate(-12deg)}
+.d-stamp.like{right:14px;color:var(--app-red-ink);border-color:var(--app-red-ink);transform:rotate(12deg)}
+.d-stamp.nope{left:14px;color:#7d6b5d;border-color:#7d6b5d;transform:rotate(-12deg)}
 .deck-empty{
-  position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;
+  position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;
   text-align:center;padding:0 20px;
 }
-.deck-empty .big{font-size:34px}
-.deck-empty h3{font-family:var(--font-display);font-size:20px;font-weight:700}
-.deck-empty p{font-size:11px;color:var(--muted);line-height:1.6}
+.deck-empty .big{font-size:32px}
+.deck-empty h3{font-family:var(--font-black);font-size:19px;font-weight:900}
+.deck-empty p{font-size:10px;color:var(--app-muted);line-height:1.6}
 .duo-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:16px;padding:12px 16px 16px}
 .vote-btn{
   width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
-  border:1px solid var(--border-strong);background:var(--surface);color:var(--muted);
-  transition:transform 120ms var(--ease),background-color 160ms var(--ease),color 160ms var(--ease);
+  border:1px solid #edd8c5;background:var(--app-surface);color:#7d6b5d;
+  transition:transform 120ms var(--ease),background-color 160ms var(--ease);
 }
 .vote-btn svg{width:18px;height:18px}
-.vote-btn.yes{background:var(--tomato);border-color:var(--tomato);color:#fff;box-shadow:0 10px 18px -14px rgba(200,60,35,.9)}
+.vote-btn.yes{background:var(--app-red);border-color:var(--app-red);color:#fff;box-shadow:0 10px 18px -14px rgba(200,60,35,.9)}
 .vote-btn:hover{transform:translateY(-2px)}
 .vote-btn:active{transform:scale(.93)}
-.duo-hint{font-size:9.5px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.02em}
+.duo-hint{font-size:8.5px;color:var(--app-muted)}
 .match-banner{
   position:absolute;top:64px;left:50%;transform:translate(-50%,-8px) scale(.9);
-  background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 14px;
-  font-size:10.5px;font-weight:700;white-space:nowrap;z-index:60;
-  opacity:0;pointer-events:none;box-shadow:0 12px 24px -14px rgba(36,28,24,.8);
-  display:flex;align-items:center;gap:6px;
+  background:var(--app-ink);color:var(--app-bg);border-radius:999px;padding:8px 13px;
+  font-size:9.5px;font-weight:700;white-space:nowrap;z-index:60;
+  opacity:0;pointer-events:none;box-shadow:0 12px 24px -14px rgba(40,28,22,.8);
+  display:flex;align-items:center;gap:5px;
 }
-.match-banner .ok{width:15px;height:15px;border-radius:50%;background:var(--warm);color:var(--ink);display:grid;place-items:center}
-.match-banner .ok svg{width:9px;height:9px}
+.match-banner .ok{width:14px;height:14px;border-radius:50%;background:var(--app-yellow);color:var(--app-ink);display:grid;place-items:center}
+.match-banner .ok svg{width:8px;height:8px}
 .match-banner.is-on{animation:matchPop var(--t-enter) var(--ease) forwards}
 @keyframes matchPop{
   0%{opacity:0;transform:translate(-50%,-8px) scale(.9)}
@@ -793,19 +971,18 @@ svg{display:block}
 }
 
 /* ============================================================
-   8. SHEET
+   9. SHEET
    ============================================================ */
 .scrim{
-  position:absolute;inset:0;background:rgba(36,28,24,.42);z-index:70;
+  position:absolute;inset:0;background:rgba(43,33,25,.42);z-index:70;
   opacity:0;pointer-events:none;transition:opacity var(--t-fast) linear;
 }
 .scrim.is-on{opacity:1;pointer-events:auto}
 .sheet{
   position:absolute;left:0;right:0;bottom:0;z-index:71;
-  background:var(--surface);border-radius:26px 26px 0 0;padding:0 18px 22px;
+  background:var(--app-surface);border-radius:24px 24px 0 0;padding:0 18px 20px;
   box-shadow:0 -20px 40px -30px rgba(50,30,18,.6);
-  transform:translateY(103%);
-  visibility:hidden;
+  transform:translateY(103%);visibility:hidden;
   transition:transform var(--t-enter) var(--ease-soft),visibility 0s var(--t-enter);
   will-change:transform;
 }
@@ -814,36 +991,27 @@ svg{display:block}
   transition:transform var(--t-enter) var(--ease-soft),visibility 0s 0s;
 }
 .sheet.dragging{transition:none}
-.sheet-grip{height:26px;display:grid;place-items:center;cursor:grab;touch-action:none}
-.sheet-grip span{width:38px;height:4px;border-radius:999px;background:var(--border-strong)}
-.sheet h3{font-family:var(--font-display);font-size:20px;font-weight:700}
-.sheet-sub{font-size:10.5px;color:var(--muted);margin-top:3px}
-.opt{display:flex;flex-direction:column;gap:7px;margin:14px 0 16px}
+.sheet-grip{height:24px;display:grid;place-items:center;cursor:grab;touch-action:none}
+.sheet-grip span{width:36px;height:4px;border-radius:999px;background:#e6d3c1}
+.sheet h3{font-family:var(--font-black);font-size:19px;font-weight:900}
+.sheet-sub{font-size:9.5px;color:var(--app-muted);margin-top:2px}
+.opt{display:flex;flex-direction:column;gap:7px;margin:13px 0 15px}
 .opt-row{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  border:1px solid var(--border);border-radius:13px;padding:9px 11px;background:var(--surface-2);
+  border:1px solid var(--app-line);border-radius:12px;padding:9px 11px;background:#fdf4e7;
   transition:border-color 160ms var(--ease),background-color 160ms var(--ease);
 }
-.opt-row[aria-pressed="true"]{border-color:#f0c1b5;background:var(--tomato-tint)}
-.opt-row .lbl{font-size:12px;font-weight:600}
-.opt-row .lbl small{display:block;font-size:9.5px;color:var(--muted);font-weight:400;margin-top:1px}
+.opt-row[aria-pressed="true"]{border-color:#f6cabb;background:#fff0ea}
+.opt-row .lbl{font-size:11px;font-weight:600}
+.opt-row .lbl small{display:block;font-size:8.5px;color:var(--app-muted);font-weight:400;margin-top:1px}
 .opt-row .box{
-  width:22px;height:22px;border-radius:7px;border:1px solid var(--border-strong);background:var(--surface);
+  width:21px;height:21px;border-radius:6px;border:1px solid #ddc7b3;background:var(--app-surface);
   display:grid;place-items:center;color:#fff;flex:0 0 auto;
 }
-.opt-row .box svg{width:11px;height:11px;opacity:0}
-.opt-row[aria-pressed="true"] .box{background:var(--tomato);border-color:var(--tomato)}
+.opt-row .box svg{width:10px;height:10px;opacity:0}
+.opt-row[aria-pressed="true"] .box{background:var(--app-red);border-color:var(--app-red)}
 .opt-row[aria-pressed="true"] .box svg{opacity:1}
 .sheet .cta{height:48px;font-size:19px}
-
-/* ghost flying element */
-.ghost{
-  position:fixed;z-index:999;display:grid;place-items:center;
-  font-size:24px;line-height:1;border-radius:50%;
-  background:var(--surface);border:1px solid var(--border);
-  box-shadow:0 14px 28px -14px rgba(80,50,30,.55);
-  pointer-events:none;will-change:transform;
-}
 
 /* ============================================================
    9. LOWER DOCKS
@@ -956,18 +1124,15 @@ table.motion tr:hover td{background:rgba(250,241,229,.6)}
 [data-reduce="1"] .plate-slot.is-target .plate{transform:none}
 [data-reduce="1"] .plate-slot.is-target .plate-ring{animation:none}
 [data-reduce="1"] .bite{transition-duration:0ms}
-[data-reduce="1"] .ing,
-[data-reduce="1"] .plate-ring,
-[data-reduce="1"] .d-card{transition-duration:100ms}
-[data-reduce="1"] .ing .check,
-[data-reduce="1"] .heart .h-out,
-[data-reduce="1"] .heart .h-fill{transition-duration:100ms}
 [data-reduce="1"] .plate-slot,
 [data-reduce="1"] .tab-ind,
 [data-reduce="1"] .plate-halo{transition-duration:0ms}
-[data-reduce="1"] .compose-stage.is-composed .plate-slot{transition:none!important}
-[data-reduce="1"] .spec-bottom,
-[data-reduce="1"] .stage-spec{transition-duration:100ms}
+[data-reduce="1"] .ing,
+[data-reduce="1"] .plate-ring,
+[data-reduce="1"] .d-card{transition-duration:100ms}
+[data-reduce="1"] .ing .minus,
+[data-reduce="1"] .heart .h-out,
+[data-reduce="1"] .heart .h-fill{transition-duration:100ms}
 [data-reduce="1"] .scrim{transition-duration:100ms}
 [data-reduce="1"] .sheet{
   transform:none;opacity:0;
@@ -1100,16 +1265,6 @@ table.motion tr:hover td{background:rgba(250,241,229,.6)}
       <div class="phone" id="phone">
         <div class="app">
 
-          <!-- status bar -->
-          <div class="statusbar" aria-hidden="true">
-            <span>12:04</span>
-            <span class="sig">
-              <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="#241c18" stroke-width="1.4" stroke-linecap="round"><path d="M1 7.5v2M4.5 5.5v4M8 3.5v6M11.5 1.5v8"/></svg>
-              <svg width="13" height="11" viewBox="0 0 13 11" fill="none" stroke="#241c18" stroke-width="1.3" stroke-linecap="round"><path d="M1 3.6a8 8 0 0 1 11 0M3.4 6a4.8 4.8 0 0 1 6.2 0M6.5 9.1h.01"/></svg>
-              <svg width="19" height="10" viewBox="0 0 19 10" fill="none"><rect x=".6" y=".6" width="15" height="8.8" rx="2.4" stroke="#241c18" stroke-width="1"/><rect x="2.2" y="2.2" width="11" height="5.6" rx="1.4" fill="#241c18"/><path d="M17.4 3.4v3.2" stroke="#241c18" stroke-width="1.2" stroke-linecap="round"/></svg>
-            </span>
-          </div>
-
           <div class="screens" id="screens">
 
             <!-- ============ HOME ============ -->
@@ -1117,107 +1272,136 @@ table.motion tr:hover td{background:rgba(250,241,229,.6)}
               <div class="home-body">
 
                 <div class="panel is-active" data-tab="eat" id="panel-eat" role="tabpanel" data-od-id="tab-eat">
-                  <header class="home-head">
-                    <span class="home-brand">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a7 7 0 0 1 14 0c0 5.6-7 10-7 10Z"/><circle cx="12" cy="11" r="2.4"/></svg>
-                      郑州科技学院 · 龙子湖
-                    </span>
-                    <span class="sticker">2 人</span>
-                  </header>
 
-                  <div class="hero">
-                    <p class="eyebrow">12:04 · 午饭还没定</p>
-                    <h1 class="hero-title">今晚吃啥<span class="q">？</span></h1>
-                    <svg class="scribble" viewBox="0 0 220 14" fill="none" aria-hidden="true">
-                      <path d="M4 10.5c30-6.4 62-7.6 92-5.2 30 2.4 62 5.6 120 1.2" stroke="#f65b42" stroke-width="4" stroke-linecap="round"/>
-                      <path d="M14 12.6c26-4.2 54-5.2 84-3.4" stroke="#ffdc75" stroke-width="3" stroke-linecap="round" opacity=".9"/>
-                    </svg>
-                    <p class="lede">两个人，六种食材，三分钟决定。<br>不要「随便」，也不要再刷第四遍外卖。</p>
+                  <div class="top-row">
+                    <span class="loc">
+                      <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-4.6-6.5-10.2a6.5 6.5 0 0 1 13 0C18.5 16.4 12 21 12 21Z"/><circle cx="12" cy="10.6" r="2.3"/></svg>
+                      <span>郑州科技学院</span>
+                      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+                    </span>
+                    <button class="connect" id="connectBtn" aria-label="饭搭子连接状态" aria-pressed="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5.2 12.4a7 7 0 0 1 13.6 0"/><path d="M8.3 13a4 4 0 0 1 7.4 0"/><circle cx="12" cy="17" r="1.5" fill="currentColor" stroke="none"/></svg>
+                    </button>
                   </div>
 
-                  <button class="ticket" data-go="compose" data-od-id="entry-compose">
-                    <span class="ticket-sticker">2 人份</span>
-                    <div class="ticket-art" aria-hidden="true">
-                      <span class="art-plate"></span>
-                      <span class="art-emoji a1">🍅</span>
-                      <span class="art-emoji a2">🥚</span>
-                    </div>
-                    <div class="ticket-label">
-                      <div>
-                        <h2>食材合成</h2>
-                        <p>把冰箱里的六样，拼成一盘</p>
-                      </div>
-                      <span class="round-arrow" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5.5 18.5 12 12 18.5"/></svg>
+                  <div class="home-intro">
+                    <span class="eyebrow-red">校园饭搭子集合啦</span>
+                    <h1 class="home-title">今晚吃啥<span class="q">？</span>
+                      <svg class="u" viewBox="0 0 220 14" fill="none" aria-hidden="true"><path d="M4 10c30-6 62-7 92-5 30 2 62 5 118 1" stroke="#ffcf4a" stroke-width="6" stroke-linecap="round"/></svg>
+                    </h1>
+                    <p class="home-sub">别纠结，和饭搭子一起选！<span class="sp">✦</span></p>
+                  </div>
+
+                  <div class="mascot" aria-hidden="true">
+                    <span class="blob b1"></span><span class="blob b2"></span>
+                    <span class="m-emoji m-sushi">🍣</span>
+                    <span class="m-emoji m-burger">🍔</span>
+                    <span class="m-emoji m-cat">🐱</span>
+                    <span class="m-plate">🍜</span>
+                    <span class="m-emoji m-tom">🍅</span>
+                    <span class="m-heart">❤</span>
+                    <span class="m-spark s1">✦</span><span class="m-spark s2">✧</span><span class="m-spark s3">✦</span>
+                    <span class="m-bubble">一起吃<br>才香嘛！</span>
+                  </div>
+
+                  <div class="entry-row">
+                    <button class="entry entry-yellow" data-go="compose" data-od-id="entry-compose">
+                      <span class="entry-badge">新玩法</span>
+                      <span class="entry-art yellow-art" aria-hidden="true"><i>🍅</i><i>🥩</i><i>🍚</i></span>
+                      <span class="entry-copy">
+                        <span class="entry-title">食材合成</span>
+                        <span class="entry-sub">用喜欢的食材，碰点灵感</span>
                       </span>
+                      <span class="entry-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5.5 18.5 12 12 18.5"/></svg></span>
+                    </button>
+
+                    <button class="entry entry-red" data-go="duo" data-od-id="entry-duo">
+                      <span class="entry-art red-art" aria-hidden="true">
+                        <span class="pair-tile"><i></i><i></i><em>♥</em></span>
+                        <span class="tomato-chip">🍅</span>
+                      </span>
+                      <span class="entry-copy">
+                        <span class="entry-title">和好友一起选</span>
+                        <span class="entry-sub">真实双人匹配，一起决定</span>
+                      </span>
+                      <span class="entry-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5.5 18.5 12 12 18.5"/></svg></span>
+                    </button>
+                  </div>
+
+                  <div class="duo-actions">
+                    <button class="duo-btn" data-go="duo">
+                      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="2.8"/><circle cx="16" cy="9.5" r="2.2"/><path d="M3.5 19a5 5 0 0 1 10 0M14.5 19a4.4 4.4 0 0 1 6.5-3.9"/></svg>
+                      <span><b>发起饭局</b><small>叫上饭搭子，答案一起找</small></span>
+                    </button>
+                    <button class="duo-btn center" data-go="duo">
+                      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5V9"/><path d="M4 9h16v9.5A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5V9Z"/><path d="M9 13h6"/></svg>
+                      <span><b>加入饭局</b></span>
+                    </button>
+                  </div>
+
+                  <p class="privacy">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v6c0 4.4-3 7.4-7 8.5-4-1.1-7-4.1-7-8.5V6l7-2.5Z"/><path d="m9 12 2 2 4-4"/></svg>
+                    不用注册 · 两个人，刚刚好 · 免费一起吃
+                  </p>
+
+                  <div class="guide">
+                    <div class="guide-kicker">LITTLE FOOD GUIDE</div>
+                    <div class="guide-head">
+                      <h2>先逛逛，有点饿了 <span class="up">↗</span></h2>
+                      <button class="guide-more" data-goto="atlas">全部美食
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                      </button>
                     </div>
-                  </button>
-
-                  <button class="duo-entry" data-go="duo" data-od-id="entry-duo">
-                    <span class="duo-art" aria-hidden="true"><i>🍜</i><i>🥘</i></span>
-                    <span class="duo-copy">
-                      <strong>和好友一起选</strong>
-                      <small>各滑各的，只留共同想吃的</small>
-                    </span>
-                    <span class="round-arrow" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5.5 18.5 12 12 18.5"/></svg>
-                    </span>
-                  </button>
-
-                  <div class="recent">
-                    <p class="mini-label">最近的小决定</p>
-                    <div class="recent-row">
-                      <button class="pill" data-quick="tomato-egg"><i>🍅</i>番茄炒蛋</button>
-                      <button class="pill" data-quick="beef-potato"><i>🥘</i>土豆炖牛腩</button>
-                      <button class="pill" data-quick="pepper-beef"><i>🌶️</i>青椒牛肉丝</button>
+                    <div class="guide-row">
+                      <button class="food-card" data-goto="atlas">
+                        <span class="food-art" aria-hidden="true">🍜</span>
+                        <span class="food-meta"><span class="food-name">番茄鸡蛋面</span><span class="food-row"><span>面食</span><span>¥10/人</span></span></span>
+                      </button>
+                      <button class="food-card" data-goto="atlas">
+                        <span class="food-art" aria-hidden="true">🍛</span>
+                        <span class="food-meta"><span class="food-name">牛肉滑蛋饭</span><span class="food-row"><span>米饭</span><span>¥18/人</span></span></span>
+                      </button>
+                      <button class="food-card" data-goto="atlas">
+                        <span class="food-art" aria-hidden="true">🫑</span>
+                        <span class="food-meta"><span class="food-name">青椒炒蛋</span><span class="food-row"><span>小炒</span><span>¥15/人</span></span></span>
+                      </button>
                     </div>
                   </div>
 
-                  <p class="home-foot">选不出来的时候，就让盘子替你决定。</p>
-                  <div class="home-spec">
-                    <span class="spec">01 推入 · +24px · 240ms</span>
-                    <span class="spec">02 Tab · ↑8px · 180ms</span>
-                  </div>
                 </div>
 
                 <div class="panel" data-tab="atlas" id="panel-atlas" role="tabpanel" data-od-id="tab-atlas">
-                  <div class="atlas-head">
+                  <div class="page-head">
+                    <div class="page-kicker">Little food guide</div>
                     <h2>美食图鉴</h2>
                     <p>食堂里点得最多的一道，先收进自己的清单。</p>
                   </div>
                   <div class="atlas-grid" id="atlasGrid"></div>
-                  <div class="home-spec" style="margin-top:14px">
-                    <span class="spec">02 Tab · 内容淡入 · ↑8px · 180ms</span>
-                  </div>
                 </div>
 
                 <div class="panel" data-tab="saved" id="panel-saved" role="tabpanel" data-od-id="tab-saved">
-                  <div class="atlas-head">
+                  <div class="page-head">
+                    <div class="page-kicker">Saved</div>
                     <h2>我的收藏</h2>
                     <p>点过心的菜会留在这里，动效只在第一次点亮时出现。</p>
                   </div>
                   <div id="savedList"></div>
-                  <div class="home-spec" style="margin-top:14px">
-                    <span class="spec">05 收藏 · 1→1.3→1 · 320ms</span>
-                  </div>
                 </div>
 
               </div>
 
-              <span class="spec home-spec-float">Tab 切换 · 180ms</span>
-
               <nav class="tabbar" role="tablist" aria-label="主导航" data-od-id="tabbar">
                 <span class="tab-ind" id="tabInd" aria-hidden="true"></span>
                 <button class="tab is-on" role="tab" data-tab="eat" aria-selected="true" aria-controls="panel-eat">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.2" cy="8" r="3.1"/><circle cx="16.4" cy="9" r="2.5"/><path d="M2.6 19a5.6 5.6 0 0 1 11.2 0M14.4 19a5 5 0 0 1 7 0"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 11.2h17.2a8.6 8.6 0 0 1-17.2 0Z"/><path d="M8.4 7.6c0-1.4.9-2.4 2.2-2.4M13.4 7.6c0-1.4.9-2.4 2.2-2.4"/></svg>
                   一起吃
                 </button>
                 <button class="tab" role="tab" data-tab="atlas" aria-selected="false" aria-controls="panel-atlas">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.6A1.6 1.6 0 0 1 6.6 3H19v15.2H6.6A1.6 1.6 0 0 0 5 19.8V4.6Z"/><path d="M5 19.8A1.6 1.6 0 0 0 6.6 21.4H19v-3.2"/><path d="M9 7.4h6"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.6A1.6 1.6 0 0 1 6.6 3H19v15.2H6.6A1.6 1.6 0 0 0 5 19.8V4.6Z"/><path d="M5 19.8A1.6 1.6 0 0 0 6.6 21.4H19v-3.2"/><path d="M9 7.4h6"/></svg>
                   美食图鉴
                 </button>
                 <button class="tab" role="tab" data-tab="saved" aria-selected="false" aria-controls="panel-saved">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.2S4.4 15.8 4.4 10.1a4.2 4.2 0 0 1 7.6-2.5 4.2 4.2 0 0 1 7.6 2.5c0 5.7-7.6 10.1-7.6 10.1Z"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.2S4.4 15.8 4.4 10.1a4.2 4.2 0 0 1 7.6-2.5 4.2 4.2 0 0 1 7.6 2.5c0 5.7-7.6 10.1-7.6 10.1Z"/></svg>
                   我的收藏
                 </button>
               </nav>
@@ -1225,91 +1409,148 @@ table.motion tr:hover td{background:rgba(250,241,229,.6)}
 
             <!-- ============ COMPOSE ============ -->
             <section class="screen compose" data-screen="compose" aria-label="食材合成" data-od-id="screen-compose">
-              <header class="scr-head">
-                <button class="icon-btn" data-back aria-label="返回首页">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>
-                </button>
-                <div class="scr-title">食材合成 <span class="step">1 / 2</span></div>
-                <button class="chip-btn" id="sheetBtn" data-od-id="sheet-trigger">口味</button>
-              </header>
 
-              <div class="compose-stage" id="composeStage">
-                <div class="stage-spec">
-                  <span class="spec">03 入盘 · spring 380/26 · ~300ms</span>
-                  <span class="spec">06 悬停 ×1.06 · 1.1s</span>
+              <div class="compose-pane" id="composePane">
+                <header class="scr-head">
+                  <button class="icon-btn" data-back aria-label="返回首页">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>
+                  </button>
+                  <span class="mid">一人食，也有好灵感</span>
+                  <button class="icon-btn" id="sheetBtn" aria-label="筛选" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg>
+                  </button>
+                </header>
+
+                <div class="mix-kicker">A LITTLE MIX, A LITTLE MAGIC</div>
+                <h1 class="compose-title">合成一下，看看吃啥 <span class="sp">✦</span></h1>
+                <p class="compose-sub">把喜欢的食材，放进今天的小期待。</p>
+
+                <div class="plate-stage">
+                  <div class="plate-slot" id="plateSlot">
+                    <div class="plate-halo" aria-hidden="true"></div>
+                    <div class="plate-ring" aria-hidden="true"></div>
+                    <div class="plate is-empty" id="plate">
+                      <div class="plate-empty" id="plateEmpty">
+                        <svg class="chef" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 11a3 3 0 0 1 .5-5.9A4 4 0 0 1 14 4.1a3.4 3.4 0 0 1 3.7 5.5"/><path d="M6.2 11v5.4h11.6V11"/><path d="M6.2 16.4h11.6v2H6.2z"/></svg>
+                        <b>把喜欢的放进来</b>
+                        <em>拖拽或轻点食材</em>
+                        <em>给晚饭加一点灵感</em>
+                      </div>
+                      <div class="plate-filled" id="plateFilled" hidden>
+                        <span>今天想吃这 <b id="plateCount">0</b> 样</span>
+                        <em>点一下，可以取出餐盘</em>
+                      </div>
+                      <div class="bites" id="bites"></div>
+                    </div>
+                  </div>
+
+                  <button class="ing" data-ing="beef" style="--px:13%;--py:18%" aria-label="加入牛肉" aria-pressed="false">
+                    <span class="ing-face">🥩</span><span class="minus" aria-hidden="true"></span><span class="ing-name">牛肉</span>
+                  </button>
+                  <button class="ing" data-ing="tomato" style="--px:50%;--py:11.7%" aria-label="加入番茄" aria-pressed="false">
+                    <span class="ing-face">🍅</span><span class="minus" aria-hidden="true"></span><span class="ing-name">番茄</span>
+                  </button>
+                  <button class="ing" data-ing="egg" style="--px:87%;--py:18%" aria-label="加入鸡蛋" aria-pressed="false">
+                    <span class="ing-face">🥚</span><span class="minus" aria-hidden="true"></span><span class="ing-name">鸡蛋</span>
+                  </button>
+                  <button class="ing" data-ing="pepper" style="--px:13%;--py:51%" aria-label="加入青椒" aria-pressed="false">
+                    <span class="ing-face">🫑</span><span class="minus" aria-hidden="true"></span><span class="ing-name">青椒</span>
+                  </button>
+                  <button class="ing" data-ing="chicken" style="--px:87%;--py:51%" aria-label="加入鸡腿" aria-pressed="false">
+                    <span class="ing-face">🍗</span><span class="minus" aria-hidden="true"></span><span class="ing-name">鸡腿</span>
+                  </button>
+                  <button class="ing" data-ing="potato" style="--px:50%;--py:90%" aria-label="加入土豆" aria-pressed="false">
+                    <span class="ing-face">🥔</span><span class="minus" aria-hidden="true"></span><span class="ing-name">土豆</span>
+                  </button>
                 </div>
 
-                <div class="plate-slot" id="plateSlot">
-                  <div class="plate-halo" aria-hidden="true"></div>
-                  <div class="plate-ring" aria-hidden="true"></div>
-                  <div class="plate is-empty" id="plate">
-                    <span class="plate-hint"><b>点选 / 拖入</b>把食材放到盘子里</span>
-                    <div class="bites" id="bites"></div>
+                <div class="staple-bar">
+                  <span class="staple-label"><span class="bowl" aria-hidden="true">🍚</span>主食</span>
+                  <div class="staple-seg" role="group" aria-label="主食">
+                    <button class="staple-opt is-on" data-staple="随心" aria-pressed="true">随心</button>
+                    <button class="staple-opt" data-staple="米饭" aria-pressed="false">米饭</button>
+                    <button class="staple-opt" data-staple="面条" aria-pressed="false">面条</button>
                   </div>
                 </div>
 
-                <button class="ing" data-ing="tomato" style="--px:50%;--py:23.4%" aria-label="加入番茄" aria-pressed="false">
-                  <span class="ing-face">🍅</span>
-                  <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5.5 5.5L20 7"/></svg></span>
-                  <span class="ing-name">番茄</span>
-                </button>
-                <button class="ing" data-ing="egg" style="--px:84.2%;--py:36.7%" aria-label="加入鸡蛋" aria-pressed="false">
-                  <span class="ing-face">🥚</span>
-                  <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5.5 5.5L20 7"/></svg></span>
-                  <span class="ing-name">鸡蛋</span>
-                </button>
-                <button class="ing" data-ing="beef" style="--px:84.2%;--py:63.3%" aria-label="加入牛肉" aria-pressed="false">
-                  <span class="ing-face">🥩</span>
-                  <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5.5 5.5L20 7"/></svg></span>
-                  <span class="ing-name">牛肉</span>
-                </button>
-                <button class="ing" data-ing="potato" style="--px:50%;--py:76.6%" aria-label="加入土豆" aria-pressed="false">
-                  <span class="ing-face">🥔</span>
-                  <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5.5 5.5L20 7"/></svg></span>
-                  <span class="ing-name">土豆</span>
-                </button>
-                <button class="ing" data-ing="pepper" style="--px:15.8%;--py:63.3%" aria-label="加入青椒" aria-pressed="false">
-                  <span class="ing-face">🫑</span>
-                  <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5.5 5.5L20 7"/></svg></span>
-                  <span class="ing-name">青椒</span>
-                </button>
-                <button class="ing" data-ing="chicken" style="--px:15.8%;--py:36.7%" aria-label="加入鸡腿" aria-pressed="false">
-                  <span class="ing-face">🍗</span>
-                  <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5.5 5.5L20 7"/></svg></span>
-                  <span class="ing-name">鸡腿</span>
+                <div class="quick-row">
+                  <button class="quick" id="randomBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none"/></svg>
+                    随机来点
+                  </button>
+                  <button class="quick" id="clearBtn" disabled>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V5h5v2M6.5 7l.9 12.2h9.2L17.5 7"/><path d="M10 11v4.5M14 11v4.5"/></svg>
+                    清空
+                  </button>
+                </div>
+
+                <p class="pick-hint" id="composeHint">先挑一两样食材，或者点「随机来点」。</p>
+
+                <button class="cta compose-btn" id="composeBtn" aria-label="合成这盘看看" disabled>
+                  <span class="sp" aria-hidden="true">✦</span><span id="ctaLabel">合成这盘看看</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 5.5 18.5 12 12 18.5"/></svg>
                 </button>
 
-                <div class="results" id="results" hidden></div>
-                <span class="spec spec-bottom">04 合成 · 260ms + stagger 60ms</span>
+                <div class="suggest">
+                  <div class="suggest-label">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.4 10.9c.6.4.9 1 .9 1.7v.4h5v-.4c0-.7.3-1.3.9-1.7A6 6 0 0 0 12 3Z"/></svg>
+                    没头绪？试试这样搭
+                  </div>
+                  <div class="suggest-row">
+                    <button class="suggest-card" data-suggest="tomato,egg"><span class="em" aria-hidden="true">🍅🥚</span>番茄 + 鸡蛋</button>
+                    <button class="suggest-card" data-suggest="beef,potato"><span class="em" aria-hidden="true">🥩🥔</span>牛肉 + 土豆</button>
+                    <button class="suggest-card" data-suggest="pepper,chicken"><span class="em" aria-hidden="true">🫑🍗</span>青椒 + 鸡腿</button>
+                  </div>
+                </div>
+
+                <div class="local-note">
+                  <span class="local-tag">LOCAL</span>
+                  <span>按本地规则合成，不联网、不上传食材，也不会创建饭局。</span>
+                </div>
               </div>
 
-              <div class="compose-foot" id="composeFoot">
-                <div class="sel-line">
-                  <strong id="selCount">还没选食材</strong>
-                  <span id="selHint">最多 6 样 · 点餐盘可取回</span>
+              <div class="results-pane" id="resultsPane" hidden aria-label="合成结果">
+                <div class="results-head">
+                  <button class="results-back" id="resultsBack" aria-label="返回选料">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>
+                  </button>
+                  <h2 class="results-title"><span class="sp" aria-hidden="true">✦</span> 按这盘，可以做 <b id="resCount">6</b> 道 <span class="sp" aria-hidden="true">✦</span></h2>
+                  <span class="sort-chip">排序依据
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+                  </span>
                 </div>
-                <button class="cta" id="composeBtn" disabled data-od-id="compose-cta">
-                  <span id="ctaLabel">合成这盘看看</span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 5.5 18.5 12 12 18.5"/></svg>
-                </button>
-                <div class="win-strip">
-                  <p class="mini-label">常去的窗口</p>
-                  <div class="win-row">
-                    <span class="pill"><i>🍳</i>一餐二楼 · 12 号</span>
-                    <span class="pill"><i>🥘</i>二餐三楼 · 16 号</span>
-                    <span class="pill"><i>🍚</i>一餐三楼 · 黄焖</span>
+                <div class="results-scroll" id="resultsScroll">
+                  <div id="resList"></div>
+                  <div class="adjust" id="adjustWrap">
+                    <p class="adjust-label">还能怎么调</p>
+                    <div class="adjust-row" id="adjustRow"></div>
+                  </div>
+                  <div class="res-actions">
+                    <button class="res-btn" id="refreshBtn">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11a7.8 7.8 0 1 1 2.2 6"/><path d="M4.2 5.2V11h5.8"/></svg>
+                      <span id="refreshLabel">换一批（还有 3 道）</span>
+                    </button>
+                    <button class="res-btn" id="againBtn">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 13.5 8.4 18.4 10 13.5 11.6 12 16.5 10.5 11.6 5.6 10 10.5 8.4 12 3.5Z"/><path d="M18 16.5 18.7 18.4 20.5 19 18.7 19.6 18 21.5 17.3 19.6 15.5 19 17.3 18.4 18 16.5Z"/></svg>
+                      <span>再合成一次</span>
+                    </button>
+                  </div>
+                  <div class="local-note" style="margin-top:12px">
+                    <span class="local-tag">LOCAL</span>
+                    <span>按本地规则合成，不联网、不上传食材，也不会创建饭局。</span>
                   </div>
                 </div>
               </div>
+
             </section>
 
             <!-- ============ DUO ============ -->
             <section class="screen duo" data-screen="duo" aria-label="双人饭局" data-od-id="screen-duo">
               <header class="scr-head">
                 <button class="icon-btn" data-back aria-label="返回首页">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5 7.5 12l7 7"/></svg>
                 </button>
-                <div class="scr-title">双人饭局 <span class="step" id="duoStep">1 / 3</span></div>
+                <span class="mid">双人饭局 <span class="step" id="duoStep">1 / 3</span></span>
                 <div class="duo-pair" aria-label="我 和 小满"><i>我</i><i>满</i></div>
               </header>
 
@@ -1327,11 +1568,11 @@ table.motion tr:hover td{background:rgba(250,241,229,.6)}
 
               <div class="duo-foot">
                 <button class="vote-btn no" id="voteNo" aria-label="算了">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
                 </button>
                 <span class="duo-hint">左滑算了 · 右滑想吃</span>
                 <button class="vote-btn yes" id="voteYes" aria-label="想吃">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5.5 5.5L20 7"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5.5 5.5L20 7"/></svg>
                 </button>
               </div>
             </section>
@@ -1342,9 +1583,8 @@ table.motion tr:hover td{background:rgba(250,241,229,.6)}
           <div class="scrim" id="scrim"></div>
           <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
             <div class="sheet-grip" id="sheetGrip" aria-label="下拉关闭"><span></span></div>
-            <h3 id="sheetTitle">这盘怎么吃</h3>
+            <h3 id="sheetTitle">今天想吃</h3>
             <p class="sheet-sub">口味会写进合成结果，不改变食材本身。</p>
-            <span class="spec" style="margin-top:8px">07 弹层 · spring soft · 320ms</span>
             <div class="opt">
               <div class="opt-row" role="button" tabindex="0" data-opt="light" aria-pressed="false">
                 <span class="lbl">少油少盐<small>食堂窗口可以备注</small></span>
@@ -1507,7 +1747,7 @@ table.motion tr:hover td{background:rgba(250,241,229,.6)}
             </tr>
             <tr>
               <td data-label="场景">底部弹层</td>
-              <td data-label="触发">点「口味」/ 下拉关闭</td>
+              <td data-label="触发">点筛选 / 下拉关闭</td>
               <td data-label="时长">320ms · spring 上滑</td>
               <td data-label="缓动">spring 290 / 23 / 0.85</td>
               <td data-label="可打断"><span class="yes">是</span> · 可中途下拉</td>
@@ -1567,7 +1807,7 @@ const root = document.documentElement;
 const phone = $('#phone');
 
 /* ============================================================
-   Motion tokens — the single source of truth
+   Motion tokens — unchanged
    ============================================================ */
 const EASE = 'cubic-bezier(.24,.65,.45,1)';
 const SPRING = {
@@ -1576,7 +1816,6 @@ const SPRING = {
 };
 const T = {tap:120, fast:180, base:240, enter:320, stagger:60};
 
-/* integrate a damped spring and resample it into a linear() easing */
 function springCurve(p, durMs){
   const steps = 260;
   const dt = (durMs/1000)/steps;
@@ -1600,7 +1839,8 @@ root.style.setProperty('--ease-soft', EASE_SOFT);
 
 const state = {
   screen:'home', tab:'eat',
-  plate:[], composed:false, results:[],
+  plate:[], staple:'随心',
+  composed:false, results:[], offset:0,
   saved:new Set(),
   slow:false, reduce:false,
   pending:0,
@@ -1610,54 +1850,62 @@ const state = {
 const ms = v => Math.max(1, Math.round(v * (state.slow ? 4 : 1)));
 
 /* ============================================================
-   Content
+   Data
    ============================================================ */
 const ING = [
+  {id:'beef',    name:'牛肉', emoji:'🥩'},
   {id:'tomato',  name:'番茄', emoji:'🍅'},
   {id:'egg',     name:'鸡蛋', emoji:'🥚'},
-  {id:'beef',    name:'牛肉', emoji:'🥩'},
-  {id:'potato',  name:'土豆', emoji:'🥔'},
   {id:'pepper',  name:'青椒', emoji:'🫑'},
-  {id:'chicken', name:'鸡腿', emoji:'🍗'}
+  {id:'chicken', name:'鸡腿', emoji:'🍗'},
+  {id:'potato',  name:'土豆', emoji:'🥔'}
 ];
+const ING_BY_ID = {};
+ING.forEach(x => { ING_BY_ID[x.id] = x; });
 
-const RECIPES = [
-  {id:'tomato-egg',   name:'番茄炒蛋',   emoji:'🍅', needs:['tomato','egg'],          window:'一餐二楼 · 12 号', time:'8 分钟',  note:'酸甜下饭，宿舍公认的保底选择'},
-  {id:'tomato-noodle',name:'番茄鸡蛋面', emoji:'🍜', needs:['tomato','egg'],          window:'二餐一楼 · 面档',   time:'6 分钟',  note:'有汤有面，下午有课就选它'},
-  {id:'tomato-soup',  name:'番茄蛋花汤', emoji:'🥣', needs:['tomato','egg'],          window:'一餐一楼 · 汤档',   time:'4 分钟',  note:'配一份米饭，两个人刚好'},
-  {id:'beef-potato',  name:'土豆炖牛腩', emoji:'🥘', needs:['beef','potato'],         window:'二餐三楼 · 16 号', time:'12 分钟', note:'食堂硬菜，冷天就吃这一锅'},
-  {id:'pepper-beef',  name:'青椒牛肉丝', emoji:'🌶️', needs:['beef','pepper'],         window:'一餐二楼 · 8 号',  time:'9 分钟',  note:'微辣下饭，口味重的会喜欢'},
-  {id:'potato-pepper',name:'地三鲜',     emoji:'🍆', needs:['potato','pepper'],       window:'一餐一楼 · 10 号', time:'10 分钟', note:'土豆和青椒都到位，油香最足'},
-  {id:'tomato-beef',  name:'番茄牛腩煲', emoji:'🍲', needs:['tomato','beef'],         window:'二餐三楼 · 小炒',   time:'14 分钟', note:'番茄把牛腩的油腻压下去'},
-  {id:'chicken-pepper',name:'黄焖鸡米饭',emoji:'🍚', needs:['chicken','pepper'],      window:'一餐三楼 · 黄焖',   time:'11 分钟', note:'一锅端，米饭可以续'},
-  {id:'chicken',      name:'香菇滑鸡',   emoji:'🍗', needs:['chicken'],               window:'二餐二楼 · 蒸档',   time:'7 分钟',  note:'清淡但不寡，配青菜更好'},
-  {id:'potato-egg',   name:'土豆鸡蛋饼', emoji:'🥞', needs:['potato','egg'],          window:'一餐一楼 · 早餐档', time:'5 分钟',  note:'赶时间时的折中方案'},
-  {id:'egg',          name:'鸡蛋羹',     emoji:'🍮', needs:['egg'],                  window:'一餐一楼 · 蒸档',   time:'6 分钟',  note:'胃不舒服就点这个'},
-  {id:'pepper',       name:'虎皮青椒',   emoji:'🫑', needs:['pepper'],               window:'二餐一楼 · 小炒',   time:'8 分钟',  note:'素菜里的重口担当'}
+const DISHES = [
+  {id:'tomato-noodle', name:'番茄鸡蛋面', emoji:'🍜', needs:['tomato','egg'], staple:'配面条', desc:'酸甜汤底，喝完暖暖的。', tags:['家常味','酸甜开胃']},
+  {id:'tomato-rice',   name:'番茄滑蛋饭', emoji:'🍳', needs:['tomato','egg'], staple:'配米饭', desc:'滑蛋盖在热饭上，拌开就香。', tags:['很下饭','十五分钟']},
+  {id:'tomato-pancake',name:'番茄鸡蛋饼', emoji:'🥞', needs:['tomato','egg'], staple:'单吃',   desc:'两面煎香，边走边吃也行。', tags:['顶饱','十分钟']},
+  {id:'tomato-scramble',name:'番茄炒蛋',  emoji:'🍅', needs:['tomato','egg'], staple:'单吃',   desc:'十分钟上桌，永远不会出错。', tags:['家常味','八分钟']},
+  {id:'tomato-soup',   name:'番茄蛋花汤', emoji:'🥣', needs:['tomato','egg'], staple:'单吃',   desc:'清淡收尾，胃里很舒服。', tags:['清淡','暖胃']},
+  {id:'tomato-roll',   name:'番茄厚蛋烧', emoji:'🍥', needs:['tomato','egg'], staple:'单吃',   desc:'蛋香软嫩，适合当早餐。', tags:['软嫩','早餐']},
+  {id:'beef-noodle',   name:'番茄牛腩面', emoji:'🍲', needs:['tomato','beef'], staple:'配面条', desc:'牛腩炖得软，汤头更厚。', tags:['浓郁','炖煮']},
+  {id:'beef-rice',     name:'牛肉滑蛋饭', emoji:'🍛', needs:['egg','beef'], staple:'配米饭', desc:'牛肉配滑蛋，一口很顶。', tags:['顶饱','十五分钟']},
+  {id:'beef-tomato-egg',name:'番茄牛肉滑蛋',emoji:'🥘', needs:['tomato','egg','beef'], staple:'配米饭', desc:'三种口感叠在一起，很满足。', tags:['双拼','很下饭']},
+  {id:'chicken-noodle',name:'番茄鸡肉面', emoji:'🍜', needs:['tomato','chicken'], staple:'配面条', desc:'鸡肉嫩，番茄汤底不腻。', tags:['清爽','十二分钟']},
+  {id:'chicken-rice',  name:'滑蛋鸡肉饭', emoji:'🍚', needs:['egg','chicken'], staple:'配米饭', desc:'滑蛋和鸡肉，拌饭最合适。', tags:['嫩滑','很下饭']},
+  {id:'potato-egg',    name:'土豆鸡蛋饼', emoji:'🥞', needs:['potato','egg'], staple:'单吃', desc:'外脆里软，饱腹感很强。', tags:['顶饱','十分钟']},
+  {id:'potato-tomato', name:'番茄土豆汤', emoji:'🍲', needs:['tomato','potato'], staple:'单吃', desc:'酸香开胃，配米饭刚好。', tags:['暖胃','清淡']},
+  {id:'pepper-egg',    name:'青椒炒蛋', emoji:'🫑', needs:['pepper','egg'], staple:'配米饭', desc:'微辣下饭，青椒很香。', tags:['微辣','下饭']},
+  {id:'pepper-tomato', name:'青椒番茄意面', emoji:'🍝', needs:['tomato','pepper'], staple:'配面条', desc:'酸甜里带一点辣，很开胃。', tags:['酸甜','微辣']}
 ];
 
 const ATLAS = [
-  {id:'tomato-egg',   name:'番茄炒蛋',   emoji:'🍅', window:'一餐二楼 · 12 号'},
-  {id:'beef-potato',  name:'土豆炖牛腩', emoji:'🥘', window:'二餐三楼 · 16 号'},
-  {id:'pepper-beef',  name:'青椒牛肉丝', emoji:'🌶️', window:'一餐二楼 · 8 号'},
-  {id:'chicken-pepper',name:'黄焖鸡米饭',emoji:'🍚', window:'一餐三楼 · 黄焖'},
-  {id:'tomato-noodle',name:'番茄鸡蛋面', emoji:'🍜', window:'二餐一楼 · 面档'},
-  {id:'potato-pepper',name:'地三鲜',     emoji:'🍆', window:'一餐一楼 · 10 号'},
-  {id:'chicken',      name:'香菇滑鸡',   emoji:'🍗', window:'二餐二楼 · 蒸档'},
-  {id:'potato-egg',   name:'土豆鸡蛋饼', emoji:'🥞', window:'一餐一楼 · 早餐档'}
-];
+  {id:'tomato-noodle', meta:'面食 · ¥10/人'},
+  {id:'tomato-rice',   meta:'米饭 · ¥18/人'},
+  {id:'tomato-pancake',meta:'面点 · ¥8/人'},
+  {id:'tomato-scramble',meta:'小炒 · ¥12/人'},
+  {id:'beef-rice',     meta:'米饭 · ¥18/人'},
+  {id:'pepper-egg',    meta:'小炒 · ¥15/人'},
+  {id:'potato-egg',    meta:'面点 · ¥9/人'},
+  {id:'tomato-soup',   meta:'汤档 · ¥6/人'}
+].map(x => {
+  const d = DISHES.find(v => v.id === x.id);
+  return {id:d.id, name:d.name, emoji:d.emoji, meta:x.meta};
+});
 
 const NAME_BY_ID = {};
-RECIPES.concat(ATLAS).forEach(d => { NAME_BY_ID[d.id] = d.name; });
+DISHES.forEach(d => { NAME_BY_ID[d.id] = d.name; });
 
 const DUO = [
-  {id:'tomato-egg',  name:'番茄炒蛋',   emoji:'🍅', window:'一餐二楼 · 12 号', meta:'家常 · 8 分钟 · ¥12',  tags:['酸甜','下饭','不出错'], them:true,  note:'酸甜口，谁都不会拒绝'},
-  {id:'beef-potato', name:'土豆炖牛腩', emoji:'🥘', window:'二餐三楼 · 16 号', meta:'硬菜 · 12 分钟 · ¥18', tags:['炖菜','顶饱'],          them:false, note:'冷天首选，分量够分'},
-  {id:'chicken-pepper',name:'黄焖鸡米饭',emoji:'🍚', window:'一餐三楼 · 黄焖', meta:'一锅端 · 11 分钟 · ¥15', tags:['咸香','可续饭'],      them:false, note:'一锅端上桌，米饭还能续'}
+  {id:'tomato-egg',   name:'番茄炒蛋',   emoji:'🍅', window:'一餐二楼 · 12 号', meta:'家常 · 8 分钟 · ¥12',  tags:['酸甜','下饭','不出错'], them:true,  note:'酸甜口，谁都不会拒绝'},
+  {id:'beef-potato',  name:'土豆炖牛腩', emoji:'🥘', window:'二餐三楼 · 16 号', meta:'硬菜 · 12 分钟 · ¥18', tags:['炖菜','顶饱'],          them:false, note:'冷天首选，分量够分'},
+  {id:'chicken-pepper',name:'黄焖鸡米饭',emoji:'🍚', window:'一餐三楼 · 黄焖', meta:'一锅端 · 11 分钟 · ¥15', tags:['咸香','可续饭'],        them:false, note:'一锅端上桌，米饭还能续'}
 ];
 
 /* ============================================================
-   Shared UI helpers
+   Shared UI
    ============================================================ */
 let logTimer = null;
 function log(key, text){
@@ -1667,9 +1915,9 @@ function log(key, text){
   logTimer = setTimeout(() => $$('.idx-item').forEach(n => n.classList.remove('is-live')), 1800);
 }
 
-function heartHTML(id, name){
+function heartHTML(id, name, extra){
   const on = state.saved.has(id);
-  return '<button class="heart" type="button" data-heart="'+id+'" aria-pressed="'+on+'" aria-label="'+(on?'取消收藏 ':'收藏 ')+name+'">'
+  return '<button class="heart '+(extra||'')+'" type="button" data-heart="'+id+'" aria-pressed="'+on+'" aria-label="'+(on?'取消收藏 ':'收藏 ')+name+'">'
     + '<svg class="h-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.2S4.4 15.8 4.4 10.1a4.2 4.2 0 0 1 7.6-2.5 4.2 4.2 0 0 1 7.6 2.5c0 5.7-7.6 10.1-7.6 10.1Z"/></svg>'
     + '<svg class="h-fill" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.2S4.4 15.8 4.4 10.1a4.2 4.2 0 0 1 7.6-2.5 4.2 4.2 0 0 1 7.6 2.5c0 5.7-7.6 10.1-7.6 10.1Z"/></svg>'
     + '</button>';
@@ -1684,6 +1932,7 @@ function syncHearts(){
 }
 
 function popHeart(btn){
+  if(!btn) return;
   if(state.reduce){
     btn.animate([{opacity:.5},{opacity:1}],{duration:100,easing:'linear'});
     return;
@@ -1726,6 +1975,8 @@ function go(name){
   const next = $('.screen[data-screen="'+name+'"]');
   const back = name === 'home';
   state.screen = name;
+
+  if(name === 'compose' && state.composed) backToCompose(true);
 
   next.classList.add('is-active');
   next.style.zIndex = '3';
@@ -1778,6 +2029,15 @@ function replayScreen(){
   log('push', '重播 ' + SCREEN_NAME[state.screen] + ' · ' + T.base + 'ms');
 }
 
+function replayEntry(){
+  if(state.screen === 'compose' && state.composed){
+    renderResults(true);
+    log('compose', '结果入场 · 60ms 递进');
+    return;
+  }
+  replayScreen();
+}
+
 function ensureOn(name, cb){
   if(state.screen === name){ cb(); return; }
   go(name);
@@ -1820,8 +2080,8 @@ function setTab(tab, animate){
 function renderAtlas(){
   $('#atlasGrid').innerHTML = ATLAS.map(d =>
     '<article class="dish-card" data-od-id="dish-'+d.id+'">'
-    + '<span class="emoji" aria-hidden="true">'+d.emoji+'</span>'
-    + '<h3>'+d.name+'</h3><p>'+d.window+'</p>'
+    + '<span class="dish-tile" aria-hidden="true">'+d.emoji+'</span>'
+    + '<h3>'+d.name+'</h3><p>'+d.meta+'</p>'
     + heartHTML(d.id, d.name)
     + '</article>'
   ).join('');
@@ -1829,7 +2089,7 @@ function renderAtlas(){
 
 function renderSaved(){
   const box = $('#savedList');
-  const saved = RECIPES.filter(d => state.saved.has(d.id));
+  const saved = DISHES.filter(d => state.saved.has(d.id));
   if(!saved.length){
     box.innerHTML = '<div class="empty">'
       + '<div class="big" aria-hidden="true">♡</div>'
@@ -1842,7 +2102,7 @@ function renderSaved(){
   box.innerHTML = '<div class="saved-list">' + saved.map(d =>
     '<div class="saved-row">'
     + '<span class="emoji" aria-hidden="true">'+d.emoji+'</span>'
-    + '<div class="txt"><h3>'+d.name+'</h3><p>'+d.window+'</p></div>'
+    + '<div class="txt"><h3>'+d.name+'</h3><p>'+d.staple+' · '+d.tags[0]+'</p></div>'
     + heartHTML(d.id, d.name)
     + '</div>'
   ).join('') + '</div>';
@@ -1853,14 +2113,15 @@ function renderSaved(){
    ============================================================ */
 const biteBox  = $('#bites');
 const plateEl  = $('#plate');
-const plateSlot= $('#plateSlot');
-const stageEl  = $('#composeStage');
+const plateSlot = $('#plateSlot');
+const composePane = $('#composePane');
+const resultsPane = $('#resultsPane');
 
 function plateLayout(n){
   if(n <= 0) return [];
   if(n === 1) return [{x:0,y:0}];
-  if(n === 2) return [{x:-25,y:0},{x:25,y:0}];
-  const r = n >= 6 ? 46 : n >= 5 ? 44 : 40;
+  if(n === 2) return [{x:-26,y:0},{x:26,y:0}];
+  const r = n >= 6 ? 42 : n >= 5 ? 38 : n >= 4 ? 36 : 32;
   const out = [];
   for(let i=0;i<n;i++){
     const a = -Math.PI/2 + i*(Math.PI*2/n);
@@ -1871,18 +2132,11 @@ function plateLayout(n){
 
 function syncCompose(){
   const n = state.plate.length;
-  const btn = $('#composeBtn');
-  $('#selCount').textContent = n ? '已选 ' + n + ' 样' : '还没选食材';
-  $('#selHint').textContent = state.composed ? '点「再调一调」重新选' : '最多 6 样 · 点餐盘可取回';
-  if(state.composed){
-    btn.disabled = false;
-    btn.classList.add('ghost');
-    $('#ctaLabel').textContent = '再调一调';
-  } else {
-    btn.classList.remove('ghost');
-    btn.disabled = n === 0;
-    $('#ctaLabel').textContent = '合成这盘看看';
-  }
+  $('#composeHint').textContent = n
+    ? '已选 ' + n + ' 样 · 点餐盘里的食材可以取出'
+    : '先挑一两样食材，或者点「随机来点」。';
+  $('#composeBtn').disabled = n === 0;
+  $('#clearBtn').disabled = n === 0;
 }
 
 function renderPlate(){
@@ -1890,7 +2144,7 @@ function renderPlate(){
   state.plate.forEach((id, i) => {
     let el = biteBox.querySelector('[data-bite="'+id+'"]');
     if(!el){
-      const ing = ING.find(x => x.id === id);
+      const ing = ING_BY_ID[id];
       el = document.createElement('button');
       el.type = 'button';
       el.className = 'bite';
@@ -1909,7 +2163,11 @@ function renderPlate(){
   $$('.bite', biteBox).forEach(el => {
     if(!state.plate.includes(el.dataset.bite)) el.remove();
   });
-  plateEl.classList.toggle('is-empty', state.plate.length === 0);
+  const empty = state.plate.length === 0;
+  plateEl.classList.toggle('is-empty', empty);
+  $('#plateEmpty').hidden = !empty;
+  $('#plateFilled').hidden = empty;
+  $('#plateCount').textContent = state.plate.length;
   $$('.ing').forEach(b => {
     const on = state.plate.includes(b.dataset.ing);
     b.classList.toggle('is-in', on);
@@ -1918,14 +2176,8 @@ function renderPlate(){
   syncCompose();
 }
 
-function seedPlate(ids){
-  if(state.composed) resetCompose();
-  state.plate = ids.slice(0,6);
-  renderPlate();
-  $$('.bite', biteBox).forEach(b => { b.style.opacity = '1'; });
-}
-
-function makeGhost(emoji, rect){  const g = document.createElement('div');
+function makeGhost(emoji, rect){
+  const g = document.createElement('div');
   g.className = 'ghost';
   g.textContent = emoji;
   g.style.left = rect.left + 'px';
@@ -1939,7 +2191,7 @@ function makeGhost(emoji, rect){  const g = document.createElement('div');
 function addIngredient(id, originRect){
   if(state.composed || !id) return;
   if(state.plate.includes(id) || state.plate.length >= 6) return;
-  const ing = ING.find(x => x.id === id);
+  const ing = ING_BY_ID[id];
   const btn = $('.ing[data-ing="'+id+'"]');
   const face = btn.querySelector('.ing-face');
   const src = originRect || face.getBoundingClientRect();
@@ -1962,21 +2214,25 @@ function addIngredient(id, originRect){
   const dy = (dst.top + dst.height/2) - (src.top + src.height/2);
   const sc = dst.width / src.width;
 
+  let landed = false;
+  const land = () => {
+    if(landed) return;
+    landed = true;
+    if(ghost.isConnected) ghost.remove();
+    token.style.opacity = '1';
+  };
   ghost.animate(
     [{transform:'translate(0,0) scale(1)'},{transform:'translate('+dx+'px,'+dy+'px) scale('+sc+')'}],
     {duration:ms(300),easing:EASE_SNAP,fill:'forwards'}
-  ).onfinish = () => {
-    ghost.remove();
-    token.animate([{opacity:0},{opacity:1}],{duration:70,easing:'linear',fill:'both'})
-      .onfinish = () => { token.style.opacity = '1'; };
-  };
+  ).onfinish = land;
+  setTimeout(land, ms(300) + 160);
 }
 
 function removeIngredient(id){
   if(state.composed || !id) return;
   const token = biteBox.querySelector('[data-bite="'+id+'"]');
   if(!token) return;
-  const ing = ING.find(x => x.id === id);
+  const ing = ING_BY_ID[id];
   const btn = $('.ing[data-ing="'+id+'"]');
   const face = btn.querySelector('.ing-face');
   const src = token.getBoundingClientRect();
@@ -1998,28 +2254,151 @@ function removeIngredient(id){
   ).onfinish = () => {
     ghost.animate([{opacity:1},{opacity:0}],{duration:100,easing:'linear'}).onfinish = () => ghost.remove();
   };
+  setTimeout(() => { if(ghost.isConnected) ghost.remove(); }, ms(280) + 220);
+}
+
+function seedPlate(ids){
+  if(state.composed) backToCompose(true);
+  state.plate = ids.slice(0,6);
+  renderPlate();
+  $$('.bite', biteBox).forEach(b => { b.style.opacity = '1'; });
 }
 
 /* ============================================================
-   Compose handoff
+   Matching + results
    ============================================================ */
-function matchRecipes(sel){
-  const set = new Set(sel);
-  return RECIPES.map((r, i) => {
-    const hit = r.needs.filter(n => set.has(n)).length;
-    return {r, i, hit, full: hit === r.needs.length ? 1 : 0};
-  })
-  .filter(x => x.hit > 0)
-  .sort((a, b) => b.hit - a.hit || b.full - a.full || a.i - b.i)
-  .slice(0, 3)
-  .map(x => Object.assign({}, x.r, {match:x.hit}));
+function matchDishes(sel, staple){
+  const pref = staple === '米饭' ? '配米饭' : staple === '面条' ? '配面条' : null;
+  return DISHES.filter(d => d.needs.every(n => sel.includes(n)))
+    .slice()
+    .sort((a, b) => {
+      const ap = pref && a.staple === pref ? 1 : 0;
+      const bp = pref && b.staple === pref ? 1 : 0;
+      return bp - ap || DISHES.indexOf(a) - DISHES.indexOf(b);
+    });
+}
+
+function addCounts(sel){
+  const prize = ['beef','chicken','potato','pepper','tomato','egg'];
+  return prize.filter(id => !sel.includes(id))
+    .map(id => ({
+      id,
+      count: DISHES.filter(d => d.needs.includes(id) && d.needs.every(n => sel.includes(n) || n === id)).length
+    }))
+    .filter(x => x.count > 0)
+    .sort((a, b) => b.count - a.count || prize.indexOf(a.id) - prize.indexOf(b.id))
+    .slice(0, 2);
+}
+
+function chipsHTML(d){
+  const ico = d.staple === '配面条' ? '🍜' : d.staple === '配米饭' ? '🍚' : '🥢';
+  return d.needs.map(n => '<span class="fchip"><i class="dot" aria-hidden="true"></i>'+ING_BY_ID[n].name+'</span>').join('')
+    + '<span class="fchip"><span class="staple-ico" aria-hidden="true">'+ico+'</span>'+d.staple+'</span>';
+}
+
+function tagsHTML(d){
+  return d.tags.map(t => '<span class="rtag">'+t+'</span>').join('');
+}
+
+function renderResults(animate){
+  const all = state.results;
+  if(!all.length) return;
+  const total = all.length;
+  const shown = [];
+  for(let i=0;i<Math.min(3,total);i++) shown.push(all[(state.offset + i) % total]);
+  const top = shown[0];
+  const alts = shown.slice(1);
+
+  $('#resCount').textContent = total;
+
+  $('#resList').innerHTML =
+    '<article class="res-top" data-od-id="result-'+top.id+'">'
+    + '<div class="res-art">'
+    +   '<span class="dish-emoji" aria-hidden="true">'+top.emoji+'</span>'
+    +   '<span class="first-tag">首推 · 示例配图</span>'
+    +   heartHTML(top.id, top.name, 'res-heart')
+    + '</div>'
+    + '<div class="res-body">'
+    +   '<h3 class="res-name">'+top.name+'</h3>'
+    +   '<div class="chip-row">'+chipsHTML(top)+'</div>'
+    +   '<p class="res-note">餐盘里的都用上了</p>'
+    +   '<p class="res-desc">'+top.desc+'</p>'
+    +   '<div class="tag-row">'+tagsHTML(top)+'</div>'
+    + '</div></article>'
+    + alts.map(d =>
+      '<article class="alt-card" data-od-id="result-'+d.id+'">'
+      + '<div class="alt-art" aria-hidden="true">'+d.emoji+'</div>'
+      + '<div class="alt-main">'
+      +   '<h3 class="alt-name">'+d.name+'</h3>'
+      +   '<div class="chip-row">'+chipsHTML(d)+'</div>'
+      +   '<div class="tag-row">'+tagsHTML(d)+'</div>'
+      + '</div>'
+      + heartHTML(d.id, d.name, 'alt-heart')
+      + '</article>'
+    ).join('');
+
+  const adds = addCounts(state.plate);
+  $('#adjustWrap').hidden = adds.length === 0;
+  $('#adjustRow').innerHTML = adds.map(a =>
+    '<button class="adjust-chip" data-add="'+a.id+'">＋ 加 ' + ING_BY_ID[a.id].name + ' 多 ' + a.count + ' 道</button>'
+  ).join('');
+
+  const others = Math.max(0, total - 3);
+  $('#refreshLabel').textContent = others ? '换一批（还有 ' + others + ' 道）' : '换一批';
+  $('#refreshBtn').disabled = others === 0;
+
+  if(animate){
+    $$('.res-top,.alt-card', $('#resList')).forEach((el, i) => {
+      el.style.willChange = 'transform,opacity';
+      if(state.reduce){
+        el.animate([{opacity:0},{opacity:1}],{duration:100,easing:'linear',fill:'both'});
+        return;
+      }
+      el.animate(
+        [{opacity:0,transform:'translateY(14px) scale(.97)'},{opacity:1,transform:'none'}],
+        {duration:ms(T.enter),delay:ms(i*T.stagger),easing:EASE,fill:'both'}
+      );
+    });
+  }
+  syncHearts();
+}
+
+function showResults(){
+  const cp = composePane;
+  const rp = resultsPane;
+  cp.hidden = true;
+  cp.getAnimations().forEach(a => a.cancel());
+  cp.style.opacity = '';
+  rp.hidden = false;
+  $('#resultsScroll').scrollTop = 0;
+  renderResults(true);
+  if(!state.reduce){
+    rp.animate([{opacity:0},{opacity:1}],{duration:140,easing:'linear'});
+  }
+}
+
+function backToCompose(instant){
+  state.composed = false;
+  state.results = [];
+  state.offset = 0;
+  resultsPane.getAnimations().forEach(a => a.cancel());
+  resultsPane.hidden = true;
+  composePane.getAnimations().forEach(a => a.cancel());
+  composePane.hidden = false;
+  composePane.style.opacity = '';
+  if(!instant && !state.reduce){
+    composePane.animate([{opacity:0},{opacity:1}],{duration:120,easing:'linear'});
+  }
+  syncCompose();
 }
 
 function compose(){
   if(state.composed || !state.plate.length) return;
-  state.results = matchRecipes(state.plate);
+  const list = matchDishes(state.plate, state.staple);
+  if(!list.length) return;
+  state.results = list;
   state.composed = true;
-  $('.compose .step').textContent = '2 / 2';
+  state.offset = 0;
   log('compose', '合成交接 · 260ms + 60ms');
 
   const halo = $('.plate-halo');
@@ -2030,78 +2409,46 @@ function compose(){
       {transform:'scale(1)'}
     ],{duration:ms(260),easing:EASE});
     halo.animate([{opacity:.2},{opacity:.55}],{duration:ms(260),easing:EASE});
+    setTimeout(() => { if(state.composed) showResults(); }, ms(300));
   } else {
     halo.animate([{opacity:.2},{opacity:.55}],{duration:100,easing:'linear'});
+    setTimeout(() => { if(state.composed) showResults(); }, 60);
   }
-
-  setTimeout(() => {
-    if(!state.composed) return;
-    stageEl.classList.add('is-composed');
-  }, state.reduce ? 0 : ms(90));
-
-  setTimeout(() => {
-    if(!state.composed) return;
-    renderResults();
-    syncCompose();
-  }, state.reduce ? 60 : ms(300));
 }
 
-function renderResults(){
-  const box = $('#results');
-  box.innerHTML = '<p class="res-count">按匹配度 · 为你合成 ' + state.results.length + ' 盘</p>'
-    + state.results.map((r, i) => {
-      const top = i === 0;
-      return '<article class="res-card'+(top ? ' is-top' : '')+'" data-od-id="result-'+r.id+'">'
-        + '<span class="res-emoji" aria-hidden="true">'+r.emoji+'</span>'
-        + '<div class="res-main">'
-        +   '<span class="res-rank">'+(top ? '首推' : '备选 '+i)+'</span>'
-        +   '<h3>'+r.name+'</h3>'
-        +   '<p>匹配 '+r.match+'/'+r.needs.length+' · '+r.window+'</p>'
-        + '</div>'
-        + heartHTML(r.id, r.name)
-        + '</article>';
-    }).join('');
-  box.hidden = false;
-
-  const cards = $$('.res-card', box);
-  cards.forEach((card, i) => {
-    if(state.reduce){
-      card.animate([{opacity:0},{opacity:1}],{duration:100,easing:'linear',fill:'both'});
-      return;
-    }
-    card.animate([
-      {opacity:0,transform:'translateY(14px) scale(.97)'},
-      {opacity:1,transform:'none'}
-    ],{duration:ms(T.enter),delay:ms(i*T.stagger),easing:EASE,fill:'both'});
-  });
-  syncHearts();
+function refreshResults(){
+  if(state.results.length <= 3) return;
+  state.offset = (state.offset + 3) % state.results.length;
+  $('#resultsScroll').scrollTop = 0;
+  renderResults(true);
+  log('compose', '换一批 · 结果依次入场');
 }
 
-function resetCompose(){
-  if(!state.composed) return;
-  state.composed = false;
-  state.results = [];
-  stageEl.classList.remove('is-composed');
-  $('.compose .step').textContent = '1 / 2';
-  const box = $('#results');
-  const hide = () => {
-    if(state.composed) return;
-    box.hidden = true; box.innerHTML = '';
-  };
-  if(state.reduce){ hide(); }
-  else { box.animate([{opacity:1},{opacity:0}],{duration:120,easing:'linear'}).onfinish = hide; }
-  syncCompose();
-  log('compose', '收起结果 · 120ms');
+function composeAgain(){
+  backToCompose(true);
+  setTimeout(() => { if(state.plate.length) compose(); }, ms(300));
+  log('compose', '再合成一次 · 260ms + 60ms');
+}
+
+function addFromResults(id){
+  if(state.plate.length >= 6) return;
+  if(!state.plate.includes(id)) state.plate.push(id);
+  renderPlate();
+  state.results = matchDishes(state.plate, state.staple);
+  state.offset = 0;
+  $('#resultsScroll').scrollTop = 0;
+  renderResults(true);
+  log('compose', '加 ' + ING_BY_ID[id].name + ' · 结果更新');
 }
 
 /* ============================================================
-   Drag ingredients onto the plate
+   Drag ingredients
    ============================================================ */
 let dragState = null;
 
 function plateHit(x, y){
   const r = plateSlot.getBoundingClientRect();
-  const pad = 18;
+  const pad = 16;
   return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
 }
 
@@ -2111,7 +2458,7 @@ $$('.ing').forEach(btn => {
     if(e.pointerType === 'mouse' && e.button !== 0) return;
     const id = btn.dataset.ing;
     if(state.plate.includes(id)) return;
-    dragState = {id, btn, x:e.clientX, y:e.clientY, active:false, ghost:null, pointerId:e.pointerId};
+    dragState = {id, btn, x:e.clientX, y:e.clientY, active:false, ghost:null};
     try{ btn.setPointerCapture(e.pointerId); }catch(err){}
   });
 
@@ -2125,15 +2472,14 @@ $$('.ing').forEach(btn => {
       dragState.active = true;
       const face = btn.querySelector('.ing-face');
       const r = face.getBoundingClientRect();
-      dragState.ghost = makeGhost(ING.find(i => i.id === dragState.id).emoji, {
+      dragState.ghost = makeGhost(ING_BY_ID[dragState.id].emoji, {
         left: e.clientX - r.width/2, top: e.clientY - r.height/2,
         width: r.width, height: r.height
       });
-      dragState.ghost.style.transform = 'scale(1.06)';
-      btn.classList.add('is-in');
+      dragState.ghost.style.transform = 'scale(1.04)';
     }
     if(dragState.ghost){
-      dragState.ghost.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.06)';
+      dragState.ghost.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.04)';
     }
     plateSlot.classList.toggle('is-target', plateHit(e.clientX, e.clientY));
     if(plateSlot.classList.contains('is-target')) log('hover','拖拽悬停 · ×1.06 · 1.1s 循环');
@@ -2149,7 +2495,6 @@ $$('.ing').forEach(btn => {
     plateSlot.classList.remove('is-target');
     if(!wasActive) return;
     state.lastDrag = performance.now();
-    btn.classList.remove('is-in');
     if(over){
       addIngredient(d.id, {
         left: e.clientX - 26, top: e.clientY - 26, width: 52, height: 52
@@ -2171,6 +2516,62 @@ $$('.ing').forEach(btn => {
     if(state.plate.includes(id)) removeIngredient(id);
     else addIngredient(id);
   });
+});
+
+$('#bites').addEventListener('click', e => {
+  const b = e.target.closest('.bite');
+  if(b) removeIngredient(b.dataset.bite);
+});
+
+/* ============================================================
+   Compose controls
+   ============================================================ */
+$$('.staple-opt').forEach(b => {
+  b.addEventListener('click', () => {
+    state.staple = b.dataset.staple;
+    $$('.staple-opt').forEach(x => {
+      const on = x === b;
+      x.classList.toggle('is-on', on);
+      x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  });
+});
+
+$('#randomBtn').addEventListener('click', () => {
+  if(state.composed) return;
+  const pool = ING.filter(i => !state.plate.includes(i.id));
+  if(!pool.length) return;
+  addIngredient(pool[Math.floor(Math.random() * pool.length)].id);
+});
+
+$('#clearBtn').addEventListener('click', () => {
+  if(state.composed) return;
+  state.plate = [];
+  renderPlate();
+});
+
+$$('[data-suggest]').forEach(b => {
+  b.addEventListener('click', () => {
+    if(state.composed) return;
+    const ids = b.dataset.suggest.split(',');
+    ids.forEach((id, i) => {
+      if(state.plate.includes(id) || state.plate.length >= 6) return;
+      setTimeout(() => { if(!state.composed) addIngredient(id); }, i * ms(160));
+    });
+  });
+});
+
+$('#composeBtn').addEventListener('click', () => {
+  if(state.plate.length) compose();
+});
+
+$('#resultsBack').addEventListener('click', () => backToCompose());
+$('#refreshBtn').addEventListener('click', refreshResults);
+$('#againBtn').addEventListener('click', composeAgain);
+$('#connectBtn').addEventListener('click', () => {
+  const b = $('#connectBtn');
+  const on = b.getAttribute('aria-pressed') === 'true';
+  b.setAttribute('aria-pressed', on ? 'false' : 'true');
 });
 
 /* ============================================================
@@ -2276,7 +2677,7 @@ function showDeckEnd(){
   el.innerHTML = '<div class="big" aria-hidden="true">🍽️</div>'
     + '<h3>这一轮结束了</h3>'
     + '<p>' + (state.consensus ? '你们在 ' + state.consensus + ' 道菜上达成共识。' : '这次没有撞上，再来一轮试试。') + '</p>'
-    + '<button class="cta" id="duoAgain" style="width:auto;height:44px;padding:0 20px;font-size:15px;background:var(--ink);color:var(--bg)">再来一轮</button>';
+    + '<button class="cta" id="duoAgain" style="width:auto;height:44px;padding:0 20px;font-size:15px;background:var(--app-ink);color:var(--app-bg)">再来一轮</button>';
   deck.appendChild(el);
   const again = $('#duoAgain');
   if(again) again.addEventListener('click', () => {
@@ -2373,6 +2774,7 @@ grip.addEventListener('pointerup', endSheetDrag);
 grip.addEventListener('pointercancel', endSheetDrag);
 scrim.addEventListener('click', closeSheet);
 $('#sheetDone').addEventListener('click', closeSheet);
+$('#sheetBtn').addEventListener('click', openSheet);
 
 $$('.opt-row').forEach(row => {
   const toggle = () => {
@@ -2396,26 +2798,17 @@ document.addEventListener('click', e => {
   const heart = e.target.closest('[data-heart]');
   if(heart){ e.preventDefault(); toggleSave(heart.dataset.heart, heart); return; }
 
+  const add = e.target.closest('[data-add]');
+  if(add){ addFromResults(add.dataset.add); return; }
+
   const goto = e.target.closest('[data-goto]');
   if(goto){ setTab(goto.dataset.goto); return; }
-
-  const quick = e.target.closest('[data-quick]');
-  if(quick){
-    const rec = RECIPES.find(r => r.id === quick.dataset.quick);
-    if(rec){ seedPlate(rec.needs); go('compose'); }
-    return;
-  }
 
   const goBtn = e.target.closest('[data-go]');
   if(goBtn){ go(goBtn.dataset.go); return; }
 
   const back = e.target.closest('[data-back]');
   if(back){ go('home'); return; }
-});
-
-$('#bites').addEventListener('click', e => {
-  const b = e.target.closest('.bite');
-  if(b) removeIngredient(b.dataset.bite);
 });
 
 $$('.tab').forEach(tab => {
@@ -2425,7 +2818,7 @@ $$('.tab').forEach(tab => {
 /* ============================================================
    Review console
    ============================================================ */
-$('#replayBtn').addEventListener('click', replayScreen);
+$('#replayBtn').addEventListener('click', replayEntry);
 
 $('#slowToggle').addEventListener('click', () => {
   state.slow = !state.slow;
@@ -2449,9 +2842,14 @@ function applyReduce(on, silent){
 
 $('#reduceToggle').addEventListener('click', () => applyReduce(!state.reduce));
 
+function ensurePlateView(){
+  if(state.composed) backToCompose(true);
+}
+
 function simulateHover(){
+  ensurePlateView();
   plateSlot.classList.add('is-target');
-  log('hover','拖拽悬停 · ×1.06 · 1.1s 循环');
+  log('hover','拖拽悬停 ×1.06 · 1.1s 循环');
   clearTimeout(simulateHover._t);
   simulateHover._t = setTimeout(() => plateSlot.classList.remove('is-target'), state.reduce ? 900 : 2200);
 }
@@ -2471,22 +2869,22 @@ function playMotion(key){
   }
   if(key === 'in'){
     ensureOn('compose', () => {
-      if(state.composed) resetCompose();
+      ensurePlateView();
       setTimeout(() => {
         const next = ING.find(i => !state.plate.includes(i.id));
         if(next) addIngredient(next.id);
         else if(state.plate.length) removeIngredient(state.plate[state.plate.length-1]);
-      }, state.composed ? 180 : 40);
+      }, 40);
     });
     return;
   }
   if(key === 'compose'){
     ensureOn('compose', () => {
-      if(state.composed) resetCompose();
+      ensurePlateView();
       setTimeout(() => {
-        if(!state.plate.length){ seedPlate(['tomato','egg']); }
-        setTimeout(compose, ms(140));
-      }, state.composed ? 200 : 60);
+        if(!state.plate.length) seedPlate(['tomato','egg']);
+        compose();
+      }, 60);
     });
     return;
   }
@@ -2518,11 +2916,6 @@ $$('[data-play]').forEach(btn => {
   btn.addEventListener('click', () => playMotion(btn.dataset.play));
 });
 
-$('#sheetBtn').addEventListener('click', openSheet);
-$('#composeBtn').addEventListener('click', () => {
-  if(state.composed) resetCompose();
-  else compose();
-});
 $('#voteYes').addEventListener('click', () => vote(1));
 $('#voteNo').addEventListener('click', () => vote(-1));
 
@@ -2534,7 +2927,6 @@ renderSaved();
 renderDeck();
 renderPlate();
 setTab('eat', false);
-$$('.spec').forEach(el => el.setAttribute('aria-hidden','true'));
 
 const prefersReduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 applyReduce(prefersReduce, true);
