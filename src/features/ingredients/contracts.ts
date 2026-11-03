@@ -15,6 +15,8 @@ export type IngredientId =
 export type StapleId = "any" | "rice" | "noodles";
 /** What a dish is anchored on. "any" means it eats on its own (饼、凉菜、汤). */
 export type RecipeStaple = "rice" | "noodles" | "any";
+/** Coarse taste filter, derived from the hand-written tags on each recipe. */
+export type FlavorFilter = "any" | "filling" | "light" | "quick";
 
 export interface Ingredient {
   id: IngredientId;
@@ -48,6 +50,14 @@ export interface ComposedDish {
 export interface ComposeStatus {
   state: "no-selection" | "no-match" | "ok";
   message: string;
+}
+
+/** Optional constraints layered on top of the plate. */
+export interface ComposeOptions {
+  /** Taste filter derived from recipe tags; "any" keeps everything. */
+  flavor?: FlavorFilter;
+  /** Ingredients the eater avoids: dishes using them in core or support drop out. */
+  avoid?: IngredientId[];
 }
 
 export interface UnlockSuggestion {

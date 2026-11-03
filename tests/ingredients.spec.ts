@@ -78,15 +78,17 @@ test("staple lock and plate editing change the result set", async ({ page }) => 
   await expect(page.locator(".dish-card h3")).toHaveText("番茄汤面");
 });
 
-test("empty plate, no-match guidance, and unlocking by one more ingredient", async ({
+test("empty plate keeps compose disabled and explains what to do", async ({
   page,
 }) => {
   await openIngredients(page);
-  await page.getByRole("button", { name: /合成这盘看看/ }).click();
+  const composeButton = page.getByRole("button", { name: /合成这盘看看/ });
+  await expect(composeButton).toBeDisabled();
   await expect(page.locator(".compose-results")).toHaveCount(0);
   await expect(page.locator(".compose-status")).toContainText("先挑一两样食材");
 
   await page.getByRole("button", { name: "选择鸡腿" }).click();
+  await expect(composeButton).toBeEnabled();
   await compose(page);
   await expect(page.locator(".compose-empty")).toBeVisible();
   await expect(page.locator(".compose-empty h2")).toHaveText("还差一味");
@@ -94,6 +96,8 @@ test("empty plate, no-match guidance, and unlocking by one more ingredient", asy
   await expect(unlockButtons.first()).toBeVisible();
   const firstLabel = await unlockButtons.first().innerText();
   expect(firstLabel).toContain("解锁");
+  // The unlock button names the dish it would open, not just a count.
+  expect(firstLabel).toContain("拌面");
 
   await unlockButtons.first().click();
   await expect(page.locator(".compose-results")).toBeVisible();
@@ -153,6 +157,63 @@ test("dragging an ingredient onto the plate selects it", async ({ page }) => {
     page.getByRole("button", { name: "移除番茄" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".plated-item")).toHaveCount(1);
+});
+
+test("results say which plate items the dish did not use", async ({ page }) => {
+  await openIngredients(page);
+  for (const name of ["选择番茄", "选择鸡蛋", "选择土豆"]) {
+    await page.getByRole("button", { name }).click();
+  }
+  await compose(page);
+  await expect(page.locator(".compose-results")).toBeVisible();
+  await expect(page.locator(".dish-card .dish-fit")).toContainText(
+    "没用上：土豆",
+  );
+});
+
+test("taste and avoid filters narrow the results and keep the plate honest", async ({
+  page,
+}) => {
+  await openIngredients(page);
+  await page.getByRole("button", { name: "选择番茄" }).click();
+  await page.getByRole("button", { name: "选择鸡蛋" }).click();
+
+  await page.getByRole("button", { name: "口味与忌口" }).click();
+  await page.getByRole("button", { name: "忌口鸡蛋" }).click();
+  // Ticking an avoid removes that ingredient from the plate.
+  await expect(page.locator(".plated-item")).toHaveCount(1);
+  await expect(page.locator(".active-filters")).toContainText("忌鸡蛋");
+
+  await page.getByRole("button", { name: "清淡", exact: true }).click();
+  await page.getByRole("button", { name: "口味与忌口" }).click();
+  await compose(page);
+
+  await expect(page.locator(".compose-results")).toBeVisible();
+  await expect(page.locator(".dish-card h3")).toHaveText("糖拌番茄");
+  await expect(page.locator(".dish-ingredients")).not.toContainText("鸡蛋");
+  await expect(page.locator(".dish-card .dish-tags")).toContainText("清爽");
+});
+
+test("the plate, staple and filters survive leaving the page", async ({
+  page,
+}) => {
+  await openIngredients(page);
+  await page.getByRole("button", { name: "选择番茄" }).click();
+  await page.getByRole("button", { name: "米饭", exact: true }).click();
+  await page.getByRole("button", { name: "口味与忌口" }).click();
+  await page.getByRole("button", { name: "下饭", exact: true }).click();
+
+  await page.getByRole("button", { name: "返回首页" }).click();
+  await page.getByRole("button", { name: /食材合成/ }).click();
+
+  await expect(page.locator(".plated-item")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "移除番茄" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "米饭", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".active-filters")).toContainText("下饭");
 });
 
 test("the dice button actually changes the plate", async ({ page }) => {

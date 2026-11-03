@@ -1,6 +1,8 @@
 import type {
+  ComposeOptions,
   ComposeResult,
   ComposedDish,
+  FlavorFilter,
   IngredientId,
   Recipe,
   StapleId,
@@ -22,6 +24,25 @@ export function normalizeSelection(ids: IngredientId[]): IngredientId[] {
 
 function stapleFits(recipe: Recipe, staple: StapleId) {
   return staple === "any" || recipe.staple === staple;
+}
+
+/**
+ * Taste is derived from the existing hand-written tags instead of a second
+ * field that could drift away from what the card actually shows.
+ */
+const FLAVOR_TEST: Record<Exclude<FlavorFilter, "any">, (recipe: Recipe) => boolean> = {
+  filling: (recipe) => recipe.tags.some((tag) => tag.includes("下饭")),
+  light: (recipe) => recipe.tags.some((tag) => /清淡|清爽/.test(tag)),
+  quick: (recipe) => recipe.tags.some((tag) => /分钟|快手/.test(tag)),
+};
+
+function flavorFits(recipe: Recipe, flavor: FlavorFilter) {
+  if (flavor === "any") return true;
+  return FLAVOR_TEST[flavor](recipe);
+}
+
+function usesIngredient(recipe: Recipe, id: IngredientId) {
+  return recipe.core.includes(id) || recipe.support.includes(id);
 }
 
 /** Stable tie-breaker so equal-fit dishes rotate with the plate instead of
@@ -49,9 +70,19 @@ export function composeDishes(
   selected: IngredientId[],
   staple: StapleId = "any",
   recipes: Recipe[] = RECIPES,
+  options: ComposeOptions = {},
 ): ComposeResult {
   const picked = normalizeSelection(selected);
-  const eligible = recipes.filter((recipe) => stapleFits(recipe, staple));
+  const flavor = options.flavor ?? "any";
+  const avoid = options.avoid ?? [];
+  const eligible = recipes.filter(
+    (recipe) =>
+      stapleFits(recipe, staple) &&
+      flavorFits(recipe, flavor) &&
+      !avoid.some((id) => usesIngredient(recipe, id)),
+  );
+  // Filters change which dishes are eligible; they must not reshuffle ties
+  // between dishes that are eligible either way.
   const seed = `${[...picked].sort().join("|")}@${staple}`;
 
   const dishes: ComposedDish[] = [];
@@ -167,4 +198,11 @@ export const STAPLE_OPTIONS: Array<{ id: StapleId; label: string }> = [
   { id: "any", label: "随心" },
   { id: "rice", label: "米饭" },
   { id: "noodles", label: "面条" },
+];
+
+export const FLAVOR_OPTIONS: Array<{ id: FlavorFilter; label: string }> = [
+  { id: "any", label: "不限" },
+  { id: "filling", label: "下饭" },
+  { id: "light", label: "清淡" },
+  { id: "quick", label: "快手" },
 ];

@@ -202,4 +202,49 @@ test.describe("composeDishes", () => {
       "noodles",
     ]);
   });
+
+  test("taste filter only keeps dishes whose tags claim that taste", () => {
+    const result = composeDishes(["tomato", "egg"], "any", RECIPES, {
+      flavor: "light",
+    });
+    expect(result.dishes.length).toBeGreaterThan(0);
+    for (const dish of result.dishes) {
+      expect(dish.recipe.tags.join(" ")).toMatch(/清淡|清爽/);
+    }
+    const quick = composeDishes(["tomato", "egg"], "any", RECIPES, {
+      flavor: "quick",
+    });
+    for (const dish of quick.dishes) {
+      expect(dish.recipe.tags.join(" ")).toMatch(/分钟|快手/);
+    }
+  });
+
+  test("avoid drops dishes that use the ingredient in core or support", () => {
+    const result = composeDishes(["tomato", "egg"], "any", RECIPES, {
+      avoid: ["egg"],
+    });
+    expect(result.dishes.length).toBeGreaterThan(0);
+    for (const dish of result.dishes) {
+      expect([...dish.recipe.core, ...dish.recipe.support]).not.toContain(
+        "egg",
+      );
+    }
+    // Suggestions must never send the eater back to an avoided ingredient.
+    for (const suggestion of result.suggestions) {
+      expect(suggestion.ingredient).not.toBe("egg");
+    }
+  });
+
+  test("avoid and taste combine without leaking excluded dishes", () => {
+    const result = composeDishes(["tomato", "egg", "pepper"], "any", RECIPES, {
+      flavor: "filling",
+      avoid: ["pepper"],
+    });
+    for (const dish of result.dishes) {
+      expect(dish.recipe.tags.join(" ")).toContain("下饭");
+      expect([...dish.recipe.core, ...dish.recipe.support]).not.toContain(
+        "pepper",
+      );
+    }
+  });
 });

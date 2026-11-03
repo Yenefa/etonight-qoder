@@ -7,33 +7,98 @@ import {
   Check,
   ChefHat,
   Dice5,
+  Eraser,
   Heart,
   Lightbulb,
+  Minus,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
 import type {
   ComposeResult,
   ComposedDish,
+  FlavorFilter,
   Ingredient,
   IngredientId,
   StapleId,
 } from "./contracts";
 import { INGREDIENTS, INGREDIENT_BY_ID, RECIPES } from "./recipes";
-import { composeDishes, randomSelection, STAPLE_OPTIONS } from "./compose";
+import {
+  composeDishes,
+  FLAVOR_OPTIONS,
+  randomSelection,
+  STAPLE_OPTIONS,
+} from "./compose";
 import "./ingredients.css";
 
 type Props = { onBack: () => void };
 
 const PAGE_SIZE = 3;
 const FAVORITES_KEY = "te-ingredient-favorites";
+const PLATE_KEY = "te-ingredient-plate";
 const QUICK_STARTS: IngredientId[][] = [
   ["tomato", "egg"],
   ["beef", "potato"],
   ["pepper", "chicken"],
 ];
+
+type PlateState = {
+  selected: IngredientId[];
+  staple: StapleId;
+  flavor: FlavorFilter;
+  avoid: IngredientId[];
+};
+
+const EMPTY_PLATE: PlateState = {
+  selected: [],
+  staple: "any",
+  flavor: "any",
+  avoid: [],
+};
+
+const INGREDIENT_IDS = new Set<string>(INGREDIENTS.map((item) => item.id));
+const STAPLE_IDS = new Set<string>(["any", "rice", "noodles"]);
+const FLAVOR_IDS = new Set<string>(["any", "filling", "light", "quick"]);
+
+function uniqueIngredients(value: unknown): IngredientId[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<IngredientId>();
+  for (const id of value) {
+    if (typeof id === "string" && INGREDIENT_IDS.has(id)) {
+      seen.add(id as IngredientId);
+    }
+  }
+  return [...seen];
+}
+
+/** Restore the plate across visits; anything unrecognised falls back safely. */
+function readPlate(): PlateState {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PLATE_KEY) ?? "null");
+    if (!raw || typeof raw !== "object") return EMPTY_PLATE;
+    const avoid = uniqueIngredients(raw.avoid);
+    const selected = uniqueIngredients(raw.selected).filter(
+      (id) => !avoid.includes(id),
+    );
+    return {
+      selected,
+      avoid,
+      staple:
+        typeof raw.staple === "string" && STAPLE_IDS.has(raw.staple)
+          ? (raw.staple as StapleId)
+          : "any",
+      flavor:
+        typeof raw.flavor === "string" && FLAVOR_IDS.has(raw.flavor)
+          ? (raw.flavor as FlavorFilter)
+          : "any",
+    };
+  } catch {
+    return EMPTY_PLATE;
+  }
+}
 
 function readFavorites(): string[] {
   try {
@@ -45,12 +110,13 @@ function readFavorites(): string[] {
 }
 
 export default function IngredientPage({ onBack }: Props) {
-  const [selected, setSelected] = useState<IngredientId[]>([]);
-  const [staple, setStaple] = useState<StapleId>("any");
+  const [plateState, setPlateState] = useState<PlateState>(readPlate);
+  const { selected, staple, flavor, avoid } = plateState;
   const [result, setResult] = useState<ComposeResult | null>(null);
   const [page, setPage] = useState(0);
   const [composing, setComposing] = useState(false);
   const [over, setOver] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [saved, setSaved] = useState<string[]>(readFavorites);
   const [favoritesNotice, setFavoritesNotice] = useState("");
   const plate = useRef<HTMLDivElement>(null);
@@ -63,6 +129,15 @@ export default function IngredientPage({ onBack }: Props) {
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
+
+  // Keep the plate, staple, taste and avoid list for the next visit.
+  useEffect(() => {
+    try {
+      localStorage.setItem(PLATE_KEY, JSON.stringify(plateState));
+    } catch {
+      // A blocked storage area only costs persistence, not the page.
+    }
+  }, [plateState]);
 
   // Move keyboard users to the freshly rendered results, after the DOM commits.
   useEffect(() => {
@@ -77,28 +152,44 @@ export default function IngredientPage({ onBack }: Props) {
 
   const pickedIngredients = selected.map((id) => INGREDIENT_BY_ID[id]);
   const showResult = result && result.status.state !== "no-selection";
+  const filtersActive = flavor !== "any" || avoid.length > 0;
 
   function resetResult() {
     setResult(null);
     setPage(0);
   }
-  function update(next: IngredientId[], nextStaple: StapleId = staple) {
+  /** One atomic patch: two taps in the same frame cannot lose one another. */
+  function update(patch: (prev: PlateState) => Partial<PlateState>) {
     if (timer.current) clearTimeout(timer.current);
     setComposing(false);
-    setSelected(next);
-    setStaple(nextStaple);
+    setPlateState((prev) => ({ ...prev, ...patch(prev) }));
     resetResult();
   }
+  function replace(next: IngredientId[], nextStaple: StapleId = staple) {
+    update(() => ({ selected: next, staple: nextStaple }));
+  }
   function toggle(id: IngredientId) {
-    update(
-      selected.includes(id)
-        ? selected.filter((item) => item !== id)
-        : [...selected, id],
-    );
+    update((prev) => {
+      if (prev.selected.includes(id)) {
+        return { selected: prev.selected.filter((item) => item !== id) };
+      }
+      return {
+        selected: [...prev.selected, id],
+        // Picking an avoided ingredient means the eater changed their mind.
+        avoid: prev.avoid.filter((item) => item !== id),
+      };
+    });
   }
   function add(id: IngredientId) {
-    if (!selected.includes(id)) update([...selected, id]);
+    update((prev) => {
+      if (prev.selected.includes(id)) return {};
+      return {
+        selected: [...prev.selected, id],
+        avoid: prev.avoid.filter((item) => item !== id),
+      };
+    });
   }
+
   function randomize() {
     // The dice re-rolls the whole plate: it must be able to change what is on it.
     let next = randomSelection(3, []);
@@ -108,7 +199,7 @@ export default function IngredientPage({ onBack }: Props) {
     ) {
       next = randomSelection(3, [next[0]]);
     }
-    update(next);
+    replace(next);
   }
   function toggleFavorite(id: string) {
     const next = saved.includes(id)
@@ -117,6 +208,7 @@ export default function IngredientPage({ onBack }: Props) {
     try {
       localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
       setSaved(next);
+      setFavoritesNotice("");
     } catch {
       // Storage can be blocked or full: say so instead of pretending it saved.
       setFavoritesNotice("这台设备的浏览器不让存收藏，本次先记在心里。");
@@ -130,19 +222,50 @@ export default function IngredientPage({ onBack }: Props) {
     const delay = reduced ? 0 : 260;
     timer.current = setTimeout(() => {
       timer.current = null;
-      setResult(composeDishes(next, staple));
+      setResult(composeDishes(next, staple, RECIPES, { flavor, avoid }));
       setPage(0);
       setComposing(false);
       shouldFocusResults.current = true;
     }, delay);
   }
   function quickStart(ids: IngredientId[]) {
-    update(ids);
+    replace(ids);
     compose(ids);
   }
   function pickStaple(next: StapleId) {
     if (next === staple) return; // re-tapping the active chip must not reset
-    update(selected, next);
+    replace(selected, next);
+  }
+  function pickFlavor(next: FlavorFilter) {
+    if (next === flavor) return;
+    update(() => ({ flavor: next }));
+  }
+  function toggleAvoid(id: IngredientId) {
+    update((prev) => {
+      const excluded = prev.avoid.includes(id);
+      return {
+        avoid: excluded
+          ? prev.avoid.filter((item) => item !== id)
+          : [...prev.avoid, id],
+        // A dish cannot honour "不吃 X" while X sits on the plate.
+        selected: excluded
+          ? prev.selected
+          : prev.selected.filter((item) => item !== id),
+      };
+    });
+  }
+  function addAndCompose(id: IngredientId) {
+    const next = selected.includes(id) ? selected : [...selected, id];
+    replace(next);
+    compose(next);
+  }
+  function removeAndCompose(id: IngredientId) {
+    const next = selected.filter((item) => item !== id);
+    replace(next);
+    compose(next);
+  }
+  function clearFilters() {
+    update(() => ({ flavor: "any", avoid: [] }));
   }
 
   const savedDishes = Object.fromEntries(RECIPES.map((recipe) => [recipe.id, recipe]));
@@ -152,6 +275,18 @@ export default function IngredientPage({ onBack }: Props) {
   const visible = dishes.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
   const hasMore = dishes.length > (page + 1) * PAGE_SIZE;
   const remaining = Math.max(0, dishes.length - (page + 1) * PAGE_SIZE);
+  // Ingredients on the plate that no matched dish actually uses.
+  const idle =
+    result?.status.state === "ok"
+      ? selected.filter(
+          (id) =>
+            !result.dishes.some(
+              (dish) =>
+                dish.recipe.core.includes(id) ||
+                dish.recipe.support.includes(id),
+            ),
+        )
+      : [];
 
   return (
     <div className="ingredients-screen">
@@ -160,9 +295,72 @@ export default function IngredientPage({ onBack }: Props) {
           <ArrowLeft size={23} />
         </button>
         <span>一人食，也有好灵感</span>
-        <span className="ui-preview-badge">本地合成</span>
+        <button
+          className={`icon-button filter-toggle ${filtersActive ? "active" : ""}`}
+          aria-label="口味与忌口"
+          aria-expanded={filtersOpen}
+          aria-controls="ingredient-filters"
+          onClick={() => setFiltersOpen((value) => !value)}
+        >
+          <SlidersHorizontal size={19} />
+          {filtersActive && <i aria-hidden="true" />}
+        </button>
       </header>
       <main className="ingredients-main">
+        {filtersOpen && (
+          <section
+            id="ingredient-filters"
+            className="filter-panel"
+            aria-label="口味与忌口"
+          >
+            <div className="filter-row">
+              <span className="filter-label" id="flavor-label">
+                口味
+              </span>
+              <div
+                className="filter-segment"
+                role="group"
+                aria-labelledby="flavor-label"
+              >
+                {FLAVOR_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    className={flavor === option.id ? "active" : ""}
+                    aria-pressed={flavor === option.id}
+                    onClick={() => pickFlavor(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="filter-row">
+              <span className="filter-label" id="avoid-label">
+                忌口
+              </span>
+              <div
+                className="avoid-chips"
+                role="group"
+                aria-labelledby="avoid-label"
+              >
+                {INGREDIENTS.map((ingredient) => {
+                  const on = avoid.includes(ingredient.id);
+                  return (
+                    <button
+                      key={ingredient.id}
+                      className={on ? "avoiding" : ""}
+                      aria-pressed={on}
+                      aria-label={`${on ? "取消忌口" : "忌口"}${ingredient.label}`}
+                      onClick={() => toggleAvoid(ingredient.id)}
+                    >
+                      {ingredient.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
         <section className="ingredients-intro">
           <span className="eyebrow">A LITTLE MIX, A LITTLE MAGIC</span>
           <h1>
@@ -173,9 +371,6 @@ export default function IngredientPage({ onBack }: Props) {
         </section>
 
         <section className="ingredient-lab" aria-label="选择食材">
-          <svg className="mix-arrows" viewBox="0 0 360 390" aria-hidden="true">
-            <path d="M85 102 Q129 120 144 174M180 82L180 163M280 112Q231 130 219 174M308 237L245 236M80 300Q119 288 129 264M62 192L113 216" />
-          </svg>
           <div
             className={`mix-plate ${over ? "drop-over" : ""} ${selected.length ? "has-ingredients" : ""}`}
             ref={plate}
@@ -205,7 +400,7 @@ export default function IngredientPage({ onBack }: Props) {
                     initial={{ scale: 0.9, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                   >
-                    <div>
+                    <div className={`plate-items count-${selected.length}`}>
                       {pickedIngredients.map((item) => (
                         <motion.button
                           key={item.id}
@@ -276,34 +471,52 @@ export default function IngredientPage({ onBack }: Props) {
               ))}
             </div>
           </div>
-          <button className="random-preview" onClick={randomize}>
-            <Dice5 size={22} />
-            随机来点
-          </button>
+          <div className="quick-actions">
+            <button className="random-preview" onClick={randomize}>
+              <Dice5 size={18} />
+              随机来点
+            </button>
+            <button
+              className="clear-plate"
+              onClick={() => replace([])}
+              disabled={!selected.length}
+            >
+              <Eraser size={17} />
+              清空
+            </button>
+          </div>
         </div>
 
-        <div className="ingredient-status">
-          <div>
-            {selected.length ? (
-              <>
-                <Check size={13} aria-hidden="true" /> 已放入{" "}
-                {pickedIngredients.map((item) => item.label).join("、")}
-              </>
-            ) : (
-              <>
-                <Plus size={13} aria-hidden="true" /> 点一点食材，试试装盘的小快乐
-              </>
+        {filtersActive && (
+          <div className="active-filters" aria-label="已启用的筛选">
+            <span>筛选中</span>
+            {flavor !== "any" && (
+              <b>{FLAVOR_OPTIONS.find((option) => option.id === flavor)?.label}</b>
             )}
+            {avoid.map((id) => (
+              <b key={id}>忌{INGREDIENT_BY_ID[id].label}</b>
+            ))}
+            <button onClick={clearFilters}>清除</button>
           </div>
-          {selected.length > 0 && (
-            <button onClick={() => update([])}>清空</button>
-          )}
-        </div>
+        )}
+
+        <p
+          className={`compose-status ${result && !composing ? "sr-only" : ""}`}
+          role="status"
+          aria-live="polite"
+        >
+          {composing
+            ? "正在按你选的食材合成。"
+            : (result?.status.message ??
+              (selected.length
+                ? `已放好 ${selected.length} 样，按「合成这盘看看」试试。`
+                : "先挑一两样食材，或者点「随机来点」。"))}
+        </p>
 
         <button
           className="primary full synthesize-preview"
           onClick={() => compose()}
-          aria-disabled={composing}
+          disabled={!selected.length || composing}
         >
           {composing ? (
             <>
@@ -325,15 +538,6 @@ export default function IngredientPage({ onBack }: Props) {
           </p>
         )}
 
-        <p className="compose-status" role="status" aria-live="polite">
-          {composing
-            ? "正在按你选的食材合成。"
-            : result?.status.message ??
-              (selected.length
-                ? `已放好 ${selected.length} 样，按「合成这盘看看」试试。`
-                : "先挑一两样食材，或者点「随机来点」。")}
-        </p>
-
         {!result && (
           <section className="quick-starts" aria-label="试试这样搭">
             <div className="quick-starts-heading">
@@ -343,14 +547,16 @@ export default function IngredientPage({ onBack }: Props) {
             <div className="quick-start-list">
               {QUICK_STARTS.map((ids) => (
                 <button key={ids.join("-")} onClick={() => quickStart(ids)}>
-                  {ids.map((id) => (
-                    <img
-                      key={id}
-                      src={`/emoji/${INGREDIENT_BY_ID[id].emojiCode}.svg`}
-                      alt=""
-                    />
-                  ))}
-                  <span>
+                  <span className="quick-start-art" aria-hidden="true">
+                    {ids.map((id) => (
+                      <img
+                        key={id}
+                        src={`/emoji/${INGREDIENT_BY_ID[id].emojiCode}.svg`}
+                        alt=""
+                      />
+                    ))}
+                  </span>
+                  <span className="quick-start-label">
                     {ids.map((id) => INGREDIENT_BY_ID[id].label).join(" + ")}
                   </span>
                 </button>
@@ -374,9 +580,13 @@ export default function IngredientPage({ onBack }: Props) {
               </h2>
               <Sparkles size={18} aria-hidden="true" />
             </div>
-            <p className="results-note">
-              本地规则合成 · 用到的食材越多、用不上的越少，排得越前
-            </p>
+            <details className="results-note">
+              <summary>排序依据</summary>
+              <p>
+                主料每样 +20，辅料 +6，主食一致 +4；用不上的食材每样 −8。
+                同分时先看谁用得更干净，再按当前餐盘换一个稳定顺序。
+              </p>
+            </details>
             <div className="dish-list">
               {visible.map((dish, index) =>
                 index === 0 && page === 0 ? (
@@ -396,6 +606,34 @@ export default function IngredientPage({ onBack }: Props) {
                 ),
               )}
             </div>
+            {(idle.length > 0 || result.suggestions.length > 0) && (
+              <div className="adjust-row">
+                <span className="adjust-heading">还能怎么调</span>
+                <div className="adjust-list">
+                  {idle.map((id) => (
+                    <button
+                      key={id}
+                      className="adjust-trim"
+                      onClick={() => removeAndCompose(id)}
+                    >
+                      <Minus size={13} aria-hidden="true" />
+                      去掉 {INGREDIENT_BY_ID[id].label}
+                    </button>
+                  ))}
+                  {result.suggestions.slice(0, 2).map((item) => (
+                    <button
+                      key={item.ingredient}
+                      className="adjust-add"
+                      onClick={() => addAndCompose(item.ingredient)}
+                    >
+                      <Plus size={13} aria-hidden="true" />
+                      加 {INGREDIENT_BY_ID[item.ingredient].label}
+                      <b>多 {item.unlocks} 道</b>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="result-actions">
               {(hasMore || page > 0) && (
                 <button
@@ -417,7 +655,9 @@ export default function IngredientPage({ onBack }: Props) {
         {showResult && result.status.state === "no-match" && (
           <section className="compose-empty" aria-label="还没有匹配的菜">
             <ChefHat size={26} aria-hidden="true" />
-            <h2>还差一味</h2>
+            <h2 ref={resultsRef} tabIndex={-1}>
+              还差一味
+            </h2>
             <p>
               {result.suggestions.length
                 ? "加下面任意一样，就能解锁对应的做法。"
@@ -430,7 +670,7 @@ export default function IngredientPage({ onBack }: Props) {
                     key={item.ingredient}
                     onClick={() => {
                       const next = [...selected, item.ingredient];
-                      update(next);
+                      replace(next);
                       compose(next);
                     }}
                   >
@@ -441,6 +681,7 @@ export default function IngredientPage({ onBack }: Props) {
                     <span>
                       加 {INGREDIENT_BY_ID[item.ingredient].label}
                       <b>解锁 {item.unlocks} 道</b>
+                      <em>{item.dishes.join("、")}</em>
                     </span>
                   </button>
                 ))
@@ -518,7 +759,7 @@ function FeaturedDish({
         <div className="dish-title-row">
           <h3>{recipe.name}</h3>
         </div>
-        <DishIngredients dish={dish} />
+        <DishIngredients dish={dish} detailed />
         <p>{recipe.description}</p>
         <div className="dish-tags">
           {recipe.tags.map((tag) => (
@@ -572,32 +813,50 @@ const STAPLE_LABEL: Record<string, string> = {
   any: "单吃",
 };
 
-function DishIngredients({ dish }: { dish: ComposedDish }): ReactNode {
+function DishIngredients({
+  dish,
+  detailed = false,
+}: {
+  dish: ComposedDish;
+  detailed?: boolean;
+}): ReactNode {
+  const unused = dish.unused.map((id) => INGREDIENT_BY_ID[id].label);
+  const showFit = detailed || unused.length > 0;
   return (
-    <ul className="dish-ingredients">
-      {[...dish.matchedCore, ...dish.matchedSupport].map((id) => (
-        <li key={id}>
+    <>
+      <ul className="dish-ingredients">
+        {dish.matchedCore.map((id) => (
+          <li key={id} className="core">
+            <img src={`/emoji/${INGREDIENT_BY_ID[id].emojiCode}.svg`} alt="" />
+            {INGREDIENT_BY_ID[id].label}
+          </li>
+        ))}
+        {dish.matchedSupport.map((id) => (
+          <li key={id} className="support">
+            <img src={`/emoji/${INGREDIENT_BY_ID[id].emojiCode}.svg`} alt="" />
+            {INGREDIENT_BY_ID[id].label}
+          </li>
+        ))}
+        <li className="dish-staple">
           <img
-            src={`/emoji/${INGREDIENT_BY_ID[id].emojiCode}.svg`}
+            src={
+              dish.recipe.staple === "noodles"
+                ? "/emoji/1f35c.svg"
+                : dish.recipe.staple === "rice"
+                  ? "/emoji/1f35a.svg"
+                  : "/emoji/1f37d.svg"
+            }
             alt=""
           />
-          {INGREDIENT_BY_ID[id].label}
+          {STAPLE_LABEL[dish.recipe.staple]}
         </li>
-      ))}
-      <li className="dish-staple">
-        <img
-          src={
-            dish.recipe.staple === "noodles"
-              ? "/emoji/1f35c.svg"
-              : dish.recipe.staple === "rice"
-                ? "/emoji/1f35a.svg"
-                : "/emoji/1f37d.svg"
-          }
-          alt=""
-        />
-        {STAPLE_LABEL[dish.recipe.staple]}
-      </li>
-    </ul>
+      </ul>
+      {showFit && (
+        <p className={`dish-fit ${unused.length ? "has-unused" : ""}`}>
+          {unused.length ? `没用上：${unused.join("、")}` : "餐盘里的都用上了"}
+        </p>
+      )}
+    </>
   );
 }
 
