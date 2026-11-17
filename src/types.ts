@@ -6,6 +6,7 @@ export type BusinessWindow = {
   close: string;
 };
 export type CampusConfig = {
+  id: string;
   name: string;
   city: string;
   center: {
@@ -23,6 +24,8 @@ export type CampusConfig = {
   categories: Array<{ name: string; emoji: string }>;
   feedbackUrl: string | null;
   updatedAt: string | null;
+  /** Restaurant ids that belong to this campus. Empty means "no slice yet". */
+  catalogIds?: string[];
 };
 export type Restaurant = {
   id: string;
@@ -75,6 +78,22 @@ export type Filters = {
   region: string;
   categories: string[];
   deckSize: number;
+  /** Campus whose catalog slice this room is drawn from. */
+  campusId?: string | null;
+};
+export type Campaign = {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  image?: string | null;
+  ctaLabel?: string | null;
+  linkType: "internal" | "external";
+  linkUrl: string;
+  campusId?: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  priority?: number;
+  enabled?: boolean;
 };
 export type RoomTheme = { recipeId: string; name: string };
 export type Room = {
@@ -102,4 +121,5 @@ export const DEFAULT_FILTERS: Filters = {
   region: "all",
   categories: [],
   deckSize: 12,
+  campusId: null,
 };

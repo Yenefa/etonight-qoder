@@ -18,10 +18,13 @@ class Problem(Exception):
 
 
 class RoomService:
-    def __init__(self, database: str | Path, catalog: list[dict], ttl: int = 86400):
+    def __init__(self, database: str | Path, catalog: list[dict],
+                 campuses: list[dict] | None = None, ttl: int = 86400):
         self.database = str(database)
         self.catalog = catalog
         self.by_id = {item["id"]: item for item in catalog}
+        self.campuses = {c["id"]: c for c in (campuses or [])
+                         if isinstance(c, dict) and c.get("id")}
         self.ttl = ttl
         Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
@@ -114,6 +117,7 @@ class RoomService:
         size = value.get("deckSize", 12)
         region = value.get("region", "all")
         categories = value.get("categories", [])
+        campus_id = value.get("campusId")
         regions = {r["region"] for r in self.catalog}
         types = {r["category"] for r in self.catalog}
         if type(max_price) is not int or not 5 <= max_price <= 100:
@@ -125,8 +129,11 @@ class RoomService:
         if (not isinstance(categories, list) or len(categories) > len(types)
                 or any(not isinstance(c, str) or c not in types for c in categories)):
             raise Problem("请选择有效的餐饮类型")
+        if campus_id is not None and (not isinstance(campus_id, str)
+                                      or campus_id not in self.campuses):
+            raise Problem("请选择有效的学校")
         return {"maxPrice": max_price, "deckSize": size, "region": region,
-                "categories": sorted(set(categories))}
+                "categories": sorted(set(categories)), "campusId": campus_id}
 
     def _room(self, db, code):
         if not isinstance(code, str) or not re.fullmatch(r"[A-Z2-9]{6}", code):
@@ -239,9 +246,13 @@ class RoomService:
                 raise Problem("等饭搭子加入，就可以开始啦", 409, "NEED_PARTNER")
             filters = self.filters(filters)
             catalog = json.loads(room["catalog"])
+            campus_ids = None
+            if filters.get("campusId"):
+                campus_ids = set(self.campuses.get(filters["campusId"], {}).get("catalogIds") or [])
             candidates = [r["id"] for r in catalog if r["price"] <= filters["maxPrice"]
                           and (filters["region"] == "all" or r["region"] == filters["region"])
-                          and (not filters["categories"] or r["category"] in filters["categories"])]
+                          and (not filters["categories"] or r["category"] in filters["categories"])
+                          and (campus_ids is None or r["id"] in campus_ids)]
             if not candidates:
                 raise Problem("暂时没有符合条件的餐饮，试试放宽预算或类型", 409, "NO_CANDIDATES")
             secrets.SystemRandom().shuffle(candidates)

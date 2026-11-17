@@ -21,9 +21,12 @@ export class Problem extends Error {
   }
 }
 
-export function createRoomService({ db, catalog, ttl = 86400 }) {
+export function createRoomService({ db, catalog, campuses = [], campaigns = [], ttl = 86400 }) {
   const regions = new Set(catalog.map((r) => r.region));
   const types = new Set(catalog.map((r) => r.category));
+  const campusById = Object.fromEntries(
+    (campuses || []).filter((c) => c && c.id).map((c) => [c.id, c]),
+  );
   const rows = (result) => {
     if (result?.error)
       throw new Problem(result.error.message ?? "服务暂时忙，请稍后重试", result.error.status ?? 500, result.error.code ?? "SERVER_ERROR");
@@ -69,6 +72,7 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
     const deckSize = v.deckSize ?? 12;
     const region = v.region ?? "all";
     const categories = v.categories ?? [];
+    const campusId = v.campusId ?? null;
     if (!Number.isInteger(maxPrice) || maxPrice < 5 || maxPrice > 100)
       throw new Problem("人均预算需在 5～100 元之间");
     if (!Number.isInteger(deckSize) || ![6, 12, 24].includes(deckSize))
@@ -81,7 +85,9 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
       categories.some((c) => typeof c !== "string" || !types.has(c))
     )
       throw new Problem("请选择有效的餐饮类型");
-    return { maxPrice, deckSize, region, categories: [...new Set(categories)].sort() };
+    if (campusId !== null && (typeof campusId !== "string" || !campusById[campusId]))
+      throw new Problem("请选择有效的学校");
+    return { maxPrice, deckSize, region, categories: [...new Set(categories)].sort(), campusId };
   };
 
   const getRoom = async (code) => {
@@ -244,8 +250,11 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
       if (seats.filter((s) => s.occupant_hash).length !== 2)
         throw new Problem("等饭搭子加入，就可以开始啦", 409, "NEED_PARTNER");
       const f = cleanFilters(filters);
+      const campusIds = f.campusId
+        ? new Set(campusById[f.campusId]?.catalogIds ?? [])
+        : null;
       const candidates = room.catalog
-        .filter((r) => r.price <= f.maxPrice && (f.region === "all" || r.region === f.region) && (!f.categories.length || f.categories.includes(r.category)))
+        .filter((r) => r.price <= f.maxPrice && (f.region === "all" || r.region === f.region) && (!f.categories.length || f.categories.includes(r.category)) && (campusIds === null || campusIds.has(r.id)))
         .map((r) => r.id);
       if (!candidates.length) throw new Problem("暂时没有符合条件的餐饮，试试放宽预算或类型", 409, "NO_CANDIDATES");
       for (let i = candidates.length - 1; i > 0; i--) {
@@ -338,8 +347,20 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
   };
 }
 
-export function application({ db, catalog, ttl }) {
-  const service = createRoomService({ db, catalog, ttl });
+export function application({ db, catalog, campuses = [], campaigns = [], ttl }) {
+  const service = createRoomService({ db, catalog, campuses, campaigns, ttl });
+  const campaignsView = (campusId) => {
+    const now = Date.now();
+    return (campaigns || [])
+      .filter((item) => {
+        if (!item || item.enabled === false) return false;
+        if (item.campusId != null && item.campusId !== campusId) return false;
+        if (item.startsAt && now < Date.parse(item.startsAt)) return false;
+        if (item.endsAt && now > Date.parse(item.endsAt)) return false;
+        return true;
+      })
+      .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+  };
   const limits = new Map();
   const limited = (ip) => {
     const t = Date.now();
@@ -387,6 +408,11 @@ export function application({ db, catalog, ttl }) {
           restaurantCount: catalog.length,
         });
       if (path === "/api/restaurants" && method === "GET") return json({ restaurants: catalog });
+      if (path === "/api/campuses" && method === "GET") return json({ campuses });
+      if (path === "/api/campaigns" && method === "GET") {
+        const campusId = new URL(request.url).searchParams.get("campus") || null;
+        return json({ campaigns: campaignsView(campusId) });
+      }
       const readMatch = path.match(/^\/api\/rooms\/([A-Z2-9]{6})$/);
       if (readMatch && method === "GET") return json({ room: await service.read(readMatch[1], tokenOf(request)) });
       if (path === "/api/rooms" && method === "POST") {

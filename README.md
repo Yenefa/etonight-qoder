@@ -41,6 +41,8 @@
 - **真实数据工作流**：`vendors.csv` + `campus.json` → 导入校验 → 目录同步；支持门店/校门摊位/食堂档口、营业时段、价格区间、坐标来源、照片授权与核实记录。
 - **诚实导航**：门店步行导航；摊位只到校门/地标并标注「位置以现场为准」；食堂只显示楼层/窗口；未核实记录不生成导航。
 - 动态区域/类型筛选、营业状态、距校区中心距离、核实日期与照片来源展示；`feedbackUrl` 可配置信息纠错入口。
+- **多校区切换**：`data/campuses.json` 配置多个学校（各自区域/类型/`catalogIds` 目录切片）；左上角学校选择器可切换，选择记在本地；双人房在创建时冻结所选学校的目录切片，邀请链接允许跨校加入。
+- **首页活动横幅**：`data/campaigns.json` 配置活动（标题/副标题/图/CTA/内链或外链/学校/时间窗/优先级/开关）；只读接口 `GET /api/campaigns?campus=<id>` 按学校与时间过滤、按优先级取最高一条；横幅可关闭并记忆。改配置即可换活动，无需改代码。
 
 本版仍没有注册账号、广告、付费、AI 推荐、评论、众包、排行榜或三人房间。食材合成是本地规则引擎，不调用 AI、不联网、不写入食材或忌口数据。
 
@@ -80,9 +82,11 @@ v0.1.1 保留了按参考图恢复的大照片斜卡、照片叠卡、红灰贴�
 ```bash
 npm run data:check     # 校验 CSV、图片、campus 与生成的目录
 npm run data:import    # CSV → data/restaurants.json（失败不落盘）
-npm run build          # 同步 public/catalog.json、public/campus.json、Sites catalog.mjs
+npm run build          # 同步 public/catalog.json、public/campuses.json、public/campaigns.json 与 Sites 模块
 ```
 
+- `data/campuses.json` 配置多所学校；每校的 `catalogIds` 决定该校区可选的餐饮切片（不写则回退到全部示例数据）。
+- `data/campaigns.json` 配置首页活动：`linkType` 为 `internal`（`ingredients`/`create-room`/`join-room`/`catalog`）或 `external`；`campusId` 为空表示全校区可见。
 - `data/campus.json` 配置校区名称/城市/中心点/边界/区域/类型/反馈入口；中心与边界为空时距离隐藏、校验只警告。
 - 商家类型支持 `shop` 门店、`stall` 校门摊位、`canteen` 食堂档口；摊位必须使用 `gate`/`landmark` 精度与位置说明。
 - 营业时间支持午/晚双段与跨午夜；未知就留空，页面显示「待核实」，不编造。

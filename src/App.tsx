@@ -41,6 +41,7 @@ import { Share } from "@capacitor/share";
 import { App as NativeApp } from "@capacitor/app";
 import type {
   CampusConfig,
+  Campaign,
   Filters,
   Restaurant,
   Room,
@@ -74,7 +75,7 @@ import {
   validateEndpoint,
 } from "./api";
 
-type Modal = "create" | "join" | "settings" | "leave" | "help" | null;
+type Modal = "create" | "join" | "campus" | "settings" | "leave" | "help" | null;
 type Tab = "home" | "catalog" | "favorites";
 const emoji: Record<string, string> = {
   面食: "🍜",
@@ -95,6 +96,33 @@ function campusFromCatalog(catalog: Restaurant[]): CampusConfig {
       (name) => ({ name, emoji: emoji[name] ?? "🍽" }),
     ),
   };
+}
+
+/**
+ * A single-campus deployment (or a test fixture) may serve campus.json without
+ * campuses.json. In that case the explicit campus must win over the bundled list,
+ * otherwise a mocked catalog would be replaced by the shipped multi-campus data.
+ */
+function mergeCampuses(
+  fromApi: CampusConfig[],
+  fromStatic: CampusConfig[],
+  single: CampusConfig | null,
+): CampusConfig[] {
+  const list = fromApi.length ? fromApi : fromStatic;
+  if (!single) return list;
+  // campus.json is the authoritative config for its own campus (it may carry the
+  // center/bounds a bundled list lacks). Keep the list for the selector, but let
+  // this explicit config win for the matching entry.
+  const index = list.findIndex(
+    (item) => item.id === single.id || item.name === single.name,
+  );
+  if (index === -1)
+    return [
+      ...list,
+      { ...single, id: single.id || "default", catalogIds: single.catalogIds ?? [] },
+    ];
+  const merged = { ...list[index], ...single, id: list[index].id };
+  return list.map((item, i) => (i === index ? merged : item));
 }
 
 function FoodImage({
@@ -158,6 +186,18 @@ function Avatar({
 export default function App() {
   const [catalog, setCatalog] = useState<Restaurant[]>([]);
   const [campus, setCampus] = useState<CampusConfig | null>(null);
+  const campusRef = useRef<CampusConfig | null>(null);
+  useEffect(() => {
+    campusRef.current = campus;
+  }, [campus]);
+  const [campuses, setCampuses] = useState<CampusConfig[]>([]);
+  const [campusId, setCampusId] = useState<string>(() =>
+    storageRead("te-campus", ""),
+  );
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [dismissedCampaigns, setDismissedCampaigns] = useState<string[]>(() =>
+    storageRead("te-campaign-dismissed", []),
+  );
   const [tab, setTab] = useState<Tab>("home");
   const [initialRecipeId, setInitialRecipeId] = useState<string | null>(() => {
     const id = new URLSearchParams(location.search).get("recipe");
@@ -228,12 +268,45 @@ export default function App() {
         if (!controller.signal.aborted)
           setError("美食图鉴加载失败，请重新打开");
       });
-    fetch("/campus.json", { signal: controller.signal })
+    // Read the single-campus config first: a single-campus deployment (or a test
+    // fixture) serves campus.json without campuses.json, and that explicit config
+    // must win over the bundled multi-campus list.
+    const singleCampus = fetch("/campus.json", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((value) => {
-        if (!controller.signal.aborted && value?.name) setCampus(value);
-      })
-      .catch(() => {});
+      .then((value) => (value?.name ? (value as CampusConfig) : null))
+      .catch(() => null);
+
+    singleCampus.then((single) => {
+      if (controller.signal.aborted) return;
+      if (single) {
+        setCampus(single);
+        campusRef.current = single;
+      }
+      const settle = (list: CampusConfig[]) => {
+        if (controller.signal.aborted) return;
+        if (!list.length && !single) return;
+        setCampuses(mergeCampuses([], list, single));
+      };
+      request<{ campuses: CampusConfig[] }>(
+        "/api/campuses",
+        undefined,
+        controller.signal,
+      )
+        .then((data) => {
+          const apiList = Array.isArray(data.campuses) ? data.campuses : [];
+          if (apiList.length) return settle(apiList);
+          fetch("/campuses.json", { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((list) => settle(Array.isArray(list) ? list : []))
+            .catch(() => settle([]));
+        })
+        .catch(() => {
+          fetch("/campuses.json", { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((list) => settle(Array.isArray(list) ? list : []))
+            .catch(() => settle([]));
+        });
+    });
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -565,13 +638,75 @@ export default function App() {
     ? Object.values(room.me.choices).filter(Boolean).length
     : 0;
   const screen = room ? "room" : ingredientOpen ? "ingredients" : "home";
-  const activeCampus = campus ?? campusFromCatalog(catalog);
-  const realVendorCount = catalog.filter(
+  const activeCampus =
+    campuses.find((item) => item.id === campusId) ??
+    campuses[0] ??
+    campus ??
+    campusFromCatalog(catalog);
+  const campusCatalog =
+    Array.isArray(activeCampus.catalogIds) && activeCampus.catalogIds.length
+      ? catalog.filter((restaurant) =>
+          activeCampus.catalogIds!.includes(restaurant.id),
+        )
+      : [];
+  const catalogForCampus = campusCatalog.length ? campusCatalog : catalog;
+  const catalogIsFallback = catalog.length > 0 && campusCatalog.length === 0;
+  const realVendorCount = catalogForCampus.filter(
     (restaurant) => !restaurant.demo,
   ).length;
-  const showDemoNote = catalog.some((restaurant) => restaurant.demo);
-  const categories = categoryFacets(catalog, activeCampus);
-  const regions = regionFacets(catalog, activeCampus);
+  const showDemoNote = catalogForCampus.some((restaurant) => restaurant.demo);
+  const categories = categoryFacets(catalogForCampus, activeCampus);
+  const regions = regionFacets(catalogForCampus, activeCampus);
+  const activeCampaign =
+    campaigns.find((item) => !dismissedCampaigns.includes(item.id)) ?? null;
+
+  useEffect(() => {
+    if (!activeCampus?.id) return;
+    storageWrite("te-campus", activeCampus.id);
+    setFilters((current) =>
+      current.campusId === activeCampus.id
+        ? current
+        : { ...current, campusId: activeCampus.id },
+    );
+  }, [activeCampus?.id]);
+
+  useEffect(() => {
+    if (!activeCampus?.id) return;
+    const controller = new AbortController();
+    request<{ campaigns: Campaign[] }>(
+      `/api/campaigns?campus=${encodeURIComponent(activeCampus.id)}`,
+      undefined,
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted && Array.isArray(data.campaigns))
+          setCampaigns(data.campaigns);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [activeCampus?.id]);
+
+  const openCampaign = (campaign: Campaign) => {
+    if (campaign.linkType === "external") {
+      window.open(campaign.linkUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (campaign.linkUrl === "ingredients") setIngredientOpen(true);
+    else if (campaign.linkUrl === "create-room") openModal("create");
+    else if (campaign.linkUrl === "join-room") openModal("join");
+    else if (campaign.linkUrl === "catalog") {
+      setTab("catalog");
+      setCategory("全部");
+    }
+  };
+
+  const dismissCampaign = (id: string) => {
+    setDismissedCampaigns((list) => {
+      const next = [...new Set([...list, id])];
+      storageWrite("te-campaign-dismissed", next);
+      return next;
+    });
+  };
   const chosenTarget = chosen ? navigationTarget(chosen, activeCampus) : null;
   const detailTarget = detail ? navigationTarget(detail, activeCampus) : null;
   const detailDistance = detail ? distanceLabel(detail, activeCampus) : null;
@@ -609,7 +744,7 @@ export default function App() {
             <header className="home-header">
               <button
                 className="campus-button"
-                onClick={() => openModal("help")}
+                onClick={() => openModal("campus")}
               >
                 <span className="pin-icon">
                   <MapPin size={17} fill="currentColor" />
@@ -656,6 +791,36 @@ export default function App() {
               >
               {tab === "home" ? (
                 <>
+                  {activeCampaign && (
+                    <aside className="campaign-banner" role="status">
+                      {activeCampaign.image && (
+                        <img
+                          className="campaign-image"
+                          src={activeCampaign.image}
+                          alt=""
+                        />
+                      )}
+                      <div className="campaign-copy">
+                        <strong>{activeCampaign.title}</strong>
+                        {activeCampaign.subtitle && (
+                          <p>{activeCampaign.subtitle}</p>
+                        )}
+                      </div>
+                      <button
+                        className="campaign-cta"
+                        onClick={() => openCampaign(activeCampaign)}
+                      >
+                        {activeCampaign.ctaLabel ?? "去看看"}
+                      </button>
+                      <button
+                        className="campaign-close"
+                        aria-label="关闭活动"
+                        onClick={() => dismissCampaign(activeCampaign.id)}
+                      >
+                        ×
+                      </button>
+                    </aside>
+                  )}
                   <section className="hero">
                     <div className="eyebrow">
                       <span /> 校园饭搭子集合啦
@@ -755,7 +920,7 @@ export default function App() {
                       </button>
                     </div>
                     <div className="food-rail">
-                      {catalog.slice(0, 4).map((r) => (
+                      {catalogForCampus.slice(0, 4).map((r) => (
                         <button
                           className="mini-food"
                           key={r.id}
@@ -797,7 +962,7 @@ export default function App() {
                         ? "收藏仅保存在这台设备，饭局选择依然由你决定。"
                         : realVendorCount
                           ? `${realVendorCount} 家已核实商家，等你和饭搭子慢慢探索。`
-                          : `${catalog.length} 个示例灵感，等你和饭搭子慢慢探索。`}
+                          : `${catalogForCampus.length} 个示例灵感，等你和饭搭子慢慢探索。`}
                     </p>
                   </div>
                   <div className="category-scroll">
@@ -816,7 +981,7 @@ export default function App() {
                     })}
                   </div>
                   <div className="food-grid">
-                    {catalog
+                    {catalogForCampus
                       .filter(
                         (r) =>
                           (category === "全部" || category === r.category) &&
@@ -874,7 +1039,7 @@ export default function App() {
                       ))}
                   </div>
                   {tab === "favorites" &&
-                    !catalog.some(
+                    !catalogForCampus.some(
                       (r) =>
                         favorites.includes(r.id) &&
                         (category === "全部" || category === r.category),
@@ -938,7 +1103,7 @@ export default function App() {
           <motion.div key="ingredients" className="app-screen" {...screenMotion}>
             <IngredientPage
               initialRecipeId={initialRecipeId}
-              catalog={catalog}
+              catalog={catalogForCampus}
               campus={activeCampus}
               onStartRoom={(theme) => {
                 setIngredientOpen(false);
@@ -1512,8 +1677,10 @@ export default function App() {
                   ? "约个饭，一起选。"
                   : modal === "join"
                     ? "饭搭子，我来啦！"
-                    : modal === "settings"
-                      ? "连接一下，就能一起吃。"
+                    : modal === "campus"
+                      ? "换所学校看看"
+                      : modal === "settings"
+                        ? "连接一下，就能一起吃。"
                       : modal === "leave"
                         ? "要先离开这一桌吗？"
                         : "关于这次校园饭局"
@@ -1655,6 +1822,55 @@ export default function App() {
                     </button>
                   )}
                 </form>
+              )}
+              {modal === "campus" && (
+                <>
+                  <p className="sheet-intro">
+                    切换学校后，图鉴与双人牌组都会使用该学校的餐饮目录。
+                  </p>
+                  <div className="campus-list">
+                    {campuses.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`campus-option ${item.id === activeCampus.id ? "active" : ""}`}
+                        onClick={() => {
+                          setCampusId(item.id);
+                          setCategory("全部");
+                          setTab("home");
+                          setFilters((current) => ({
+                            ...current,
+                            campusId: item.id,
+                          }));
+                          setModal(null);
+                        }}
+                      >
+                        <span>
+                          <strong>{item.name}</strong>
+                          <small>
+                            {item.city} · {item.catalogIds?.length ?? 0} 家餐饮
+                          </small>
+                        </span>
+                        {item.id === activeCampus.id && <Check size={18} />}
+                      </button>
+                    ))}
+                  </div>
+                  {campuses.length === 0 && (
+                    <p className="subtle">还没有加载到学校列表，请刷新重试。</p>
+                  )}
+                  {catalogIsFallback && (
+                    <p className="subtle">
+                      这所学校还没有自己的餐饮目录，当前展示示例数据。
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => setModal("help")}
+                  >
+                    查看校园说明
+                  </button>
+                </>
               )}
               {modal === "settings" && (
                 <form
@@ -1806,15 +2022,15 @@ export default function App() {
                     <p>
                       <MapPin size={18} />
                       <span>
-                        {hasRealVendors(catalog)
+                        {hasRealVendors(catalogForCampus)
                           ? `当前有 ${realVendorCount} 家已核实商家；摊位只导航到校门或地标，位置以现场为准。`
-                          : `当前 ${catalog.length} 条餐饮都是示例，价格与区域仅演示；地址、距离与经纬度待实地核实。`}
+                          : `当前 ${catalogForCampus.length} 条餐饮都是示例，价格与区域仅演示；地址、距离与经纬度待实地核实。`}
                       </span>
                     </p>
                     <p>
                       <Coffee size={18} />
                       <span>
-                        {hasRealVendors(catalog)
+                        {hasRealVendors(catalogForCampus)
                           ? "真实商家照片均标注来源与授权；未核实的记录不会开启导航。"
                           : "照片是菜品示意，均非商家实拍。真实店铺资料可以在数据文件中替换。"}
                       </span>

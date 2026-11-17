@@ -4,8 +4,10 @@
 import { createDatabaseClient, createSiteContext, errorResponse } from "./_qoder/backend.mjs";
 import { application } from "./routes.mjs";
 import { catalog } from "./catalog.mjs";
+import { campuses } from "./campuses.mjs";
+import { campaigns } from "./campaigns.mjs";
 
-const handle = application({ db: createDatabaseClient(), catalog });
+const handle = application({ db: createDatabaseClient(), catalog, campuses, campaigns });
 
 Deno.serve(async (request) => {
   let context;

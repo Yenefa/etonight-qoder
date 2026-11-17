@@ -21,9 +21,19 @@ const campusPath = resolve(
   root,
   process.env.CAMPUS_PATH || "data/campus.json",
 );
+const campusesPath = resolve(
+  root,
+  process.env.CAMPUSES_PATH || "data/campuses.json",
+);
+const campaignsPath = resolve(
+  root,
+  process.env.CAMPAIGNS_PATH || "data/campaigns.json",
+);
 const catalog = JSON.parse(await readFile(catalogPath, "utf8"));
 const campus = await readFile(campusPath, "utf8").then(JSON.parse).catch(() => null);
-const handler = application({ db: createFakeDatabase(), catalog });
+const campuses = await readFile(campusesPath, "utf8").then(JSON.parse).catch(() => []);
+const campaigns = await readFile(campaignsPath, "utf8").then(JSON.parse).catch(() => []);
+const handler = application({ db: createFakeDatabase(), catalog, campuses, campaigns });
 
 const MIME = {
   ".html": "text/html; charset=utf-8",

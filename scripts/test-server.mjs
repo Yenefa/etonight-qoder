@@ -17,6 +17,8 @@ const env = {
   PORT: "8787",
   CATALOG_PATH: resolve(root, "tests/fixtures/catalog.demo.json"),
   CAMPUS_PATH: resolve(root, "tests/fixtures/campus.demo.json"),
+  CAMPUSES_PATH: resolve(root, "tests/fixtures/campuses.demo.json"),
+  CAMPAIGNS_PATH: resolve(root, "tests/fixtures/campaigns.demo.json"),
 };
 let child;
 if (process.env.E2E_BACKEND === "sites") {

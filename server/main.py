@@ -11,9 +11,10 @@ import socket
 import threading
 import time
 from collections import defaultdict, deque
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
     from .core import Problem, RoomService
@@ -24,10 +25,36 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def make_server(service: RoomService, host="127.0.0.1", port=8787,
-                static=ROOT / "dist", campus=None):
+                static=ROOT / "dist", campus=None, campuses=None, campaigns=None):
     limits = defaultdict(deque)
     limit_lock = threading.Lock()
     allowed_origins = set(os.environ.get("CORS_ORIGINS", "http://localhost,http://localhost:5173,http://127.0.0.1:5173").split(","))
+
+    def campaign_active(item, now, campus_id):
+        if not item.get("enabled", True):
+            return False
+        if item.get("campusId") not in (None, campus_id):
+            return False
+        try:
+            for key, is_end in (("startsAt", False), ("endsAt", True)):
+                raw = item.get(key)
+                if not raw:
+                    continue
+                at = datetime.fromisoformat(raw)
+                if at.tzinfo is None:
+                    at = at.replace(tzinfo=timezone.utc)
+                if (is_end and now > at) or (not is_end and now < at):
+                    return False
+        except ValueError:
+            return False
+        return True
+
+    def campaigns_view(campus_id):
+        now = datetime.now(timezone.utc)
+        active = [item for item in (campaigns or [])
+                  if campaign_active(item, now, campus_id)]
+        active.sort(key=lambda item: item.get("priority", 0), reverse=True)
+        return active
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "TonightEats/0.1"
@@ -106,6 +133,15 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                             "restaurantCount": len(service.catalog)})
             elif path == "/api/restaurants":
                 self.reply({"restaurants": service.catalog})
+            elif path == "/api/campuses":
+                self.reply({"campuses": campuses or []})
+            elif path == "/api/campaigns":
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply({"campaigns": campaigns_view(query.get("campus", [None])[0])})
+            elif path == "/campuses.json":
+                self.reply(campuses or [])
+            elif path == "/campaigns.json":
+                self.reply(campaigns or [])
             elif path == "/catalog.json":
                 # Serve the validated catalog instead of the static copy so API
                 # and browser data can never drift apart.
@@ -196,11 +232,16 @@ def main():
     args = parser.parse_args()
     catalog_path = Path(os.environ.get("CATALOG_PATH", ROOT / "data" / "restaurants.json"))
     campus_path = Path(os.environ.get("CAMPUS_PATH", ROOT / "data" / "campus.json"))
+    campuses_path = Path(os.environ.get("CAMPUSES_PATH", ROOT / "data" / "campuses.json"))
+    campaigns_path = Path(os.environ.get("CAMPAIGNS_PATH", ROOT / "data" / "campaigns.json"))
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     campus = json.loads(campus_path.read_text(encoding="utf-8")) if campus_path.exists() else None
-    service = RoomService(args.db, catalog)
+    campuses = json.loads(campuses_path.read_text(encoding="utf-8")) if campuses_path.exists() else []
+    campaigns = json.loads(campaigns_path.read_text(encoding="utf-8")) if campaigns_path.exists() else []
+    service = RoomService(args.db, catalog, campuses)
     service.cleanup()
-    server = make_server(service, args.host, args.port, campus=campus)
+    server = make_server(service, args.host, args.port, campus=campus,
+                         campuses=campuses, campaigns=campaigns)
     print(f"今晚吃啥已启动：http://localhost:{args.port}", flush=True)
     addresses = {info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
     for address in sorted(addresses):

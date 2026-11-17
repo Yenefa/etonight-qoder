@@ -1,4 +1,5 @@
 {
+  "id": "zzist",
   "name": "郑州科技学院",
   "city": "郑州",
   "center": null,
@@ -45,5 +46,31 @@
     }
   ],
   "feedbackUrl": null,
-  "updatedAt": "2026-11-17"
+  "updatedAt": "2026-11-17",
+  "catalogIds": [
+    "demo-001",
+    "demo-002",
+    "demo-003",
+    "demo-004",
+    "demo-005",
+    "demo-006",
+    "demo-007",
+    "demo-008",
+    "demo-009",
+    "demo-010",
+    "demo-011",
+    "demo-012",
+    "demo-013",
+    "demo-014",
+    "demo-015",
+    "demo-016",
+    "demo-017",
+    "demo-018",
+    "demo-019",
+    "demo-020",
+    "demo-021",
+    "demo-022",
+    "demo-023",
+    "demo-024"
+  ]
 }

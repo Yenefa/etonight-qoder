@@ -1,0 +1,30 @@
+[
+  {
+    "id": "fixture-campaign",
+    "title": "一起补全真实店铺",
+    "subtitle": "拍一张门店照片 + 定位，帮大家把示例数据换成真店。",
+    "image": null,
+    "ctaLabel": "去共建",
+    "linkType": "internal",
+    "linkUrl": "ingredients",
+    "campusId": null,
+    "startsAt": "2020-01-01T00:00:00Z",
+    "endsAt": "2035-12-31T23:59:59Z",
+    "priority": 100,
+    "enabled": true
+  },
+  {
+    "id": "hncj-only",
+    "title": "财大专属活动",
+    "subtitle": "拍一张门店照片 + 定位，帮大家把示例数据换成真店。",
+    "image": null,
+    "ctaLabel": "看看",
+    "linkType": "internal",
+    "linkUrl": "catalog",
+    "campusId": "hncj",
+    "startsAt": "2020-01-01T00:00:00Z",
+    "endsAt": "2035-12-31T23:59:59Z",
+    "priority": 50,
+    "enabled": true
+  }
+]
