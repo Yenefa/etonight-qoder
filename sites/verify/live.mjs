@@ -31,10 +31,14 @@ check("部署健康检查", health.status === 200 && health.body?.status === "ok
 
 // Full two-person flow
 const A = token(), B = token(), C = token();
-const created = await call(A, "/rooms", { name: "验收甲", requestId: rid(), filters: { deckSize: 6 } });
+const theme = { recipeId: "tomato-egg-noodles", name: "番茄鸡蛋面" };
+const created = await call(A, "/rooms", { name: "验收甲", requestId: rid(), filters: { deckSize: 6 }, theme });
 const code = created.body?.room?.code;
 check("创建房间", created.status === 200 && /^[A-Z2-9]{6}$/.test(code ?? ""), code);
-check("第二人加入", (await call(B, `/rooms/${code}/join`, { name: "验收乙" })).body?.room?.memberCount === 2);
+check("房间主题创建", created.body?.room?.theme?.recipeId === theme.recipeId, JSON.stringify(created.body?.room?.theme));
+const joined = await call(B, `/rooms/${code}/join`, { name: "验收乙" });
+check("第二人加入", joined.body?.room?.memberCount === 2);
+check("房间主题对第二人可见", joined.body?.room?.theme?.name === theme.name, JSON.stringify(joined.body?.room?.theme));
 const deck = (await call(A, `/rooms/${code}/start`, { round: 1, filters: { deckSize: 6 } })).body?.room?.restaurants.map((r) => r.id) ?? [];
 check("服务端发牌", deck.length === 6, `deck=${deck.length}`);
 const partnerKeys = Object.keys((await call(B, `/rooms/${code}`)).body?.room?.partner ?? {}).sort().join(",");

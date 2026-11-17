@@ -1922,6 +1922,35 @@ button:active:not(:disabled) {
   font-weight: 400;
   color: #b09677;
 }
+.create-theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border: 1px solid #f2c3b0;
+  border-radius: 12px;
+  background: #fff3ee;
+}
+.create-theme > span {
+  font-size: 10px;
+  color: #a06a55;
+}
+.create-theme > b {
+  flex: 1;
+  font-size: 12px;
+  color: #4a3f35;
+}
+.create-theme > button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffe4d8;
+  color: #b5513c;
+}
 .sheet form > .primary {
   margin-top: 24px;
 }
@@ -2151,6 +2180,29 @@ button:active:not(:disabled) {
   padding: 5px 8px;
   border-radius: 6px;
   font-size: 10px;
+}
+.room-theme-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  background: #fff3ee;
+  border-bottom: 1px solid #f7dccf;
+  font-size: 10px;
+  color: #8a5a45;
+}
+.room-theme-banner > span {
+  font-weight: 750;
+  color: #c54935;
+}
+.room-theme-banner > b {
+  font-size: 12px;
+  color: #4a3f35;
+}
+.room-theme-banner > small {
+  margin-left: auto;
+  font-size: 9px;
+  color: #a68a78;
 }
 .inline-error {
   display: flex;
@@ -2440,6 +2492,152 @@ button:active:not(:disabled) {
 .chip .emoji {
   width: 14px;
   height: 14px;
+}
+.kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 750;
+  background: #f6ecdd;
+  color: #7a5a2a;
+  white-space: nowrap;
+}
+.kind-stall {
+  background: #fff0d5;
+  color: #a46b1f;
+}
+.kind-canteen {
+  background: #eef3ea;
+  color: #5c7a4f;
+}
+.open-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #5c7a4f;
+}
+.open-badge > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.open-badge.closed {
+  color: #9a8b7d;
+}
+.open-badge.unknown {
+  color: #a99b8c;
+  font-weight: 600;
+}
+.distance-text {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  color: #8a7a6a;
+}
+.price-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+}
+.price-text small {
+  font-size: 9px;
+  font-weight: 400;
+  color: #a18d77;
+  margin-left: 2px;
+}
+.tile-info .price-text {
+  font-size: 17px;
+  font-weight: 750;
+  color: var(--red);
+}
+.tile-info > .tile-badges {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.tile-info > .tile-badges > .kind-badge {
+  padding: 2px 7px;
+  background: #f6ecdd;
+  color: #7a5a2a;
+}
+.tile-info > .tile-badges > .kind-stall {
+  background: #fff0d5;
+  color: #a46b1f;
+}
+.tile-info > .tile-badges > .kind-canteen {
+  background: #eef3ea;
+  color: #5c7a4f;
+}
+.tile-info > .tile-badges > .open-badge {
+  padding: 0;
+  background: none;
+}
+.verified-line {
+  font-size: 9px;
+  color: #6f6156;
+}
+.verified-line.pending {
+  color: #a4864e;
+}
+.winner-badges,
+.detail-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+.hours-list {
+  list-style: none;
+  margin: 3px 0 0;
+  padding: 0;
+  font-size: 11px;
+  color: #5a4c40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hours-list .hours-note {
+  color: #a4864e;
+  font-size: 10px;
+}
+.hours-empty {
+  margin: 3px 0 0;
+  font-size: 10px;
+  color: #9a8b7d;
+}
+.detail-hours {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.detail-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #8a6b3f;
+}
+.location-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: #a4864e;
+  line-height: 1.6;
+}
+.feedback-link {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 8px;
+  font-size: 10px;
+  color: #8a5a25;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .food-meta .emoji {
   width: 11px;

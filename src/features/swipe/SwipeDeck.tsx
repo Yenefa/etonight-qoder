@@ -10,12 +10,15 @@ import {
 } from "motion/react";
 import type { MotionValue } from "motion/react";
 import { ArrowUpRight, Heart, MapPin, X } from "lucide-react";
-import type { Restaurant } from "../../types";
+import type { CampusConfig, Restaurant } from "../../types";
+import { distanceLabel } from "../places/distance";
+import { PriceText } from "../catalog/PlaceBadges";
 
 export const SWIPE_FLIGHT_MS = 320;
 
 type Props = {
   restaurants: Restaurant[];
+  campus: CampusConfig;
   busy: boolean;
   direction: number | null;
   onChoose: (vote: boolean) => Promise<void>;
@@ -25,6 +28,7 @@ type Props = {
 /** Only confirmed server state advances this stack; preview cards are real deck entries. */
 export default function SwipeDeck({
   restaurants,
+  campus,
   busy,
   direction,
   onChoose,
@@ -43,6 +47,7 @@ export default function SwipeDeck({
             <DeckCard
               key={restaurant.id}
               restaurant={restaurant}
+              campus={campus}
               index={index}
               busy={busy}
               direction={index === 0 ? direction : null}
@@ -64,6 +69,7 @@ export default function SwipeDeck({
 
 function DeckCard({
   restaurant,
+  campus,
   index,
   busy,
   direction,
@@ -72,6 +78,7 @@ function DeckCard({
   onDetail,
 }: {
   restaurant: Restaurant;
+  campus: CampusConfig;
   index: number;
   busy: boolean;
   direction: number | null;
@@ -208,27 +215,26 @@ function DeckCard({
           <div className="food-title-row">
             {active ? <h2>{restaurant.name}</h2> : <h3>{restaurant.name}</h3>}
             <span className="price-pill">
-              ¥{restaurant.price}
-              <small>/人</small>
+              <PriceText restaurant={restaurant} />
             </span>
           </div>
           <div className="food-meta">
             <span
               className={
-                restaurant.distanceMeters === null
-                  ? "distance-unknown"
-                  : "distance-known"
+                distanceLabel(restaurant, campus)
+                  ? "distance-known"
+                  : "distance-unknown"
               }
             >
               <MapPin size={13} />
-              {restaurant.distanceMeters === null
-                ? "距离待核实"
-                : `距离 ${restaurant.distanceMeters}m`}
+              {distanceLabel(restaurant, campus) ?? "距离待核实"}
             </span>
             <span>
-              {restaurant.region === "校园食堂"
-                ? "食堂档口"
-                : restaurant.region}
+              {restaurant.kind === "stall"
+                ? "校门摊位"
+                : restaurant.kind === "canteen"
+                  ? "食堂档口"
+                  : restaurant.region}
             </span>
             <span>{restaurant.category}</span>
           </div>

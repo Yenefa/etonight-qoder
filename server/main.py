@@ -23,7 +23,8 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def make_server(service: RoomService, host="127.0.0.1", port=8787, static=ROOT / "dist"):
+def make_server(service: RoomService, host="127.0.0.1", port=8787,
+                static=ROOT / "dist", campus=None):
     limits = defaultdict(deque)
     limit_lock = threading.Lock()
     allowed_origins = set(os.environ.get("CORS_ORIGINS", "http://localhost,http://localhost:5173,http://127.0.0.1:5173").split(","))
@@ -100,10 +101,19 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787, static=ROOT /
         def route(self):
             path = urlsplit(self.path).path
             if path == "/api/health":
-                self.reply({"status": "ok", "service": "tonight-eats", "demo": True,
+                self.reply({"status": "ok", "service": "tonight-eats",
+                            "demo": any(r.get("demo") for r in service.catalog),
                             "restaurantCount": len(service.catalog)})
             elif path == "/api/restaurants":
                 self.reply({"restaurants": service.catalog})
+            elif path == "/catalog.json":
+                # Serve the validated catalog instead of the static copy so API
+                # and browser data can never drift apart.
+                self.reply(service.catalog)
+            elif path == "/campus.json":
+                if campus is None:
+                    raise Problem("校区配置不存在", 404, "NOT_FOUND")
+                self.reply(campus)
             elif re.fullmatch(r"/api/rooms/[A-Z2-9]{6}", path):
                 self.reply({"room": service.read(path.rsplit("/", 1)[-1], self.token())})
             elif path.startswith("/api/"):
@@ -141,7 +151,7 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787, static=ROOT /
                 path, body, token = urlsplit(self.path).path, self.body(), self.token()
                 if path == "/api/rooms":
                     self.limited()
-                    room = service.create(token, body.get("name", "饭搭子"), body.get("filters"), body.get("requestId"))
+                    room = service.create(token, body.get("name", "饭搭子"), body.get("filters"), body.get("requestId"), body.get("theme"))
                 else:
                     match = re.fullmatch(r"/api/rooms/([A-Z2-9]{6})/(join|start|choose|replay|leave)", path)
                     if not match:
@@ -184,10 +194,13 @@ def main():
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--db", default=str(ROOT / "data" / "rooms.sqlite"))
     args = parser.parse_args()
-    catalog = json.loads((ROOT / "data" / "restaurants.json").read_text(encoding="utf-8"))
+    catalog_path = Path(os.environ.get("CATALOG_PATH", ROOT / "data" / "restaurants.json"))
+    campus_path = Path(os.environ.get("CAMPUS_PATH", ROOT / "data" / "campus.json"))
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    campus = json.loads(campus_path.read_text(encoding="utf-8")) if campus_path.exists() else None
     service = RoomService(args.db, catalog)
     service.cleanup()
-    server = make_server(service, args.host, args.port)
+    server = make_server(service, args.host, args.port, campus=campus)
     print(f"今晚吃啥已启动：http://localhost:{args.port}", flush=True)
     addresses = {info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
     for address in sorted(addresses):

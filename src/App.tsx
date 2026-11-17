@@ -1,6 +1,7 @@
 import SwipeDeck, { SWIPE_FLIGHT_MS } from "./features/swipe/SwipeDeck";
 import MatchConfetti from "./features/swipe/MatchConfetti";
 import IngredientPage from "./features/ingredients/IngredientPage";
+import { RECIPES } from "./features/ingredients/recipes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -38,14 +39,32 @@ import QRCode from "qrcode";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { Share } from "@capacitor/share";
 import { App as NativeApp } from "@capacitor/app";
-import type { Filters, Restaurant, Room } from "./types";
-import { CATEGORIES, DEFAULT_FILTERS, REGIONS } from "./types";
+import type {
+  CampusConfig,
+  Filters,
+  Restaurant,
+  Room,
+  RoomTheme,
+} from "./types";
+import { DEFAULT_FILTERS } from "./types";
+import { DEFAULT_CAMPUS } from "./features/places/campus";
+import { navigationTarget } from "./features/places/navigation";
+import { distanceLabel } from "./features/places/distance";
+import { categoryFacets, hasRealVendors, regionFacets } from "./features/places/facets";
+import {
+  DistanceText,
+  HoursList,
+  OpenBadge,
+  PhotoCreditLine,
+  PriceText,
+  VendorBadge,
+  VerifiedLine,
+} from "./features/catalog/PlaceBadges";
 import {
   ApiError,
   getEndpoint,
   inviteUrl,
   native,
-  navigationUrl,
   randomId,
   request,
   resetDeviceToken,
@@ -67,6 +86,16 @@ const emoji: Record<string, string> = {
   饮品: "🧋",
   甜品: "🥞",
 };
+
+function campusFromCatalog(catalog: Restaurant[]): CampusConfig {
+  return {
+    ...DEFAULT_CAMPUS,
+    regions: [...new Set(catalog.map((restaurant) => restaurant.region))],
+    categories: [...new Set(catalog.map((restaurant) => restaurant.category))].map(
+      (name) => ({ name, emoji: emoji[name] ?? "🍽" }),
+    ),
+  };
+}
 
 function FoodImage({
   restaurant,
@@ -128,8 +157,15 @@ function Avatar({
 
 export default function App() {
   const [catalog, setCatalog] = useState<Restaurant[]>([]);
+  const [campus, setCampus] = useState<CampusConfig | null>(null);
   const [tab, setTab] = useState<Tab>("home");
-  const [ingredientOpen, setIngredientOpen] = useState(false);
+  const [initialRecipeId, setInitialRecipeId] = useState<string | null>(() => {
+    const id = new URLSearchParams(location.search).get("recipe");
+    return id && RECIPES.some((recipe) => recipe.id === id) ? id : null;
+  });
+  const [ingredientOpen, setIngredientOpen] = useState(
+    () => initialRecipeId !== null,
+  );
   const [category, setCategory] = useState("全部");
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -163,6 +199,7 @@ export default function App() {
         .slice(0, 6) ?? "",
   );
   const [filters, setFilters] = useState<Filters>({ ...DEFAULT_FILTERS });
+  const [roomTheme, setRoomTheme] = useState<RoomTheme | null>(null);
   const [endpointInput, setEndpointInput] = useState(getEndpoint());
   const [favorites, setFavorites] = useState<string[]>(() =>
     storageRead("te-favorites", []),
@@ -191,6 +228,12 @@ export default function App() {
         if (!controller.signal.aborted)
           setError("美食图鉴加载失败，请重新打开");
       });
+    fetch("/campus.json", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((value) => {
+        if (!controller.signal.aborted && value?.name) setCampus(value);
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -211,6 +254,19 @@ export default function App() {
   useEffect(() => {
     if (joinCode && !saved) setModal("join");
   }, []); // invitation opens the real join flow
+  useEffect(() => {
+    // A shared recipe opens the ingredient page once; drop the query so a
+    // later reload starts from the home screen like every other entry.
+    const params = new URLSearchParams(location.search);
+    if (!params.has("recipe")) return;
+    params.delete("recipe");
+    const query = params.toString();
+    history.replaceState(
+      null,
+      "",
+      location.pathname + (query ? `?${query}` : ""),
+    );
+  }, []);
   useEffect(() => {
     storageWrite("te-favorites", favorites);
   }, [favorites]);
@@ -378,6 +434,15 @@ export default function App() {
     setError("");
     setModal(next);
   }
+  function openCreate(theme: RoomTheme | null = null) {
+    setRoomTheme(theme);
+    openModal("create");
+  }
+  function openIngredients() {
+    setInitialRecipeId(null);
+    setIngredientOpen(true);
+    window.scrollTo({ top: 0 });
+  }
   async function action(fn: () => Promise<void>) {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -500,6 +565,16 @@ export default function App() {
     ? Object.values(room.me.choices).filter(Boolean).length
     : 0;
   const screen = room ? "room" : ingredientOpen ? "ingredients" : "home";
+  const activeCampus = campus ?? campusFromCatalog(catalog);
+  const realVendorCount = catalog.filter(
+    (restaurant) => !restaurant.demo,
+  ).length;
+  const showDemoNote = catalog.some((restaurant) => restaurant.demo);
+  const categories = categoryFacets(catalog, activeCampus);
+  const regions = regionFacets(catalog, activeCampus);
+  const chosenTarget = chosen ? navigationTarget(chosen, activeCampus) : null;
+  const detailTarget = detail ? navigationTarget(detail, activeCampus) : null;
+  const detailDistance = detail ? distanceLabel(detail, activeCampus) : null;
   const screenMotion = reducedMotion
     ? { initial: false as const, animate: {}, exit: {} }
     : {
@@ -539,7 +614,7 @@ export default function App() {
                 <span className="pin-icon">
                   <MapPin size={17} fill="currentColor" />
                 </span>
-                <span>郑州科技学院</span>
+                <span>{activeCampus.name}</span>
                 <ChevronDown size={14} />
               </button>
               {native && (
@@ -610,10 +685,7 @@ export default function App() {
                   <section className="dual-entry" aria-label="选择吃饭方式">
                     <button
                       className="ingredient-entry"
-                      onClick={() => {
-                        setIngredientOpen(true);
-                        window.scrollTo({ top: 0 });
-                      }}
+                      onClick={openIngredients}
                     >
                       <div className="entry-food-art">
                         <img src="/images/pan-art.jpg" alt="" />
@@ -624,7 +696,7 @@ export default function App() {
                     </button>
                     <button
                       className="friend-entry"
-                      onClick={() => openModal("create")}
+                      onClick={() => openCreate()}
                     >
                       <div className="entry-food-art friend-art">
                         <img src="/images/duo-bear.jpg" alt="" />
@@ -637,7 +709,7 @@ export default function App() {
                   <section className="entry-actions" aria-label="开始一起选餐">
                     <button
                       className="create-button"
-                      onClick={() => openModal("create")}
+                      onClick={() => openCreate()}
                     >
                       <span className="entry-icon">
                         <Users size={27} />
@@ -691,7 +763,7 @@ export default function App() {
                         >
                           <div className="mini-image">
                             <FoodImage restaurant={r} />
-                            <span className="tiny-demo">示例</span>
+                            {r.demo && <span className="tiny-demo">示例</span>}
                           </div>
                           <strong>{r.name}</strong>
                           <div>
@@ -705,7 +777,7 @@ export default function App() {
                       ))}
                     </div>
                   </section>
-                  <DemoNote small />
+                  {showDemoNote && <DemoNote small />}
                 </>
               ) : (
                 <>
@@ -723,20 +795,25 @@ export default function App() {
                     <p>
                       {tab === "favorites"
                         ? "收藏仅保存在这台设备，饭局选择依然由你决定。"
-                        : `${catalog.length} 个示例灵感，等你和饭搭子慢慢探索。`}
+                        : realVendorCount
+                          ? `${realVendorCount} 家已核实商家，等你和饭搭子慢慢探索。`
+                          : `${catalog.length} 个示例灵感，等你和饭搭子慢慢探索。`}
                     </p>
                   </div>
                   <div className="category-scroll">
-                    {["全部", ...CATEGORIES].map((c) => (
-                      <button
-                        key={c}
-                        className={category === c ? "chip active" : "chip"}
-                        onClick={() => setCategory(c)}
-                      >
-                        {c !== "全部" && <Emote symbol={emoji[c]} />}
-                        {c}
-                      </button>
-                    ))}
+                    {["全部", ...categories.map((item) => item.name)].map((c) => {
+                      const facet = categories.find((item) => item.name === c);
+                      return (
+                        <button
+                          key={c}
+                          className={category === c ? "chip active" : "chip"}
+                          onClick={() => setCategory(c)}
+                        >
+                          {facet && <Emote symbol={facet.emoji} />}
+                          {c}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="food-grid">
                     {catalog
@@ -753,7 +830,9 @@ export default function App() {
                           >
                             <div className="tile-image">
                               <FoodImage restaurant={r} />
-                              <span className="tiny-demo">示例</span>
+                              {r.demo && (
+                                <span className="tiny-demo">示例</span>
+                              )}
                             </div>
                             <div className="tile-info">
                               <strong>{r.name}</strong>
@@ -761,13 +840,20 @@ export default function App() {
                                 <MapPin size={11} />
                                 {r.region}
                               </span>
+                              <div className="tile-badges">
+                                <VendorBadge kind={r.kind} />
+                                <OpenBadge restaurant={r} />
+                              </div>
                               <div>
                                 <b>
-                                  ¥{r.price}
-                                  <small>/人</small>
+                                  <PriceText restaurant={r} />
                                 </b>
                                 <span>{r.category}</span>
                               </div>
+                              <DistanceText
+                                restaurant={r}
+                                campus={activeCampus}
+                              />
                             </div>
                           </button>
                           <button
@@ -808,7 +894,7 @@ export default function App() {
                         </button>
                       </div>
                     )}
-                  <DemoNote />
+                  {showDemoNote && <DemoNote />}
                 </>
               )}
               </motion.div>
@@ -851,8 +937,18 @@ export default function App() {
         {screen === "ingredients" && (
           <motion.div key="ingredients" className="app-screen" {...screenMotion}>
             <IngredientPage
+              initialRecipeId={initialRecipeId}
+              catalog={catalog}
+              campus={activeCampus}
+              onStartRoom={(theme) => {
+                setIngredientOpen(false);
+                setInitialRecipeId(null);
+                window.scrollTo({ top: 0 });
+                openCreate(theme);
+              }}
               onBack={() => {
                 setIngredientOpen(false);
+                setInitialRecipeId(null);
                 window.scrollTo({ top: 0 });
               }}
             />
@@ -917,6 +1013,13 @@ export default function App() {
                 )}
               </div>
             </header>
+            {room.theme && (
+              <div className="room-theme-banner" role="status">
+                <span>今晚主题</span>
+                <b>{room.theme.name}</b>
+                <small>牌组仍是符合筛选的商家</small>
+              </div>
+            )}
             {networkError && (
               <div className="network-banner" role="status">
                 <WifiOff size={17} />
@@ -1012,7 +1115,12 @@ export default function App() {
                 </button>
                 {showFilters &&
                   (room.me.seat === 0 ? (
-                    <FilterControls value={filters} onChange={setFilters} />
+                    <FilterControls
+                      value={filters}
+                      onChange={setFilters}
+                      categories={categories}
+                      regions={regions}
+                    />
                   ) : (
                     <p className="subtle centered">
                       条件由发起人设置，开始后双方会看到同一组卡片。
@@ -1059,6 +1167,7 @@ export default function App() {
                         room.me.submitted,
                         room.me.submitted + 3,
                       )}
+                      campus={activeCampus}
                       onChoose={choose}
                       busy={busy || !connected}
                       direction={voteDirection}
@@ -1238,8 +1347,7 @@ export default function App() {
                         <div>
                           <h2>{chosen.name}</h2>
                           <span className="price-pill">
-                            ¥{chosen.price}
-                            <small>/人</small>
+                            <PriceText restaurant={chosen} />
                           </span>
                         </div>
                         <p>
@@ -1247,6 +1355,11 @@ export default function App() {
                           {chosen.region}
                           <span>{chosen.category}</span>
                         </p>
+                        <div className="winner-badges">
+                          <VendorBadge kind={chosen.kind} />
+                          <OpenBadge restaurant={chosen} />
+                          <VerifiedLine restaurant={chosen} />
+                        </div>
                         <p className="winner-description">
                           {chosen.description}
                         </p>
@@ -1274,15 +1387,15 @@ export default function App() {
                       </span>
                       <ChevronRight size={17} />
                     </button>
-                    {navigationUrl(chosen) ? (
+                    {chosenTarget?.url ? (
                       <a
                         className="primary full nav-link"
-                        href={navigationUrl(chosen)!}
+                        href={chosenTarget.url}
                         target="_blank"
                         rel="noreferrer"
                       >
                         <Navigation size={20} fill="currentColor" />
-                        打开地图导航
+                        {chosenTarget.label}
                       </a>
                     ) : (
                       <button
@@ -1295,9 +1408,10 @@ export default function App() {
                       </button>
                     )}
                     <p className="navigation-note">
-                      {chosen.demo
-                        ? "这是示例餐馆，核实真实位置后即可开启导航。"
-                        : ""}
+                      {chosenTarget?.note ??
+                        (chosen.demo
+                          ? "这是示例餐馆，核实真实位置后即可开启导航。"
+                          : "")}
                     </p>
                     {matches.length > 1 && (
                       <details className="other-matches">
@@ -1421,6 +1535,7 @@ export default function App() {
                           name: name.trim(),
                           filters,
                           requestId: creationId.current,
+                          theme: roomTheme,
                         });
                         creationId.current = randomId();
                         enter(next);
@@ -1454,6 +1569,19 @@ export default function App() {
                     required
                     disabled={busy}
                   />
+                  {modal === "create" && roomTheme && (
+                    <div className="create-theme">
+                      <span>今晚主题</span>
+                      <b>{roomTheme.name}</b>
+                      <button
+                        type="button"
+                        aria-label="移除饭局主题"
+                        onClick={() => setRoomTheme(null)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  )}
                   {modal === "join" && (
                     <>
                       <label className="field-label" htmlFor="room-code">
@@ -1664,7 +1792,7 @@ export default function App() {
                     <Emote symbol="🍅" />
                   </div>
                   <p className="sheet-intro">
-                    郑州科技学院的双人选餐小实验。
+                    {activeCampus.name}的双人选餐小实验。
                     <br />
                     发起饭局 → 邀请朋友 → 各自滑卡 → 找到共同想吃的。
                   </p>
@@ -1678,14 +1806,17 @@ export default function App() {
                     <p>
                       <MapPin size={18} />
                       <span>
-                        当前 {catalog.length}
-                        条餐饮都是示例，价格与区域仅演示；地址、距离与经纬度待实地核实。
+                        {hasRealVendors(catalog)
+                          ? `当前有 ${realVendorCount} 家已核实商家；摊位只导航到校门或地标，位置以现场为准。`
+                          : `当前 ${catalog.length} 条餐饮都是示例，价格与区域仅演示；地址、距离与经纬度待实地核实。`}
                       </span>
                     </p>
                     <p>
                       <Coffee size={18} />
                       <span>
-                        照片是菜品示意，均非商家实拍。真实店铺资料可以在数据文件中替换。
+                        {hasRealVendors(catalog)
+                          ? "真实商家照片均标注来源与授权；未核实的记录不会开启导航。"
+                          : "照片是菜品示意，均非商家实拍。真实店铺资料可以在数据文件中替换。"}
                       </span>
                     </p>
                   </div>
@@ -1727,9 +1858,13 @@ export default function App() {
               <div className="detail-title">
                 <h2>{detail.name}</h2>
                 <b>
-                  ¥{detail.price}
-                  <small>/人</small>
+                  <PriceText restaurant={detail} />
                 </b>
+              </div>
+              <div className="detail-badges">
+                <VendorBadge kind={detail.kind} />
+                <OpenBadge restaurant={detail} />
+                <VerifiedLine restaurant={detail} />
               </div>
               <p className="detail-description">{detail.description}</p>
               <div className="detail-tags">
@@ -1737,22 +1872,29 @@ export default function App() {
                   <span key={t}>{t}</span>
                 ))}
               </div>
+              <div className="detail-hours">
+                <span className="detail-label">营业时间</span>
+                <HoursList restaurant={detail} />
+              </div>
               <div className="detail-location">
                 <MapPin size={19} />
                 <div>
                   <b>
-                    {detail.region} · {detail.demo ? "示例位置" : "店铺位置"}
+                    {detail.region} · {detail.demo ? "示例位置" : "商家位置"}
                   </b>
                   <p>
                     {detail.locationLabel || detail.address || "位置待核实"}
                   </p>
                   <span>
-                    {detail.distanceMeters === null
-                      ? "距离待核实"
-                      : `距离 ${detail.distanceMeters}m`}
+                    {detailDistance ?? "距离待核实"}
                     {detail.floor ? ` · ${detail.floor}` : ""}
                     {detail.window ? ` · ${detail.window}` : ""}
                   </span>
+                  {detail.locationNote && (
+                    <small className="location-note">
+                      {detail.locationNote}
+                    </small>
+                  )}
                 </div>
               </div>
               {detail.demo && (
@@ -1775,21 +1917,31 @@ export default function App() {
                   ? "已加入我的收藏"
                   : "收藏这份心动"}
               </button>
-              {navigationUrl(detail) && (
+              {detailTarget?.url && (
                 <a
                   className="primary full nav-link"
-                  href={navigationUrl(detail)!}
+                  href={detailTarget.url}
                   target="_blank"
                   rel="noreferrer"
                 >
                   <Navigation size={18} />
-                  打开地图导航
+                  {detailTarget.label}
                 </a>
               )}
-              <p className="photo-credit">
-                {detail.imageSource.provider} 菜品配图 ·{" "}
-                {detail.imageSource.note}
-              </p>
+              {detailTarget?.note && (
+                <p className="navigation-note">{detailTarget.note}</p>
+              )}
+              <PhotoCreditLine restaurant={detail} />
+              {activeCampus.feedbackUrl && (
+                <a
+                  className="feedback-link"
+                  href={activeCampus.feedbackUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  信息有误？告诉我们
+                </a>
+              )}
             </Sheet>
           )}
         </AnimatePresence>
@@ -1917,9 +2069,13 @@ function Sheet({
 function FilterControls({
   value,
   onChange,
+  categories,
+  regions,
 }: {
   value: Filters;
   onChange: (value: Filters) => void;
+  categories: Array<{ name: string; emoji: string }>;
+  regions: string[];
 }) {
   return (
     <div className="filters">
@@ -1939,7 +2095,7 @@ function FilterControls({
       />
       <label className="field-label">想去哪儿吃</label>
       <div className="filter-chips">
-        {["all", ...REGIONS].map((r) => (
+        {["all", ...regions].map((r) => (
           <button
             key={r}
             className={`chip ${value.region === r ? "active" : ""}`}
@@ -1953,20 +2109,20 @@ function FilterControls({
         想吃的类型 <small>不选就是都可以</small>
       </label>
       <div className="filter-chips">
-        {CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <button
-            key={c}
-            className={`chip ${value.categories.includes(c) ? "active" : ""}`}
+            key={c.name}
+            className={`chip ${value.categories.includes(c.name) ? "active" : ""}`}
             onClick={() =>
               onChange({
                 ...value,
-                categories: value.categories.includes(c)
-                  ? value.categories.filter((i) => i !== c)
-                  : [...value.categories, c],
+                categories: value.categories.includes(c.name)
+                  ? value.categories.filter((i) => i !== c.name)
+                  : [...value.categories, c.name],
               })
             }
           >
-            <Emote symbol={emoji[c]} /> {c}
+            <Emote symbol={c.emoji} /> {c.name}
           </button>
         ))}
       </div>

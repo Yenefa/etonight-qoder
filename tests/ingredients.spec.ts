@@ -347,3 +347,152 @@ test("keyboard selection, live status, and no horizontal overflow", async ({
     ).toBe(width);
   }
 });
+
+test("the expanded shelf exposes all ingredients and seasonal starts compose", async ({
+  page,
+}) => {
+  await openIngredients(page);
+  await expect(page.locator(".ingredient-pick")).toHaveCount(14);
+  await expect(page.locator(".seasonal-starts")).toBeVisible();
+  await expect(
+    page.locator(".seasonal-starts .quick-start-list > button"),
+  ).toHaveCount(3);
+  await expect(page.locator(".season-badge")).toContainText("应季食材");
+  await page.locator(".seasonal-starts .quick-start-list > button").first().click();
+  await expect(page.locator(".compose-results")).toBeVisible();
+  await expect(page.locator(".dish-card h3")).not.toBeEmpty();
+});
+
+test("a shared recipe link opens with the dish already composed", async ({
+  page,
+}) => {
+  await page.goto(`${base}/?recipe=tomato-egg-noodles`);
+  await expect(page.getByRole("heading", { name: /合成一下/ })).toBeVisible();
+  await expect(page.locator(".dish-card h3")).toHaveText("番茄鸡蛋面");
+  await expect(page.locator(".plated-item")).toHaveCount(3);
+  expect(page.url()).not.toContain("recipe=");
+});
+
+test("sharing a dish copies a recipe link when native share is unavailable", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", {
+      value: undefined,
+      configurable: true,
+    });
+  });
+  await openIngredients(page);
+  await page.locator(".quick-start-list > button").first().click();
+  await page.getByRole("button", { name: "分享番茄鸡蛋面" }).click();
+  await expect(page.locator(".favorites-notice")).toContainText("已复制");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("?recipe=tomato-egg-noodles");
+});
+
+test("a saved dish can be rebuilt on the plate and cooked again", async ({
+  page,
+}) => {
+  await openIngredients(page);
+  await page.locator(".quick-start-list > button").first().click();
+  await page.locator(".dish-card .dish-favorite").click();
+  const saved = page.getByRole("region", { name: "我收藏的菜" });
+  await expect(saved).toContainText("番茄鸡蛋面");
+  await saved.getByRole("button", { name: "再做番茄鸡蛋面" }).click();
+  await expect(page.locator(".plated-item")).toHaveCount(3);
+  await expect(page.locator(".dish-card h3")).toHaveText("番茄鸡蛋面");
+});
+
+test("verified vendors serving a dish appear with honest navigation", async ({
+  page,
+}) => {
+  const pilot = [
+    {
+      id: "pilot-noodle-shop",
+      name: "东门小馆",
+      category: "面食",
+      region: "东门夜市",
+      price: 15,
+      currency: "CNY",
+      image: "/images/noodles.jpg",
+      description: "现炒浇头，番茄鸡蛋面是招牌。",
+      tags: ["现炒", "面食"],
+      demo: false,
+      locationLabel: "东门夜市 3 号",
+      address: "郑州科技学院东门夜市 3 号",
+      floor: null,
+      window: null,
+      distanceMeters: null,
+      coordinates: {
+        latitude: 34.7,
+        longitude: 113.6,
+        system: "GCJ02",
+        source: "amap_poi",
+        accuracyMeters: 20,
+      },
+      verification: {
+        status: "verified",
+        source: "2026-11-18 实地核实",
+        verifiedAt: "2026-11-18",
+        method: "site_visit",
+      },
+      imageSource: {
+        provider: "店内实拍",
+        url: "",
+        kind: "on-site-photo",
+        note: "店主授权",
+        license: "作者授权，仅限本项目使用",
+        takenAt: "2026-11-18",
+      },
+      kind: "shop",
+      priceMax: null,
+      hours: [],
+      hoursNote: null,
+      locationPrecision: "storefront",
+      locationNote: null,
+      servesRecipeIds: ["tomato-egg-noodles"],
+    },
+  ];
+  await page.route("**/catalog.json", (route) =>
+    route.fulfill({ json: pilot }),
+  );
+  await page.route("**/api/restaurants", (route) =>
+    route.fulfill({ json: { restaurants: pilot } }),
+  );
+  await openIngredients(page);
+  await page.locator(".quick-start-list > button").first().click();
+  await expect(page.locator(".dish-vendors-title")).toContainText("附近能吃到");
+  await expect(page.locator(".dish-vendor")).toContainText("东门小馆");
+  const href = await page.locator(".dish-vendor").getAttribute("href");
+  expect(href).toContain("uri.amap.com/navigation");
+  expect(href).toContain("mode=walk");
+});
+
+test("a recipe theme is visible to both people in the room", async ({
+  browser,
+}) => {
+  const a = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const b = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const pa = await a.newPage();
+  const pb = await b.newPage();
+  try {
+    await pa.goto(base);
+    await pa.getByRole("button", { name: /食材合成/ }).click();
+    await pa.locator(".quick-start-list > button").first().click();
+    await pa.getByRole("button", { name: /用这道菜开双人饭局/ }).click();
+    await expect(pa.locator(".create-theme")).toContainText("番茄鸡蛋面");
+    await pa.getByLabel("怎么称呼你").fill("小安");
+    await pa.getByRole("button", { name: /创建我的饭局/ }).click();
+    await expect(pa.locator(".room-theme-banner")).toContainText("番茄鸡蛋面");
+    const code = (await pa.locator(".room-code").innerText()).trim();
+    await pb.goto(`${base}/?room=${code}`);
+    await pb.getByLabel("怎么称呼你").fill("小林");
+    await pb.getByRole("button", { name: /加入这桌饭局/ }).click();
+    await expect(pb.locator(".room-theme-banner")).toContainText("番茄鸡蛋面");
+    await expect(pa.locator(".room-theme-banner")).toContainText("番茄鸡蛋面");
+  } finally {
+    await a.close();
+    await b.close();
+  }
+});

@@ -6,7 +6,8 @@
 - 发布：`published: true`、`committed: true`。
 - 真实站点验收通过：双人闭环、隐私、满房、乱序/改票/旧轮次拒绝、真实交集与单次抽取、双方同结果、重开、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果。
 - 复现：`SITE_URL=https://tonight-eats-c1xtkz8121y.qoder.zone node sites/verify/live.mjs`。
-- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地 34/34 浏览器测试 + 公网产物前缀核验覆盖）。
+- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地 59/59 浏览器测试 + 公网产物前缀核验覆盖）。
+- 2026-11-17 增量：房间主题 `theme jsonb`、目录导入校验、`/catalog.json` 与 `/campus.json` 同源返回；发布前需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql` 并重新打包函数。
 
 ## 集成过程中修正的三点（重要）
 
@@ -21,7 +22,7 @@
 | 前端（静态） | `dist/`（`VITE_BACKEND=sites` 构建） |
 | Edge Function 入口 | `sites/functions/app/index.ts`（`Deno.serve`） |
 | 业务状态机（后端无关） | `sites/functions/app/routes.mjs` |
-| 迁移 DDL | `sites/functions/app/schema.sql` |
+| 迁移 DDL | `sites/functions/app/schema.sql`（新库）；已有库增量：`sites/functions/app/migrations/2026-11-17-room-theme.sql` |
 | 构建期目录副本 | `sites/functions/app/catalog.mjs`（由 `scripts/sync-catalog.mjs` 生成，勿手改） |
 | 本地内存库 | `sites/functions/app/fake-db.mjs` |
 | 本地 shim | `sites/functions/app/local-server.mjs` |
@@ -39,27 +40,30 @@
 | 满房/已开始错误顺序 | 先判满房（`ROOM_FULL`）再判阶段（`ALREADY_STARTED`），与参考后端一致 |
 | 建房/入房幂等 | `creation_key` 唯一 + 同 `occupant_hash` 直接返回快照 |
 | 目录冻结 | 房间存 `catalog` jsonb 快照 |
+| revision 可见性 | CAS 6 次失败后做一次无条件递增兜底，避免轮询客户端停在旧 revision |
 
 ## 本地 parity 证据（已跑通）
 
 ```bash
-node --test sites/functions/app/local.test.mjs      # V1–V12：12/12 通过
-VITE_BACKEND=sites npm run build
-node sites/functions/app/local-server.mjs 8787      # 内存库 + Sites 路由
-E2E_BACKEND=sites npx playwright test               # 34/34 通过
+npm run test:sites                                  # V1–V13：13/13 通过
+npm run data:check
+npm run build
+E2E_BACKEND=sites npx playwright test               # 59/59 通过（webServer 自动起 shim）
 ```
 
-- V1–V12 覆盖：筛选发牌、空候选、非法筛选、乱序/未知卡、同票幂等与改票拒绝、真实交集单次抽取、空交集、重开双确认与旧轮次、目录冻结、对方票面不外泄、并发抢座、过期。
-- 34 项浏览器测试包含 5 组双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程。
+- V1–V13 覆盖：筛选发牌、空候选、非法筛选、乱序/未知卡、同票幂等与改票拒绝、真实交集单次抽取、空交集、重开双确认与旧轮次、目录冻结、对方票面不外泄、并发抢座、过期、房间主题校验与共享。
+- 59 项浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种食材/50 道菜谱、菜谱分享/收藏再做/商家关联/饭局主题、营业时间/距离/导航诚实矩阵、动态筛选。
+- `scripts/test-server.mjs` 使用 `tests/fixtures/` 的固定目录；若需要验证真实 `VITE_BACKEND=sites` 前缀，先 `VITE_BACKEND=sites npm run build`，再跑同一套测试。
 
 ## 云端步骤（MCP 恢复后执行）
 
 1. `ensure_backend`：`capabilities: ["database","functions"]`，`databaseAccessModel: "function_backend"`，稳定 `requestId`。
 2. `get_site(include:["backend"])` 确认访问模型与分配状态；`get_database_schema` 取 `schemaRef`。
-3. `create_database_migration`：提交 `schema.sql`，`accessPolicies: []`（function_backend 固定私有策略），检查规范化 SQL。
-4. `apply_database_migration`（`confirm:true`，携带 `planRef`），随后 `get_database_schema` 验证表/索引。
-5. 打包 Function：`index.ts` + `routes.mjs` + `catalog.mjs`（**不含** `_qoder/`、`schema.sql`、`local*`、`fake-db.mjs`）。
+3. `create_database_migration`：新库提交 `schema.sql`；已有库提交 `migrations/2026-11-17-room-theme.sql`（`ALTER TABLE app.rooms ADD COLUMN theme jsonb;`）。`accessPolicies: []`（function_backend 固定私有策略），检查规范化 SQL。
+4. `apply_database_migration`（`confirm:true`，携带 `planRef`），随后 `get_database_schema` 验证表/索引与 `theme` 列。
+5. 先 `npm run data:import && npm run sync-catalog`，再 `node scripts/build-site-function.mjs` 打包 Function：`index.ts` + `routes.mjs` + `catalog.mjs`（**不含** `_qoder/`、`schema.sql`、`migrations/`、`local*`、`fake-db.mjs`）。`catalog.mjs` 是内置目录，数据更新后必须重新打包。
 6. 前端 `VITE_BACKEND=sites npm run build`，`prepare_site`（`databaseAccess: "read_write"` + 已验证 `schemaRef` 与 projectId），`publish_site`，验证 `published: true`。
+7. 发布后跑 `SITE_URL=... node sites/verify/live.mjs`；至少人工用手机点一遍主题创建/加入、门店导航与摊位「位置以现场为准」。
 
 ## 部署后必须验证（不可跳过）
 

@@ -4,7 +4,7 @@
 // Run: node sites/functions/app/local-server.mjs [port] [backend=python|sites]
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFakeDatabase } from "./fake-db.mjs";
 import { application } from "./routes.mjs";
@@ -13,7 +13,16 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const root = join(here, "../../..");
 const dist = join(root, "dist");
 const port = Number(process.argv[2] || process.env.PORT || 8787);
-const catalog = JSON.parse(await readFile(join(root, "data/restaurants.json"), "utf8"));
+const catalogPath = resolve(
+  root,
+  process.env.CATALOG_PATH || "data/restaurants.json",
+);
+const campusPath = resolve(
+  root,
+  process.env.CAMPUS_PATH || "data/campus.json",
+);
+const catalog = JSON.parse(await readFile(catalogPath, "utf8"));
+const campus = await readFile(campusPath, "utf8").then(JSON.parse).catch(() => null);
 const handler = application({ db: createFakeDatabase(), catalog });
 
 const MIME = {
@@ -63,6 +72,21 @@ const server = http.createServer(async (req, res) => {
     const response = await handler(request, req.socket.remoteAddress ?? "unknown");
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
+    return;
+  }
+  if (url.pathname === "/catalog.json") {
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    res.end(JSON.stringify(catalog));
+    return;
+  }
+  if (url.pathname === "/campus.json") {
+    if (!campus) {
+      res.writeHead(404, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "校区配置不存在", code: "NOT_FOUND" }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    res.end(JSON.stringify(campus));
     return;
   }
   const safe = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");

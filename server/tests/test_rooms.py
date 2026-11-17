@@ -12,7 +12,7 @@ from pathlib import Path
 from server.core import Problem, RoomService
 from server.main import make_server
 
-CATALOG = json.loads((Path(__file__).resolve().parents[2] / 'data/restaurants.json').read_text(encoding='utf-8'))
+CATALOG = json.loads((Path(__file__).resolve().parents[2] / 'tests/fixtures/catalog.demo.json').read_text(encoding='utf-8'))
 
 
 class MatchingTests(unittest.TestCase):
@@ -48,6 +48,29 @@ class MatchingTests(unittest.TestCase):
     def test_room_creation_is_idempotent_after_lost_response(self):
         again = self.service.create(self.host, '同学 A', request_id=self.request_id)
         self.assertEqual(again['code'], self.code)
+
+    def test_room_theme_is_shared_with_both_members_and_never_changes_matching(self):
+        theme = {"recipeId": "tomato-egg-noodles", "name": "番茄鸡蛋面"}
+        room = self.service.create(
+            self.host, "同学 A", request_id=secrets.token_urlsafe(24), theme=theme
+        )
+        self.assertEqual(room["theme"], theme)
+        code = room["code"]
+        joined = self.service.join(code, self.guest, "同学 B")
+        self.assertEqual(joined["theme"], theme)
+        started = self.service.start(code, self.host, 1, {"deckSize": 6})
+        self.assertEqual(started["theme"], theme)
+        self.assertEqual(len(started["restaurants"]), 6)
+        for bad in [
+            {"recipeId": "BAD ID", "name": "番茄鸡蛋面"},
+            {"recipeId": "tomato-egg-noodles", "name": ""},
+            "theme",
+        ]:
+            with self.assertRaises(Problem) as raised:
+                self.service.create(
+                    self.host, "同学 A", request_id=secrets.token_urlsafe(24), theme=bad
+                )
+            self.assertEqual(raised.exception.code, "INVALID_REQUEST")
 
     def test_same_device_cannot_be_its_own_partner(self):
         again = self.service.join(self.code, self.host, '另一个名字')

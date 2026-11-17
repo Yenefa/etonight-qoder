@@ -67,7 +67,9 @@ test("failed submission restores the same card; delayed acknowledgement and doub
 }) => {
   const { contexts, pages, room, read } = await pair(browser);
   const page = pages[0];
-  const endpoint = `**${API}/rooms/*/choose`;
+  // The app uses /api or the Sites function prefix depending on the build;
+  // match the tail so this test verifies the same UI failure in both modes.
+  const endpoint = "**/rooms/*/choose";
   let releaseResponse = () => {};
   const responseGate = new Promise<void>((resolve) => {
     releaseResponse = resolve;
@@ -92,7 +94,7 @@ test("failed submission restores the same card; delayed acknowledgement and doub
     );
     const pollSawVote = page.waitForResponse(
       async (response) =>
-        response.url() === `${base}${API}/rooms/${room.code}` &&
+        response.url().endsWith(`/rooms/${room.code}`) &&
         response.request().method() === "GET" &&
         (await response.json()).room.me.submitted === 1,
     );

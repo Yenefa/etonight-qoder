@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { createRoomService, Problem } from "./routes.mjs";
 import { createFakeDatabase } from "./fake-db.mjs";
 
-const catalog = JSON.parse(readFileSync(new URL("../../../data/restaurants.json", import.meta.url), "utf8"));
+const catalog = JSON.parse(readFileSync(new URL("../../../tests/fixtures/catalog.demo.json", import.meta.url), "utf8"));
 const token = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const rid = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const svc = (cat = catalog) => createRoomService({ db: createFakeDatabase(), catalog: cat });
@@ -168,4 +168,24 @@ test("V12 expired rooms fail closed", async () => {
   rows[0].expires_at = new Date(0).toISOString();
   await rejects(s.read(room.code, a), "EXPIRED");
   await rejects(s.join(room.code, token(), "乙"), "EXPIRED");
+});
+
+test("V13 room theme is validated and shared without changing the deck", async () => {
+  const s = svc();
+  const a = token(), b = token();
+  const theme = { recipeId: "tomato-egg-noodles", name: "番茄鸡蛋面" };
+  const room = await s.create(a, "甲", { deckSize: 6 }, rid(), theme);
+  assert.deepEqual(room.theme, theme);
+  await s.join(room.code, b, "乙");
+  assert.deepEqual((await s.read(room.code, b)).theme, theme);
+  const started = await s.start(room.code, a, 1, { deckSize: 6 });
+  assert.deepEqual(started.theme, theme);
+  assert.equal(started.restaurants.length, 6);
+  for (const bad of [
+    { recipeId: "BAD ID", name: "番茄鸡蛋面" },
+    { recipeId: "tomato-egg-noodles", name: "" },
+    "theme",
+  ]) {
+    await rejects(s.create(token(), "甲", { deckSize: 6 }, rid(), bad), "INVALID_REQUEST");
+  }
 });

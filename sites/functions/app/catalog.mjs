@@ -3,9 +3,11 @@ export const catalog = [
   {
     "id": "demo-001",
     "name": "番茄牛腩面",
+    "kind": "canteen",
     "category": "面食",
     "region": "校园食堂",
     "price": 16,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/hotpot.jpg",
     "description": "酸甜汤底，嗦一口就很满足。",
@@ -20,6 +22,11 @@ export const catalog = [
     "window": "06 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -29,15 +36,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1547928576-b822bc410bdf",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-002",
     "name": "照烧鸡腿饭",
+    "kind": "canteen",
     "category": "米饭",
     "region": "校园食堂",
     "price": 18,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/rice.jpg",
     "description": "焦香鸡腿配米饭，今天也要好好吃。",
@@ -52,6 +63,11 @@ export const catalog = [
     "window": "12 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -61,15 +77,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1512058564366-18510be2db19",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-003",
     "name": "鲜虾小馄饨",
+    "kind": "canteen",
     "category": "面食",
     "region": "校园食堂",
     "price": 13,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/dumplings.jpg",
     "description": "一碗清鲜的汤，装下晚课后的幸福。",
@@ -84,6 +104,11 @@ export const catalog = [
     "window": "03 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -93,15 +118,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1563245372-f21724e3856d",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-004",
     "name": "豚骨拉面",
+    "kind": "shop",
     "category": "面食",
     "region": "校园周边",
     "price": 24,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/ramen.jpg",
     "description": "浓汤裹住面条，是深夜食堂的味道。",
@@ -116,6 +145,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -125,15 +159,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1557872943-16a5ac26437e",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-005",
     "name": "双层芝士堡",
+    "kind": "shop",
     "category": "西式",
     "region": "校园周边",
     "price": 22,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/burger.jpg",
     "description": "芝士多一点，快乐也多一点。",
@@ -148,6 +186,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -157,15 +200,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-006",
     "name": "小锅拌饭",
+    "kind": "canteen",
     "category": "米饭",
     "region": "校园食堂",
     "price": 15,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/rice.jpg",
     "description": "米饭、时蔬和酱汁，拌在一起刚刚好。",
@@ -180,6 +227,11 @@ export const catalog = [
     "window": "08 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -189,15 +241,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1512058564366-18510be2db19",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-007",
     "name": "现包水饺",
+    "kind": "canteen",
     "category": "面食",
     "region": "校园食堂",
     "price": 14,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/dumplings.jpg",
     "description": "一口一个，平平常常也很好吃。",
@@ -212,6 +268,11 @@ export const catalog = [
     "window": "09 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -221,15 +282,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1563245372-f21724e3856d",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-008",
     "name": "藤椒鸡米饭",
+    "kind": "canteen",
     "category": "米饭",
     "region": "校园食堂",
     "price": 17,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/chicken.jpg",
     "description": "一点藤椒香，让晚饭有点小惊喜。",
@@ -244,6 +309,11 @@ export const catalog = [
     "window": "16 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -253,15 +323,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1562967914-608f82629710",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-009",
     "name": "牛肉芝士披萨",
+    "kind": "shop",
     "category": "西式",
     "region": "校园周边",
     "price": 28,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/pizza.jpg",
     "description": "拉丝的芝士，很适合一起分享。",
@@ -276,6 +350,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -285,15 +364,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1579751626657-72bc17010498",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-010",
     "name": "时蔬轻食碗",
+    "kind": "shop",
     "category": "轻食",
     "region": "校园周边",
     "price": 20,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/salad.jpg",
     "description": "多一点蔬菜，吃得轻盈也吃得饱。",
@@ -308,6 +391,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -317,15 +405,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-011",
     "name": "香酥炸鸡",
+    "kind": "shop",
     "category": "小吃",
     "region": "校园周边",
     "price": 19,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/chicken.jpg",
     "description": "外酥里嫩，今天给自己加个鸡腿。",
@@ -340,6 +432,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -349,15 +446,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1562967914-608f82629710",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-012",
     "name": "热乎小火锅",
+    "kind": "shop",
     "category": "火锅",
     "region": "校园周边",
     "price": 32,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/hotpot-real.jpg",
     "description": "咕嘟咕嘟，一起把晚饭吃得热闹。",
@@ -372,6 +473,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -381,15 +487,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://unsplash.com/photos/muV_8wy4mzw",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-013",
     "name": "葱油拌面",
+    "kind": "canteen",
     "category": "面食",
     "region": "校园食堂",
     "price": 10,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/noodles.jpg",
     "description": "简单的葱香，就是很踏实的一餐。",
@@ -404,6 +514,11 @@ export const catalog = [
     "window": "02 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -413,15 +528,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-014",
     "name": "咖喱鸡排饭",
+    "kind": "canteen",
     "category": "米饭",
     "region": "校园食堂",
     "price": 18,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/rice.jpg",
     "description": "一勺咖喱，一口米饭，浓郁又满足。",
@@ -436,6 +555,11 @@ export const catalog = [
     "window": "11 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -445,15 +569,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1512058564366-18510be2db19",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-015",
     "name": "热拿铁小站",
+    "kind": "shop",
     "category": "饮品",
     "region": "休闲小站",
     "price": 16,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/coffee.jpg",
     "description": "聊聊今天，再喝一杯暖暖的拿铁。",
@@ -468,6 +596,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -477,15 +610,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1509042239860-f550ce710b93",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-016",
     "name": "蜜桃鲜奶茶",
+    "kind": "shop",
     "category": "饮品",
     "region": "休闲小站",
     "price": 12,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/tea.jpg",
     "description": "饭后来一点甜，心情也变得柔软。",
@@ -500,6 +637,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -509,15 +651,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1558857563-b371033873b8",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-017",
     "name": "松软舒芙蕾",
+    "kind": "shop",
     "category": "甜品",
     "region": "休闲小站",
     "price": 23,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/pancake.jpg",
     "description": "云朵一样的口感，分你一半甜。",
@@ -532,6 +678,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -541,15 +692,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1528207776546-365bb710ee93",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-018",
     "name": "田园薄底披萨",
+    "kind": "shop",
     "category": "西式",
     "region": "校园周边",
     "price": 26,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/pizza.jpg",
     "description": "蔬菜与芝士，一起烤出金黄的边。",
@@ -564,6 +719,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -573,15 +733,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1579751626657-72bc17010498",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-019",
     "name": "清汤米线",
+    "kind": "canteen",
     "category": "面食",
     "region": "校园食堂",
     "price": 12,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/ramen.jpg",
     "description": "热汤和米线，温柔地填饱肚子。",
@@ -596,6 +760,11 @@ export const catalog = [
     "window": "17 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -605,15 +774,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1557872943-16a5ac26437e",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-020",
     "name": "午后美式",
+    "kind": "shop",
     "category": "饮品",
     "region": "休闲小站",
     "price": 11,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/coffee.jpg",
     "description": "给课间留一点慢慢喝咖啡的时间。",
@@ -628,6 +801,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -637,15 +815,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1509042239860-f550ce710b93",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-021",
     "name": "鲜蔬沙拉",
+    "kind": "canteen",
     "category": "轻食",
     "region": "校园食堂",
     "price": 16,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/salad.jpg",
     "description": "一碗绿意，搭配属于你的好心情。",
@@ -660,6 +842,11 @@ export const catalog = [
     "window": "01 号窗口",
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -669,15 +856,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-022",
     "name": "黑糖珍珠奶茶",
+    "kind": "shop",
     "category": "饮品",
     "region": "休闲小站",
     "price": 15,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/tea.jpg",
     "description": "嚼嚼珍珠，今天的小快乐到位了。",
@@ -692,6 +883,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -701,15 +897,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1558857563-b371033873b8",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-023",
     "name": "香煎鸡肉堡",
+    "kind": "shop",
     "category": "西式",
     "region": "校园周边",
     "price": 21,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/burger.jpg",
     "description": "刚刚出炉的热度，把快乐夹进面包。",
@@ -724,6 +924,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -733,15 +938,19 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   },
   {
     "id": "demo-024",
     "name": "暖心麻辣锅",
+    "kind": "shop",
     "category": "火锅",
     "region": "校园周边",
     "price": 29,
+    "priceMax": null,
     "currency": "CNY",
     "image": "/images/hotpot-real.jpg",
     "description": "选好喜欢的菜，就等这一锅热辣。",
@@ -756,6 +965,11 @@ export const catalog = [
     "window": null,
     "distanceMeters": null,
     "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
     "verification": {
       "status": "demo",
       "source": null,
@@ -765,7 +979,9 @@ export const catalog = [
       "provider": "Unsplash",
       "url": "https://unsplash.com/photos/muV_8wy4mzw",
       "kind": "illustrative-food-photo",
-      "note": "菜品氛围配图，并非本店实拍"
+      "note": "菜品氛围配图，并非本店实拍",
+      "license": null,
+      "takenAt": null
     }
   }
 ];

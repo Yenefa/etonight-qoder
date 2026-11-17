@@ -32,7 +32,8 @@ class RoomService:
                     round INTEGER NOT NULL DEFAULT 1, revision INTEGER NOT NULL DEFAULT 1,
                     created REAL NOT NULL, expires REAL NOT NULL,
                     filters TEXT NOT NULL, deck TEXT NOT NULL DEFAULT '[]', result TEXT,
-                    catalog TEXT NOT NULL, creation_key TEXT UNIQUE NOT NULL
+                    catalog TEXT NOT NULL, creation_key TEXT UNIQUE NOT NULL,
+                    theme TEXT
                 );
                 CREATE TABLE IF NOT EXISTS members (
                     room TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
@@ -47,6 +48,10 @@ class RoomService:
                     PRIMARY KEY(room,round,seat,restaurant)
                 );
             """)
+            # Rooms created before the theme feature must keep working.
+            columns = {row[1] for row in db.execute("PRAGMA table_info(rooms)")}
+            if "theme" not in columns:
+                db.execute("ALTER TABLE rooms ADD COLUMN theme TEXT")
 
     @contextmanager
     def connection(self):
@@ -83,6 +88,22 @@ class RoomService:
         if not 1 <= len(value) <= 12:
             raise Problem("请输入 1～12 个字的昵称")
         return value
+
+    @staticmethod
+    def theme(value: dict | None) -> dict | None:
+        if value is None:
+            return None
+        if not isinstance(value, dict):
+            raise Problem("饭局主题格式不正确")
+        recipe_id, name = value.get("recipeId"), value.get("name")
+        if not isinstance(recipe_id, str) or not re.fullmatch(r"[a-z0-9-]{1,80}", recipe_id):
+            raise Problem("饭局主题菜谱无效")
+        if not isinstance(name, str):
+            raise Problem("饭局主题名称无效")
+        name = "".join(c for c in name.strip() if c.isprintable())
+        if not 1 <= len(name) <= 24:
+            raise Problem("饭局主题名称需在 1～24 个字之间")
+        return {"recipeId": recipe_id, "name": name}
 
     def filters(self, value: dict | None) -> dict:
         if value is None:
@@ -140,6 +161,7 @@ class RoomService:
         return {
             "code": code, "phase": room["phase"], "round": room["round"],
             "revision": room["revision"], "expiresAt": room["expires"],
+            "theme": json.loads(room["theme"]) if room["theme"] else None,
             "filters": json.loads(room["filters"]), "memberCount": len(members),
             "restaurants": [catalog[rid] for rid in deck],
             "me": {"seat": member["seat"], "name": member["name"],
@@ -160,9 +182,9 @@ class RoomService:
             finally:
                 db.execute("ROLLBACK")
 
-    def create(self, token, name, filters=None, request_id=None):
+    def create(self, token, name, filters=None, request_id=None, theme=None):
         identity = self.identity(token)
-        name, filters = self.name(name), self.filters(filters)
+        name, filters, theme = self.name(name), self.filters(filters), self.theme(theme)
         if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", request_id):
             raise Problem("创建请求标识无效")
         key = hashlib.sha256((identity + request_id).encode()).hexdigest()
@@ -176,8 +198,9 @@ class RoomService:
                 if not db.execute("SELECT 1 FROM rooms WHERE code=?", (code,)).fetchone():
                     break
             now = time.time()
-            db.execute("INSERT INTO rooms(code,created,expires,filters,catalog,creation_key) VALUES(?,?,?,?,?,?)",
-                       (code, now, now + self.ttl, json.dumps(filters), json.dumps(self.catalog), key))
+            db.execute("INSERT INTO rooms(code,created,expires,filters,catalog,creation_key,theme) VALUES(?,?,?,?,?,?,?)",
+                       (code, now, now + self.ttl, json.dumps(filters), json.dumps(self.catalog), key,
+                        json.dumps(theme) if theme else None))
             db.execute("INSERT INTO members(room,seat,token_hash,name) VALUES(?,0,?,?)", (code, identity, name))
             return self._snapshot(db, code, token)
 

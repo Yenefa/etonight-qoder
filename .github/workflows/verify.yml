@@ -19,7 +19,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --no-audit --no-fund
-      - run: python -m unittest discover -s server/tests -v
+      - run: npm run data:check
+      - run: npm run test:data
+      - run: npm test
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:

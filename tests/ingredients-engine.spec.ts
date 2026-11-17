@@ -17,7 +17,8 @@ test.describe("recipe data", () => {
   test("ids and images are unique and resolvable", () => {
     const ids = new Set(RECIPES.map((recipe) => recipe.id));
     expect(ids.size).toBe(RECIPES.length);
-    expect(RECIPES.length).toBeGreaterThanOrEqual(18);
+    expect(INGREDIENTS.length).toBeGreaterThanOrEqual(14);
+    expect(RECIPES.length).toBeGreaterThanOrEqual(45);
     for (const recipe of RECIPES) {
       expect(recipe.name.length).toBeGreaterThan(1);
       expect(recipe.tags.length).toBeGreaterThan(0);

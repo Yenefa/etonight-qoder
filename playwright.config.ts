@@ -16,4 +16,10 @@ export default defineConfig({
     launchOptions: { args: ["--no-sandbox"] },
   },
   reporter: [["list"], ["json", { outputFile: "test-results/results.json" }]],
+  webServer: {
+    command: "node scripts/test-server.mjs",
+    url: "http://127.0.0.1:8787/api/health",
+    reuseExistingServer: false,
+    timeout: 120_000,
+  },
 });

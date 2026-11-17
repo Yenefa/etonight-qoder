@@ -1,0 +1,174 @@
+[
+  {
+    "id": "pilot-shop",
+    "name": "东门小馆",
+    "kind": "shop",
+    "category": "面食",
+    "region": "东门夜市",
+    "price": 15,
+    "priceMax": 22,
+    "currency": "CNY",
+    "image": "/images/noodles.jpg",
+    "description": "现炒浇头，番茄鸡蛋面是招牌。",
+    "tags": ["现炒", "面食"],
+    "demo": false,
+    "locationLabel": "东门夜市 3 号",
+    "address": "郑州科技学院东门夜市 3 号",
+    "floor": null,
+    "window": null,
+    "distanceMeters": null,
+    "coordinates": {
+      "latitude": 34.7505,
+      "longitude": 113.621,
+      "system": "GCJ02",
+      "source": "manual_pin",
+      "accuracyMeters": 12
+    },
+    "hours": [{ "days": [0, 1, 2, 3, 4, 5, 6], "open": "10:00", "close": "22:00" }],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": ["tomato-egg-noodles", "mushroom-chicken-rice"],
+    "verification": {
+      "status": "verified",
+      "source": "2026-11-17 实地核实",
+      "verifiedAt": "2026-11-17",
+      "method": "site_visit"
+    },
+    "imageSource": {
+      "provider": "店内实拍",
+      "url": "",
+      "kind": "on-site-photo",
+      "note": "店主授权",
+      "license": "作者授权，仅限本项目使用",
+      "takenAt": "2026-11-17"
+    }
+  },
+  {
+    "id": "pilot-stall",
+    "name": "老张烤冷面",
+    "kind": "stall",
+    "category": "小吃",
+    "region": "东门夜市",
+    "price": 8,
+    "priceMax": 12,
+    "currency": "CNY",
+    "image": "/images/pancake.jpg",
+    "description": "校门口的老摊，酸甜口。",
+    "tags": ["摊位", "夜宵"],
+    "demo": false,
+    "locationLabel": "东门夜市入口",
+    "address": null,
+    "floor": null,
+    "window": null,
+    "distanceMeters": null,
+    "coordinates": {
+      "latitude": 34.751,
+      "longitude": 113.6205,
+      "system": "GCJ02",
+      "source": "field_gps",
+      "accuracyMeters": 8
+    },
+    "hours": [
+      { "days": [1, 2, 3, 4, 5], "open": "17:00", "close": "23:30" }
+    ],
+    "hoursNote": "雨天不出摊",
+    "locationPrecision": "gate",
+    "locationNote": "校门西侧第三辆餐车，位置以现场为准",
+    "servesRecipeIds": ["bacon-egg-noodles"],
+    "verification": {
+      "status": "verified",
+      "source": "2026-11-17 实地核实",
+      "verifiedAt": "2026-11-17",
+      "method": "site_visit"
+    },
+    "imageSource": {
+      "provider": "现场实拍",
+      "url": "",
+      "kind": "on-site-photo",
+      "note": "摊主授权",
+      "license": "作者授权，仅限本项目使用",
+      "takenAt": "2026-11-17"
+    }
+  },
+  {
+    "id": "pilot-canteen",
+    "name": "一楼麻辣香锅",
+    "kind": "canteen",
+    "category": "火锅",
+    "region": "校园食堂",
+    "price": 18,
+    "priceMax": null,
+    "currency": "CNY",
+    "image": "/images/hotpot.jpg",
+    "description": "按重量称，微辣也很香。",
+    "tags": ["食堂", "自选"],
+    "demo": false,
+    "locationLabel": "一层 · 12 号窗口",
+    "address": null,
+    "floor": "1F",
+    "window": "12 号窗口",
+    "distanceMeters": null,
+    "coordinates": null,
+    "hours": [
+      { "days": [0, 1, 2, 3, 4, 5, 6], "open": "10:30", "close": "20:30" }
+    ],
+    "hoursNote": null,
+    "locationPrecision": "building",
+    "locationNote": "从一层东侧楼梯口进去",
+    "servesRecipeIds": ["tomato-beef-hotpot"],
+    "verification": {
+      "status": "verified",
+      "source": "2026-11-17 实地核实",
+      "verifiedAt": "2026-11-17",
+      "method": "site_visit"
+    },
+    "imageSource": {
+      "provider": "食堂实拍",
+      "url": "",
+      "kind": "on-site-photo",
+      "note": "食堂管理方授权",
+      "license": "作者授权，仅限本项目使用",
+      "takenAt": "2026-11-17"
+    }
+  },
+  {
+    "id": "pilot-pending",
+    "name": "待核实小馆",
+    "kind": "shop",
+    "category": "米饭",
+    "region": "校园周边",
+    "price": 20,
+    "priceMax": null,
+    "currency": "CNY",
+    "image": "/images/rice.jpg",
+    "description": "信息还没完成核实。",
+    "tags": ["待核实"],
+    "demo": false,
+    "locationLabel": "校园周边",
+    "address": "郑州市某路 1 号",
+    "floor": null,
+    "window": null,
+    "distanceMeters": null,
+    "coordinates": null,
+    "hours": [],
+    "hoursNote": null,
+    "locationPrecision": "storefront",
+    "locationNote": null,
+    "servesRecipeIds": [],
+    "verification": {
+      "status": "pending",
+      "source": null,
+      "verifiedAt": null,
+      "method": "site_visit"
+    },
+    "imageSource": {
+      "provider": "店内实拍",
+      "url": "",
+      "kind": "on-site-photo",
+      "note": "店主授权",
+      "license": "作者授权，仅限本项目使用",
+      "takenAt": "2026-11-17"
+    }
+  }
+]

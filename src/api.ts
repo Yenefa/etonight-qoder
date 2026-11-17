@@ -135,27 +135,3 @@ export function inviteUrl(code: string) {
   const base = getEndpoint() || (native ? "" : location.origin);
   return base ? `${base}/?room=${encodeURIComponent(code)}` : "";
 }
-
-export function navigationUrl(r: import("./types").Restaurant) {
-  if (
-    r.demo ||
-    r.verification.status !== "verified" ||
-    !r.verification.source ||
-    !r.verification.verifiedAt
-  )
-    return null;
-  const c = r.coordinates;
-  if (
-    c &&
-    c.system === "GCJ02" &&
-    Number.isFinite(c.latitude) &&
-    Number.isFinite(c.longitude) &&
-    Math.abs(c.latitude) <= 90 &&
-    Math.abs(c.longitude) <= 180
-  ) {
-    return `https://uri.amap.com/marker?position=${c.longitude},${c.latitude}&name=${encodeURIComponent(r.name)}&src=tonighteats&coordinate=gaode&callnative=1`;
-  }
-  if (r.address)
-    return `https://uri.amap.com/search?keyword=${encodeURIComponent(r.name + " " + r.address)}&city=${encodeURIComponent("郑州")}&src=tonighteats&callnative=1`;
-  return null;
-}

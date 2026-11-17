@@ -48,6 +48,20 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
     if (v.length < 1 || v.length > 12) throw new Problem("请输入 1～12 个字的昵称");
     return v;
   };
+  const cleanTheme = (value) => {
+    if (value == null) return null;
+    if (typeof value !== "object" || Array.isArray(value))
+      throw new Problem("饭局主题格式不正确");
+    const recipeId = value.recipeId;
+    const name = value.name;
+    if (typeof recipeId !== "string" || !/^[a-z0-9-]{1,80}$/.test(recipeId))
+      throw new Problem("饭局主题菜谱无效");
+    if (typeof name !== "string") throw new Problem("饭局主题名称无效");
+    const clean = name.trim().split("").filter((c) => c.charCodeAt(0) >= 32 || c === " ").join("");
+    if (clean.length < 1 || clean.length > 24)
+      throw new Problem("饭局主题名称需在 1～24 个字之间");
+    return { recipeId, name: clean };
+  };
   const cleanFilters = (value) => {
     const v = value ?? {};
     if (typeof v !== "object" || Array.isArray(v)) throw new Problem("筛选条件格式不正确");
@@ -95,6 +109,16 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
       );
       if (updated.length) return;
     }
+    // A silent failure leaves polling clients stuck on the old revision. The
+    // managed DB has no multi-statement transactions, so the last resort is an
+    // unconditional bump: it may lose one concurrent increment, but clients
+    // always observe a newer revision than the one they polled.
+    const latest = await one("rooms", [["code", code]]);
+    if (latest) {
+      await db.from("rooms")
+        .update({ revision: latest.revision + 1 })
+        .eq("code", code);
+    }
   };
   const seatCount = async (code, round, seat) =>
     (await all("choices", [["room", code], ["round", round], ["seat", seat]])).length;
@@ -114,6 +138,7 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
       round: room.round,
       revision: room.revision,
       expiresAt: Date.parse(room.expires_at) / 1000,
+      theme: room.theme ?? null,
       filters: room.filters,
       memberCount: seats.filter((s) => s.occupant_hash).length,
       restaurants: room.deck.map((id) => frozen[id]),
@@ -147,10 +172,11 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
     async read(code, token) {
       return snapshot(code, await identity(token));
     },
-    async create(token, name, filters, requestId) {
+    async create(token, name, filters, requestId, theme) {
       const hash = await identity(token);
       const clean = cleanName(name);
       const f = cleanFilters(filters);
+      const t = cleanTheme(theme);
       if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(requestId))
         throw new Problem("创建请求标识无效");
       const key = await sha256(hash + requestId);
@@ -161,7 +187,7 @@ export function createRoomService({ db, catalog, ttl = 86400 }) {
           {
             code, phase: "waiting", round: 1, revision: 1,
             created_at: created.toISOString(), expires_at: new Date(created.getTime() + ttl * 1000).toISOString(),
-            filters: f, deck: [], result: null, catalog, creation_key: key,
+            filters: f, deck: [], result: null, catalog, creation_key: key, theme: t,
           },
           { onConflict: "creation_key" },
         ).select("code"),
@@ -354,14 +380,19 @@ export function application({ db, catalog, ttl }) {
       const path = match[1] || "/";
       const method = request.method;
       if (path === "/api/health" && method === "GET")
-        return json({ status: "ok", service: "tonight-eats", demo: true, restaurantCount: catalog.length });
+        return json({
+          status: "ok",
+          service: "tonight-eats",
+          demo: catalog.some((restaurant) => restaurant.demo),
+          restaurantCount: catalog.length,
+        });
       if (path === "/api/restaurants" && method === "GET") return json({ restaurants: catalog });
       const readMatch = path.match(/^\/api\/rooms\/([A-Z2-9]{6})$/);
       if (readMatch && method === "GET") return json({ room: await service.read(readMatch[1], tokenOf(request)) });
       if (path === "/api/rooms" && method === "POST") {
         if (client) limited(client);
         const body = await readBody(request);
-        return json({ room: await service.create(tokenOf(request), body.name ?? "饭搭子", body.filters, body.requestId) });
+        return json({ room: await service.create(tokenOf(request), body.name ?? "饭搭子", body.filters, body.requestId, body.theme) });
       }
       const act = path.match(/^\/api\/rooms\/([A-Z2-9]{6})\/(join|start|choose|replay|leave)$/);
       if (act && method === "POST") {

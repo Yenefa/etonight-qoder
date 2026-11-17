@@ -13,7 +13,8 @@ CREATE TABLE app.rooms (
   deck jsonb NOT NULL,
   result jsonb,
   catalog jsonb NOT NULL,
-  creation_key text NOT NULL UNIQUE
+  creation_key text NOT NULL UNIQUE,
+  theme jsonb
 );
 
 CREATE TABLE app.seats (

@@ -11,7 +11,15 @@ export type IngredientId =
   | "rice"
   | "chicken"
   | "potato"
-  | "pepper";
+  | "pepper"
+  | "mushroom"
+  | "greens"
+  | "shrimp"
+  | "onion"
+  | "eggplant"
+  | "corn"
+  | "bacon"
+  | "fishball";
 export type StapleId = "any" | "rice" | "noodles";
 /** What a dish is anchored on. "any" means it eats on its own (饼、凉菜、汤). */
 export type RecipeStaple = "rice" | "noodles" | "any";

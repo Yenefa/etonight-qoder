@@ -10,11 +10,14 @@ import {
   Eraser,
   Heart,
   Lightbulb,
+  MapPin,
   Minus,
   Plus,
   RotateCcw,
+  Share2,
   SlidersHorizontal,
   Sparkles,
+  Users,
   X,
 } from "lucide-react";
 import type {
@@ -23,8 +26,12 @@ import type {
   FlavorFilter,
   Ingredient,
   IngredientId,
+  Recipe,
   StapleId,
 } from "./contracts";
+import type { CampusConfig, Restaurant, RoomTheme } from "../../types";
+import { DEFAULT_CAMPUS } from "../places/campus";
+import { amapSearchUrl, navigationTarget } from "../places/navigation";
 import { INGREDIENTS, INGREDIENT_BY_ID, RECIPES } from "./recipes";
 import {
   composeDishes,
@@ -35,7 +42,13 @@ import {
 import { DURATION, EASE_OUT, SPRING_SNAP, SPRING_SOFT, STAGGER } from "../../motion";
 import "./ingredients.css";
 
-type Props = { onBack: () => void };
+type Props = {
+  onBack: () => void;
+  initialRecipeId?: string | null;
+  catalog?: Restaurant[];
+  campus?: CampusConfig;
+  onStartRoom?: (theme: RoomTheme) => void;
+};
 
 const PAGE_SIZE = 3;
 const FAVORITES_KEY = "te-ingredient-favorites";
@@ -45,6 +58,42 @@ const QUICK_STARTS: IngredientId[][] = [
   ["beef", "potato"],
   ["pepper", "chicken"],
 ];
+
+type Season = "spring" | "summer" | "autumn" | "winter";
+const SEASON_LABEL: Record<Season, string> = {
+  spring: "春",
+  summer: "夏",
+  autumn: "秋",
+  winter: "冬",
+};
+const SEASONAL_STARTS: Record<Season, IngredientId[][]> = {
+  spring: [
+    ["greens", "egg"],
+    ["shrimp", "egg"],
+    ["mushroom", "chicken"],
+  ],
+  summer: [
+    ["tomato", "egg"],
+    ["corn", "tomato"],
+    ["greens", "shrimp"],
+  ],
+  autumn: [
+    ["mushroom", "chicken"],
+    ["eggplant", "potato"],
+    ["bacon", "potato"],
+  ],
+  winter: [
+    ["beef", "potato"],
+    ["fishball", "greens"],
+    ["tomato", "beef"],
+  ],
+};
+function currentSeason(month = new Date().getMonth()): Season {
+  if (month >= 2 && month <= 4) return "spring";
+  if (month >= 5 && month <= 7) return "summer";
+  if (month >= 8 && month <= 10) return "autumn";
+  return "winter";
+}
 
 type PlateState = {
   selected: IngredientId[];
@@ -110,7 +159,36 @@ function readFavorites(): string[] {
   }
 }
 
-export default function IngredientPage({ onBack }: Props) {
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Clipboard API can be blocked in WebViews and non-secure contexts.
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    area.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
+export default function IngredientPage({
+  onBack,
+  initialRecipeId,
+  catalog = [],
+  campus = DEFAULT_CAMPUS,
+  onStartRoom,
+}: Props) {
   const [plateState, setPlateState] = useState<PlateState>(readPlate);
   const { selected, staple, flavor, avoid } = plateState;
   const [result, setResult] = useState<ComposeResult | null>(null);
@@ -120,9 +198,11 @@ export default function IngredientPage({ onBack }: Props) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [saved, setSaved] = useState<string[]>(readFavorites);
   const [favoritesNotice, setFavoritesNotice] = useState("");
+  const [shareNotice, setShareNotice] = useState("");
   const plate = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const shouldFocusResults = useRef(false);
+  const openedSharedRecipe = useRef(false);
   const reduced = useReducedMotion();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -151,9 +231,39 @@ export default function IngredientPage({ onBack }: Props) {
     });
   }, [result, reduced]);
 
+  // A shared recipe link opens with that dish already composed, so the recipient
+  // sees the same result instead of an empty plate.
+  useEffect(() => {
+    if (!initialRecipeId || openedSharedRecipe.current) return;
+    openedSharedRecipe.current = true;
+    const recipe = RECIPES.find((item) => item.id === initialRecipeId);
+    if (!recipe) return;
+    const next = [...recipe.core, ...recipe.support].filter(
+      (id) => INGREDIENT_BY_ID[id],
+    );
+    const nextStaple: StapleId = recipe.staple === "any" ? "any" : recipe.staple;
+    setPlateState({
+      selected: next,
+      staple: nextStaple,
+      flavor: "any",
+      avoid: [],
+    });
+    setResult(composeDishes(next, nextStaple, RECIPES));
+    setPage(0);
+    shouldFocusResults.current = true;
+  }, [initialRecipeId]);
+
+  useEffect(() => {
+    if (!shareNotice) return;
+    const noticeTimer = setTimeout(() => setShareNotice(""), 3600);
+    return () => clearTimeout(noticeTimer);
+  }, [shareNotice]);
+
   const pickedIngredients = selected.map((id) => INGREDIENT_BY_ID[id]);
   const showResult = result && result.status.state !== "no-selection";
   const filtersActive = flavor !== "any" || avoid.length > 0;
+  const season = currentSeason();
+  const seasonalStarts = SEASONAL_STARTS[season];
 
   function resetResult() {
     setResult(null);
@@ -216,14 +326,30 @@ export default function IngredientPage({ onBack }: Props) {
     }
   }
   /** Compose keeps the previous result on screen (no teardown, no focus loss). */
-  function compose(next: IngredientId[] = selected) {
-    if (composing) return;
+  function compose(
+    next: IngredientId[] = selected,
+    override: {
+      staple?: StapleId;
+      flavor?: FlavorFilter;
+      avoid?: IngredientId[];
+    } = {},
+    force = false,
+  ) {
+    if (composing && !force) return;
     if (timer.current) clearTimeout(timer.current);
     setComposing(true);
     const delay = reduced ? 0 : 260;
+    const nextStaple = override.staple ?? staple;
+    const nextFlavor = override.flavor ?? flavor;
+    const nextAvoid = override.avoid ?? avoid;
     timer.current = setTimeout(() => {
       timer.current = null;
-      setResult(composeDishes(next, staple, RECIPES, { flavor, avoid }));
+      setResult(
+        composeDishes(next, nextStaple, RECIPES, {
+          flavor: nextFlavor,
+          avoid: nextAvoid,
+        }),
+      );
       setPage(0);
       setComposing(false);
       shouldFocusResults.current = true;
@@ -232,6 +358,49 @@ export default function IngredientPage({ onBack }: Props) {
   function quickStart(ids: IngredientId[]) {
     replace(ids);
     compose(ids);
+  }
+  /** Favorites are actionable: rebuild the plate from the saved rule and cook. */
+  function cookRecipe(recipe: Recipe) {
+    const next = [...recipe.core, ...recipe.support].filter(
+      (id) => INGREDIENT_BY_ID[id],
+    );
+    const nextStaple: StapleId = recipe.staple === "any" ? "any" : recipe.staple;
+    if (timer.current) clearTimeout(timer.current);
+    setComposing(false);
+    setPlateState((prev) => ({
+      ...prev,
+      selected: next,
+      staple: nextStaple,
+      flavor: "any",
+      avoid: [],
+    }));
+    resetResult();
+    compose(next, { staple: nextStaple, flavor: "any", avoid: [] }, true);
+  }
+  async function shareRecipe(recipe: Recipe) {
+    const url = new URL(location.href);
+    url.search = "";
+    url.searchParams.set("recipe", recipe.id);
+    const link = url.toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: recipe.name,
+          text: `今晚吃${recipe.name}？`,
+          url: link,
+        });
+        setShareNotice("菜谱已经分享出去。");
+        return;
+      }
+    } catch (error) {
+      if ((error as DOMException)?.name === "AbortError") return;
+    }
+    const copied = await copyText(link);
+    setShareNotice(
+      copied
+        ? "菜谱链接已复制，发给饭搭子吧。"
+        : "复制失败，请手动复制地址栏里的菜谱链接。",
+    );
   }
   function pickStaple(next: StapleId) {
     if (next === staple) return; // re-tapping the active chip must not reset
@@ -449,18 +618,20 @@ export default function IngredientPage({ onBack }: Props) {
               ✧
             </span>
           </div>
-          {INGREDIENTS.map((ingredient, i) => (
-            <IngredientButton
-              key={ingredient.id}
-              ingredient={ingredient}
-              index={i}
-              selected={selected.includes(ingredient.id)}
-              onToggle={() => toggle(ingredient.id)}
-              onDrop={() => add(ingredient.id)}
-              onOver={setOver}
-              plate={plate}
-            />
-          ))}
+          <div className="ingredient-grid" role="group" aria-label="可选食材">
+            {INGREDIENTS.map((ingredient, i) => (
+              <IngredientButton
+                key={ingredient.id}
+                ingredient={ingredient}
+                index={i}
+                selected={selected.includes(ingredient.id)}
+                onToggle={() => toggle(ingredient.id)}
+                onDrop={() => add(ingredient.id)}
+                onOver={setOver}
+                plate={plate}
+              />
+            ))}
+          </div>
         </section>
 
         <div className="ingredient-controls">
@@ -555,32 +726,67 @@ export default function IngredientPage({ onBack }: Props) {
             {favoritesNotice}
           </p>
         )}
+        {shareNotice && (
+          <p className="favorites-notice" role="status">
+            {shareNotice}
+          </p>
+        )}
 
         {!result && (
-          <section className="quick-starts" aria-label="试试这样搭">
-            <div className="quick-starts-heading">
-              <Lightbulb size={15} aria-hidden="true" />
-              <span>没头绪？试试这样搭</span>
-            </div>
-            <div className="quick-start-list">
-              {QUICK_STARTS.map((ids) => (
-                <button key={ids.join("-")} onClick={() => quickStart(ids)}>
-                  <span className="quick-start-art" aria-hidden="true">
-                    {ids.map((id) => (
-                      <img
-                        key={id}
-                        src={`/emoji/${INGREDIENT_BY_ID[id].emojiCode}.svg`}
-                        alt=""
-                      />
-                    ))}
-                  </span>
-                  <span className="quick-start-label">
-                    {ids.map((id) => INGREDIENT_BY_ID[id].label).join(" + ")}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
+          <>
+            <section className="quick-starts" aria-label="试试这样搭">
+              <div className="quick-starts-heading">
+                <Lightbulb size={15} aria-hidden="true" />
+                <span>没头绪？试试这样搭</span>
+              </div>
+              <div className="quick-start-list">
+                {QUICK_STARTS.map((ids) => (
+                  <button key={ids.join("-")} onClick={() => quickStart(ids)}>
+                    <span className="quick-start-art" aria-hidden="true">
+                      {ids.map((id) => (
+                        <img
+                          key={id}
+                          src={`/emoji/${INGREDIENT_BY_ID[id].emojiCode}.svg`}
+                          alt=""
+                        />
+                      ))}
+                    </span>
+                    <span className="quick-start-label">
+                      {ids.map((id) => INGREDIENT_BY_ID[id].label).join(" + ")}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section
+              className="quick-starts seasonal-starts"
+              aria-label={`当季灵感 · ${SEASON_LABEL[season]}`}
+            >
+              <div className="quick-starts-heading">
+                <Sparkles size={15} aria-hidden="true" />
+                <span>当季灵感 · {SEASON_LABEL[season]}</span>
+                <b className="season-badge">应季食材</b>
+              </div>
+              <div className="quick-start-list">
+                {seasonalStarts.map((ids) => (
+                  <button key={ids.join("-")} onClick={() => quickStart(ids)}>
+                    <span className="quick-start-art" aria-hidden="true">
+                      {ids.map((id) => (
+                        <img
+                          key={id}
+                          src={`/emoji/${INGREDIENT_BY_ID[id].emojiCode}.svg`}
+                          alt=""
+                        />
+                      ))}
+                    </span>
+                    <span className="quick-start-label">
+                      {ids.map((id) => INGREDIENT_BY_ID[id].label).join(" + ")}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </>
         )}
 
         {showResult && result.status.state === "ok" && (
@@ -633,12 +839,22 @@ export default function IngredientPage({ onBack }: Props) {
                       dish={dish}
                       saved={saved.includes(dish.recipe.id)}
                       onFavorite={() => toggleFavorite(dish.recipe.id)}
+                      onShare={() => void shareRecipe(dish.recipe)}
+                      extras={
+                        <DishVendors
+                          recipe={dish.recipe}
+                          catalog={catalog}
+                          campus={campus}
+                          onStartRoom={onStartRoom}
+                        />
+                      }
                     />
                   ) : (
                     <CompactDish
                       dish={dish}
                       saved={saved.includes(dish.recipe.id)}
                       onFavorite={() => toggleFavorite(dish.recipe.id)}
+                      onShare={() => void shareRecipe(dish.recipe)}
                     />
                   )}
                 </motion.div>
@@ -744,14 +960,34 @@ export default function IngredientPage({ onBack }: Props) {
                   <img src={savedDishes[id].image} alt="" />
                   <div>
                     <b>{savedDishes[id].name}</b>
-                    <small>{savedDishes[id].tags.join(" · ")}</small>
+                    <small>
+                      {STAPLE_LABEL[savedDishes[id].staple]} ·{" "}
+                      {savedDishes[id].tags.join(" · ")}
+                    </small>
                   </div>
-                  <button
-                    aria-label={`取消收藏${savedDishes[id].name}`}
-                    onClick={() => toggleFavorite(id)}
-                  >
-                    <Heart size={15} fill="currentColor" />
-                  </button>
+                  <div className="saved-dish-actions">
+                    <button
+                      className="saved-cook"
+                      aria-label={`再做${savedDishes[id].name}`}
+                      onClick={() => cookRecipe(savedDishes[id])}
+                    >
+                      <RotateCcw size={13} />
+                      再做
+                    </button>
+                    <button
+                      className="saved-share"
+                      aria-label={`分享${savedDishes[id].name}`}
+                      onClick={() => void shareRecipe(savedDishes[id])}
+                    >
+                      <Share2 size={14} />
+                    </button>
+                    <button
+                      aria-label={`取消收藏${savedDishes[id].name}`}
+                      onClick={() => toggleFavorite(id)}
+                    >
+                      <Heart size={15} fill="currentColor" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -806,10 +1042,14 @@ function FeaturedDish({
   dish,
   saved,
   onFavorite,
+  onShare,
+  extras,
 }: {
   dish: ComposedDish;
   saved: boolean;
   onFavorite: () => void;
+  onShare: () => void;
+  extras?: ReactNode;
 }) {
   const { recipe } = dish;
   return (
@@ -817,12 +1057,21 @@ function FeaturedDish({
       <div className="dish-photo">
         <img src={recipe.image} alt={`${recipe.name}的示意配图`} />
         <span className="dish-photo-tag">首推 · 示意配图</span>
-        <FavoriteButton
-          saved={saved}
-          label={recipe.name}
-          size={17}
-          onToggle={onFavorite}
-        />
+        <div className="dish-photo-actions">
+          <button
+            className="dish-share"
+            aria-label={`分享${recipe.name}`}
+            onClick={onShare}
+          >
+            <Share2 size={16} />
+          </button>
+          <FavoriteButton
+            saved={saved}
+            label={recipe.name}
+            size={17}
+            onToggle={onFavorite}
+          />
+        </div>
       </div>
       <div className="dish-body">
         <div className="dish-title-row">
@@ -835,8 +1084,88 @@ function FeaturedDish({
             <span key={tag}>{tag}</span>
           ))}
         </div>
+        {extras}
       </div>
     </article>
+  );
+}
+
+function DishVendors({
+  recipe,
+  catalog,
+  campus,
+  onStartRoom,
+}: {
+  recipe: Recipe;
+  catalog: Restaurant[];
+  campus: CampusConfig;
+  onStartRoom?: (theme: RoomTheme) => void;
+}) {
+  const vendors = catalog
+    .filter(
+      (vendor) =>
+        !vendor.demo &&
+        vendor.verification.status === "verified" &&
+        vendor.servesRecipeIds?.includes(recipe.id),
+    )
+    .slice(0, 2);
+  const targets = vendors.map((vendor) => ({
+    vendor,
+    target: navigationTarget(vendor, campus),
+  }));
+  return (
+    <div className="dish-vendors">
+      {targets.length > 0 ? (
+        <>
+          <span className="dish-vendors-title">
+            <MapPin size={13} aria-hidden="true" /> 附近能吃到
+          </span>
+          <div className="dish-vendor-list">
+            {targets.map(({ vendor, target }) =>
+              target.url ? (
+                <a
+                  key={vendor.id}
+                  className="dish-vendor"
+                  href={target.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={target.note}
+                >
+                  <b>{vendor.name}</b>
+                  <small>{target.label}</small>
+                  <ArrowRight size={12} aria-hidden="true" />
+                </a>
+              ) : (
+                <span key={vendor.id} className="dish-vendor muted">
+                  <b>{vendor.name}</b>
+                  <small>{target.label}</small>
+                </span>
+              ),
+            )}
+          </div>
+        </>
+      ) : (
+        <a
+          className="dish-vendor-search"
+          href={amapSearchUrl(`${recipe.name} 附近`, campus.city)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <MapPin size={13} aria-hidden="true" /> 去高德搜索附近这道菜
+        </a>
+      )}
+      {onStartRoom && (
+        <button
+          className="dish-theme-button"
+          onClick={() =>
+            onStartRoom({ recipeId: recipe.id, name: recipe.name })
+          }
+        >
+          <Users size={14} aria-hidden="true" />
+          用这道菜开双人饭局
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -844,10 +1173,12 @@ function CompactDish({
   dish,
   saved,
   onFavorite,
+  onShare,
 }: {
   dish: ComposedDish;
   saved: boolean;
   onFavorite: () => void;
+  onShare: () => void;
 }) {
   const { recipe } = dish;
   return (
@@ -856,12 +1187,21 @@ function CompactDish({
       <div className="dish-row-body">
         <div className="dish-title-row">
           <h3>{recipe.name}</h3>
-          <FavoriteButton
-            saved={saved}
-            label={recipe.name}
-            size={15}
-            onToggle={onFavorite}
-          />
+          <div className="dish-title-actions">
+            <button
+              className="dish-share"
+              aria-label={`分享${recipe.name}`}
+              onClick={onShare}
+            >
+              <Share2 size={14} />
+            </button>
+            <FavoriteButton
+              saved={saved}
+              label={recipe.name}
+              size={15}
+              onToggle={onFavorite}
+            />
+          </div>
         </div>
         <DishIngredients dish={dish} />
         <div className="dish-tags">

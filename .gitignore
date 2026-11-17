@@ -18,3 +18,4 @@ test-results/
 *.keystore
 sites/build/
 *.qoder.site
+data/candidates/

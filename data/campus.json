@@ -1,0 +1,25 @@
+{
+  "name": "郑州科技学院",
+  "city": "郑州",
+  "center": null,
+  "bounds": null,
+  "regions": [
+    "校园食堂",
+    "校园周边",
+    "休闲小站",
+    "东门夜市",
+    "西门小吃街"
+  ],
+  "categories": [
+    { "name": "面食", "emoji": "🍜" },
+    { "name": "米饭", "emoji": "🍚" },
+    { "name": "西式", "emoji": "🍔" },
+    { "name": "小吃", "emoji": "🍗" },
+    { "name": "火锅", "emoji": "🍲" },
+    { "name": "轻食", "emoji": "🥗" },
+    { "name": "饮品", "emoji": "🧋" },
+    { "name": "甜品", "emoji": "🥞" }
+  ],
+  "feedbackUrl": null,
+  "updatedAt": "2026-11-17"
+}
