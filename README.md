@@ -147,7 +147,7 @@ npm run build
 ```bash
 npx playwright install chromium
 npm run build
-npm run test:e2e          # 全部 59 项
+npm run test:e2e          # 全部 64 项
 npm run test:ingredients  # 只跑食材合成：17 项引擎规则 + 18 项页面流程
 ```
 
@@ -156,12 +156,12 @@ Sites 云函数后端的本地等价性验证（不需要云端资源）：
 ```bash
 npm run test:sites
 npm run build
-E2E_BACKEND=sites npx playwright test   # 59/59，自动启动内存库 shim
+E2E_BACKEND=sites npx playwright test   # 64/64，自动启动内存库 shim
 ```
 
 若要验证生产前缀，先 `VITE_BACKEND=sites npm run build` 再跑同一套测试；公网接口与并发/隐私用 `SITE_URL=... node sites/verify/live.mjs`。
 
-测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。20 项服务端测试覆盖并发加入、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离与房间主题。59 项浏览器测试包括：双人闭环（刷新恢复、重开确认、手势、第三人拒绝、收藏、离线错误、防连点、减少动态效果、四种宽度）、17 项食材合成引擎规则、18 项食材页面流程（含 14 种食材/当季灵感、深链、分享、收藏再做、商家关联、饭局主题）、14 项营业时间/距离/导航/动态筛选、5 项真实数据图鉴/摊位/食堂/未核实/筛选 UI。同一批 59 项对 Python 后端与 Sites 状态机 shim 逐项通过。
+测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。20 项服务端测试覆盖并发加入、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离与房间主题。64 项浏览器测试包括：双人闭环（刷新恢复、重开确认、手势、第三人拒绝、收藏、离线错误、防连点、减少动态效果、四种宽度）、17 项食材合成引擎规则、18 项食材页面流程（含 14 种食材/当季灵感、深链、分享、收藏再做、商家关联、饭局主题）、14 项营业时间/距离/导航/动态筛选、5 项真实数据图鉴/摊位/食堂/未核实/筛选 UI。5 项多校区/活动横幅流程（切校过滤与记忆、横幅进入任务与关闭、校区/活动 API、房间校区冻结与 CAMPUS_LOCKED、接口失败降级）。同一批 64 项对 Python 后端与 Sites 状态机 shim 逐项通过。
 
 完整验证边界与未验收项见 `docs/验收记录.md`。仓库的 Verify 工作流会执行数据校验、服务端测试、数据测试和前端构建；Build Android APK 工作流可以手动触发生成 APK。
 
@@ -171,12 +171,12 @@ E2E_BACKEND=sites npx playwright test   # 59/59，自动启动内存库 shim
 
 - 并发不变量用「唯一约束 + 单行条件写（CAS）」复刻：建房预创建双座、加入对空座做 CAS、结果 `WHERE result IS NULL` 只写一次、以 choices 行数为权威计数做顺序锁。
 - 不删除 Python 参考后端：本地开发与现有测试继续走 `server/main.py`。
-- 人工真源是 `data/vendors.csv` + `data/campus.json`；导入生成 `data/restaurants.json`，构建时同步到 `public/catalog.json`、`public/campus.json` 与 `sites/functions/app/catalog.mjs`。
+- 人工真源是 `data/vendors.csv` + `data/campus.json` + `data/campuses.json` + `data/campaigns.json`；导入生成 `data/restaurants.json`，构建时同步到 `public/catalog.json`、`public/campus.json`、`public/campuses.json`、`public/campaigns.json` 与 Sites 的 `catalog.mjs` / `campuses.mjs` / `campaigns.mjs`。
 - 已有库需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql`（`theme jsonb`），新库直接使用 `schema.sql`；`catalog.mjs` 变更后必须重新打包函数。
 - 部署步骤、部署后必须执行的并发/隐私验证、已知风险与回退方案见 `docs/部署-Sites.md`。
 - **已上线（2026-11-17）**：公开地址 https://tonight-eats-c1xtkz8121y.qoder.zone ，访问模式 public。真实站点上用 HTTP 验收通过：创建/加入/发牌、对方票面不可见、第三人满房、乱序拒绝、真实交集与单次抽取、双方同结果、同票幂等与改票拒绝、双方重开、旧轮次拒绝、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果（18 + 6 项，见 `sites/verify/live.mjs`；本轮另加 2 项房间主题检查，部署新版本后一并跑）。
 - 网页版隐藏「连接设置 / 选餐服务地址」入口（安卓壳保留）；加入只靠二维码、邀请链接或 6 位房间码，打开邀请链接会自动弹出加入面板并预填房号。
-- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，因此公网 UI 由本地 59/59 浏览器测试 + 公网产物前缀核验共同覆盖，未做公网无头浏览器自动化；建议人工在手机浏览器点一遍闭环。
+- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，因此公网 UI 由本地 64/64 浏览器测试 + 公网产物前缀核验共同覆盖，未做公网无头浏览器自动化；建议人工在手机浏览器点一遍闭环。
 - **本轮食材合成/真实数据改动尚未重新发布到公网**；发布前需应用 `theme` 迁移、重建 `catalog.mjs` 函数包并跑 `live.mjs`。
 
 ## 工程结构
@@ -193,12 +193,14 @@ server/
   core.py             SQLite 事务、房间状态机、独立投票、交集与主题
   main.py             HTTP API、目录/校区内存路由与静态资源
   tests/              服务端及 HTTP 集成测试（20）
-sites/functions/app/  Sites 云函数后端：index.ts、routes.mjs、schema.sql、catalog.mjs、本地 shim
+sites/functions/app/  Sites 云函数后端：index.ts、routes.mjs、schema.sql、catalog/campuses/campaigns、本地 shim
   migrations/         已有库增量迁移（房间主题）
 data/vendors.csv      人工编辑的商家主数据（真实数据入口）
-data/campus.json      校区名称/城市/中心/边界/区域/类型/反馈入口
+data/campus.json      默认校区 id/名称/城市/中心/边界/区域/类型/反馈入口
+data/campuses.json    多校区列表与各校 catalogIds
+data/campaigns.json   首页活动：时间窗/校区/优先级/内链动作
 data/restaurants.json 导入校验后生成的目录（不要手改）
-public/               本地图片、表情矢量与生成的 catalog/campus 副本
+public/               本地图片、表情矢量与生成的 catalog/campus/campuses/campaigns 副本
 scripts/              CSV 导入、schema 校验、目录同步、测试服务
 tests/                浏览器测试、夹具与双客户端场景
 android/              可继续在 Android Studio 中开发的安卓工程
