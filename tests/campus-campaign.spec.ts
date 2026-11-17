@@ -29,8 +29,8 @@ test("campaign banner shows, links into the task, and stays dismissed", async ({
   await page.goto(base);
   const banner = page.locator(".campaign-banner");
   await expect(banner).toBeVisible();
-  await expect(banner).toContainText("一起补全真实店铺");
-  await page.getByRole("button", { name: "去共建" }).click();
+  await expect(banner).toContainText("本周灵感：番茄鸡蛋面");
+  await page.getByRole("button", { name: "看看怎么做" }).click();
   await expect(page.locator(".ingredients-screen")).toBeVisible();
   await page.getByRole("button", { name: "返回首页" }).click();
   await expect(page.locator(".campaign-banner")).toBeVisible();

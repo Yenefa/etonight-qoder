@@ -1,15 +1,15 @@
 [
   {
-    "id": "real-store-2026-11",
-    "title": "一起补全真实店铺",
-    "subtitle": "拍一张门店照片 + 定位，帮大家把示例数据换成真店。",
-    "image": "/images/hero-bear.jpg",
-    "ctaLabel": "去共建",
+    "id": "zzist-ingredient-week",
+    "title": "本周灵感：番茄鸡蛋面",
+    "subtitle": "示例活动 · 点开直接合成，再和饭搭子开一局。",
+    "image": "/images/duo-bear.jpg",
+    "ctaLabel": "看看怎么做",
     "linkType": "internal",
     "linkUrl": "ingredients",
     "campusId": null,
-    "startsAt": "2026-11-01T00:00:00+08:00",
-    "endsAt": "2026-12-31T23:59:59+08:00",
+    "startsAt": "2020-01-01T00:00:00+08:00",
+    "endsAt": "2099-12-31T23:59:59+08:00",
     "priority": 100,
     "enabled": true
   }

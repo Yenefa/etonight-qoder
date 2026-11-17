@@ -1,10 +1,10 @@
 [
   {
     "id": "fixture-campaign",
-    "title": "一起补全真实店铺",
-    "subtitle": "拍一张门店照片 + 定位，帮大家把示例数据换成真店。",
-    "image": null,
-    "ctaLabel": "去共建",
+    "title": "本周灵感：番茄鸡蛋面",
+    "subtitle": "示例活动 · 点开直接合成，再和饭搭子开一局。",
+    "image": "/images/duo-bear.jpg",
+    "ctaLabel": "看看怎么做",
     "linkType": "internal",
     "linkUrl": "ingredients",
     "campusId": null,
@@ -16,7 +16,7 @@
   {
     "id": "hncj-only",
     "title": "财大专属活动",
-    "subtitle": "拍一张门店照片 + 定位，帮大家把示例数据换成真店。",
+    "subtitle": "财大专属活动示例。",
     "image": null,
     "ctaLabel": "看看",
     "linkType": "internal",
