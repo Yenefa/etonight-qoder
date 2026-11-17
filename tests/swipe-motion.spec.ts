@@ -2,6 +2,9 @@ import { test, expect } from "@playwright/test";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 const base = "http://127.0.0.1:8787";
+// The Python reference serves /api; the Sites build serves the same routes under
+// the Function prefix. Tests address whichever backend is running.
+const API = process.env.E2E_BACKEND === "sites" ? "/functions/v1/app/api" : "/api";
 async function pair(
   browser: Browser,
   reducedMotion: "reduce" | "no-preference" = "no-preference",
@@ -34,11 +37,11 @@ async function pair(
     expect(response.ok()).toBeTruthy();
     return (await response.json()).room;
   }
-  const created = await call(0, "/api/rooms", {
+  const created = await call(0, `${API}/rooms`, {
     name: "动效验收 A",
     requestId: `motion-${Date.now()}-${Math.random().toString(16).slice(2)}`,
   });
-  const path = `/api/rooms/${created.code}`;
+  const path = `${API}/rooms/${created.code}`;
   await call(1, path + "/join", { name: "动效验收 B" });
   const room = await call(0, path + "/start", {
     round: 1,
@@ -64,7 +67,7 @@ test("failed submission restores the same card; delayed acknowledgement and doub
 }) => {
   const { contexts, pages, room, read } = await pair(browser);
   const page = pages[0];
-  const endpoint = "**/api/rooms/*/choose";
+  const endpoint = `**${API}/rooms/*/choose`;
   let releaseResponse = () => {};
   const responseGate = new Promise<void>((resolve) => {
     releaseResponse = resolve;
@@ -89,7 +92,7 @@ test("failed submission restores the same card; delayed acknowledgement and doub
     );
     const pollSawVote = page.waitForResponse(
       async (response) =>
-        response.url() === `${base}/api/rooms/${room.code}` &&
+        response.url() === `${base}${API}/rooms/${room.code}` &&
         response.request().method() === "GET" &&
         (await response.json()).room.me.submitted === 1,
     );

@@ -1,6 +1,8 @@
-# 今晚吃啥？
+# 今晚吃什么
 
-郑州科技学院双人美食决策 Demo。奶油白、番茄红与可爱饭搭子插画；两位用户各自滑卡，服务端用真实提交的选择计算交集。
+一个人不知道吃什么，两个人不知道去哪吃。
+
+面向大学生的轻社交美食决策 Web App：用「食材合成」解决独自做饭的选择困难，用「双人碰饭」解决朋友、情侣、室友之间反复纠结吃什么。奶油白、番茄红与手绘水彩饭搭子插画；两位用户各自滑卡，服务端用真实提交的选择计算交集。
 
 <p>
 <img src="docs/screenshots/home.png" width="180" alt="双入口首页" />
@@ -22,7 +24,7 @@
 
 也可直接让两台手机用浏览器打开上面的电脑服务地址。邀请二维码与链接会打开这个浏览器版本。APK 与浏览器可以混合参与同一个饭局；它们各自持有独立的设备凭证。
 
-如找不到电脑 IP，可在 Windows 执行 `ipconfig`，查找 Wi-Fi 的 IPv4 地址。若路由器启用了访客隔离、热点隔离，设备之间可能不能通信。公开互联网体验需要把同一服务部署在可访问的服务器上并配置 HTTPS；本次交付不包含已上线的公网服务。
+如找不到电脑 IP，可在 Windows 执行 `ipconfig`，查找 Wi-Fi 的 IPv4 地址。若路由器启用了访客隔离、热点隔离，设备之间可能不能通信。也可以直接打开公开地址 **https://tonight-eats-c1xtkz8121y.qoder.zone**（Qoder Sites，public，无需安装、无需同一 Wi-Fi）：两台设备打开同一链接，一人发起、一人用房间码或链接加入即可。
 
 ## 已实现的范围
 
@@ -108,6 +110,8 @@ Windows 最后一行使用 `gradlew.bat assembleDebug`。本次交付的是供�
 
 ## 验证
 
+Windows 上没有 `python3` 命令时，把下面的 `python3` 换成 `python`（Python 3.10+）。
+
 ```bash
 python3 -m unittest discover -s server/tests -v
 npm run build
@@ -117,13 +121,34 @@ npm run build
 
 ```bash
 npx playwright install chromium
-npm run test:e2e          # 全部 26 项
+npm run test:e2e          # 全部 34 项
 npm run test:ingredients  # 只跑食材合成：17 项引擎规则 + 12 项页面流程
 ```
 
-测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。19 项服务端测试覆盖并发加入、真实交集、无交集、隐私、幂等、过期、重启恢复和历史轮次隔离。34 项浏览器测试包括：5 组双人闭环（刷新恢复、重开确认、手势、第三人拒绝、收藏、离线错误、防连点、减少动态效果、四种宽度），17 项食材合成引擎规则（数据完整性、排序与扣分、主食过滤、口味与忌口过滤、建议、随机、去重），12 项食材合成页面流程（真实出菜、主食切换与重复点击、空盘禁用与空态解锁、口味忌口筛选、餐盘记忆、收藏持久化与回看、拖拽装盘、未用食材说明、入盘飞行、减少动态效果、随机重抽、键盘焦点与无横向溢出）。
+Sites 云函数后端的本地等价性验证（不需要云端资源）：
+
+```bash
+npm run test:sites        # V1–V12 后端无关验收向量，12/12
+VITE_BACKEND=sites npm run build
+npm run serve:sites       # 内存库 + Sites 路由，监听 8787
+E2E_BACKEND=sites npx playwright test   # 34/34
+```
+
+测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。19 项服务端测试覆盖并发加入、真实交集、无交集、隐私、幂等、过期、重启恢复和历史轮次隔离。34 项浏览器测试包括：5 组双人闭环（刷新恢复、重开确认、手势、第三人拒绝、收藏、离线错误、防连点、减少动态效果、四种宽度），17 项食材合成引擎规则（数据完整性、排序与扣分、主食过滤、口味与忌口过滤、建议、随机、去重），12 项食材合成页面流程（真实出菜、主食切换与重复点击、空盘禁用与空态解锁、口味忌口筛选、餐盘记忆、收藏持久化与回看、拖拽装盘、未用食材说明、入盘飞行、减少动态效果、随机重抽、键盘焦点与无横向溢出）。同一批 34 项浏览器测试对 Python 后端与 Sites 云函数后端（本地内存库 shim）逐项通过。
 
 完整验证边界与未验收项见 `docs/验收记录.md`。仓库的 Verify 工作流会执行服务端测试和前端构建；Build Android APK 工作流可以手动触发生成 APK。
+
+## Qoder Sites 云函数后端（比赛部署路径）
+
+比赛要求公开部署优先走 Qoder Sites。Sites 的函数后端是 Deno Edge Function + 托管 PostgreSQL，不能原样运行 Python/SQLite 服务，因此后端在 `sites/functions/app/` 平移实现：路由与错误码与 `server/main.py` 一致，前端仅通过 `VITE_BACKEND=sites` 把 `/api` 前缀改为 `/functions/v1/app/api`。
+
+- 并发不变量用「唯一约束 + 单行条件写（CAS）」复刻：建房预创建双座、加入对空座做 CAS、结果 `WHERE result IS NULL` 只写一次、以 choices 行数为权威计数做顺序锁。
+- 不删除 Python 参考后端：本地开发与现有测试继续走 `server/main.py`。
+- 目录唯一真源仍是 `data/restaurants.json`；构建时同步到 `public/catalog.json` 与 `sites/functions/app/catalog.mjs`。
+- 部署步骤、部署后必须执行的并发/隐私验证、已知风险与回退方案见 `docs/部署-Sites.md`。
+- **已上线（2026-11-17）**：公开地址 https://tonight-eats-c1xtkz8121y.qoder.zone ，访问模式 public。真实站点上用 HTTP 验收通过：创建/加入/发牌、对方票面不可见、第三人满房、乱序拒绝、真实交集与单次抽取、双方同结果、同票幂等与改票拒绝、双方重开、旧轮次拒绝、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果（18 + 6 项，见 `sites/verify/live.mjs`）。
+- 网页版隐藏「连接设置 / 选餐服务地址」入口（安卓壳保留）；加入只靠二维码、邀请链接或 6 位房间码，打开邀请链接会自动弹出加入面板并预填房号。
+- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，因此公网 UI 由本地 34/34 浏览器测试 + 公网产物前缀核验共同覆盖，未做公网无头浏览器自动化；建议人工在手机浏览器点一遍闭环。
 
 ## 工程结构
 
@@ -137,6 +162,7 @@ server/
   core.py             SQLite 事务、房间状态机、独立投票与交集
   main.py             HTTP API 与生产构建静态资源服务
   tests/              服务端及 HTTP 集成测试
+sites/functions/app/  Sites 云函数后端：index.ts、routes.mjs、schema.sql、catalog.mjs、本地 shim
 data/restaurants.json  唯一可编辑的餐饮源数据
 public/               本地图片、图标与字体无关的表情矢量
 scripts/              构建时的数据同步校验

@@ -2,6 +2,12 @@ import { Capacitor } from "@capacitor/core";
 import type { Room } from "./types";
 
 export const native = Capacitor.isNativePlatform();
+// The Python reference backend serves /api. The Qoder Sites build is served by an
+// Edge Function under /functions/v1/app, so only the prefix differs; routes and
+// payloads stay identical.
+const SITES = import.meta.env.VITE_BACKEND === "sites";
+const apiPath = (path: string) =>
+  SITES && path.startsWith("/api") ? `/functions/v1/app/api${path.slice(4)}` : path;
 export function randomId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
     n.toString(16).padStart(2, "0"),
@@ -81,10 +87,11 @@ export async function request<T>(
   signal?.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(abort, 9000);
   try {
-    const response = await fetch(`${endpoint}${path}`, {
+    const response = await fetch(`${endpoint}${apiPath(path)}`, {
       method: body === undefined ? "GET" : "POST",
       headers: {
         Authorization: `Bearer ${token}`,
+        ...(SITES ? { "x-device-token": token } : {}),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),

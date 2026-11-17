@@ -28,7 +28,6 @@ import {
   Share2,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Ticket,
   Users,
   UtensilsCrossed,
@@ -543,17 +542,19 @@ export default function App() {
                 <span>郑州科技学院</span>
                 <ChevronDown size={14} />
               </button>
-              <button
-                className={`connection-button ${connected ? "connected" : ""}`}
-                aria-label="连接设置"
-                onClick={() => {
-                  setEndpointInput(getEndpoint());
-                  openModal("settings");
-                }}
-              >
-                <Radio size={19} />
-                <span className="connection-dot" />
-              </button>
+              {native && (
+                <button
+                  className={`connection-button ${connected ? "connected" : ""}`}
+                  aria-label="连接设置"
+                  onClick={() => {
+                    setEndpointInput(getEndpoint());
+                    openModal("settings");
+                  }}
+                >
+                  <Radio size={19} />
+                  <span className="connection-dot" />
+                </button>
+              )}
             </header>
             {saved && (
               <div className="resume-strip">
@@ -585,7 +586,7 @@ export default function App() {
                       <span /> 校园饭搭子集合啦
                     </div>
                     <h1>
-                      今晚吃啥<span>？</span>
+                      今晚<span className="title-accent">吃</span>什么
                       <svg
                         className="title-underline"
                         viewBox="0 0 310 15"
@@ -595,25 +596,15 @@ export default function App() {
                       </svg>
                     </h1>
                     <p className="hero-subtitle">
-                      别纠结，和饭搭子一起选！
-                      <Sparkles size={17} />
+                      一个人不知道吃什么，
+                      <br />
+                      两个人不知道去哪吃
                     </p>
                     <div className="hero-illustration">
-                      <span className="doodle noodle">
-                        <Emote symbol="🍜" />
-                      </span>
-                      <span className="doodle burger">
-                        <Emote symbol="🍔" />
-                      </span>
                       <img
-                        src="/images/mascot.png"
-                        alt="开心的小猫和番茄饭搭子一起吃面"
+                        src="/images/hero-bear.jpg"
+                        alt="戴厨师帽的小熊和番茄饭搭子一起吃米饭"
                       />
-                      <span className="hero-sticker">
-                        一起吃
-                        <br />
-                        <b>才香嘛！</b>
-                      </span>
                     </div>
                   </section>
                   <section className="dual-entry" aria-label="选择吃饭方式">
@@ -625,13 +616,10 @@ export default function App() {
                       }}
                     >
                       <div className="entry-food-art">
-                        <img src="/emoji/1f345.svg" alt="" />
-                        <img src="/emoji/1f969.svg" alt="" />
-                        <img src="/emoji/1f35a.svg" alt="" />
-                        <span className="preview-entry-label">新玩法</span>
+                        <img src="/images/pan-art.jpg" alt="" />
                       </div>
                       <strong>食材合成</strong>
-                      <small>用喜欢的食材，碰点灵感</small>
+                      <small>选食材，智能合成菜谱</small>
                       <ChevronRight size={17} />
                     </button>
                     <button
@@ -639,12 +627,10 @@ export default function App() {
                       onClick={() => openModal("create")}
                     >
                       <div className="entry-food-art friend-art">
-                        <Avatar />
-                        <Heart size={19} fill="currentColor" />
-                        <Avatar guest />
+                        <img src="/images/duo-bear.jpg" alt="" />
                       </div>
-                      <strong>和好友一起选</strong>
-                      <small>真实双人匹配，一起决定</small>
+                      <strong>双人碰饭</strong>
+                      <small>和朋友一起决定去哪吃</small>
                       <ChevronRight size={17} />
                     </button>
                   </section>
@@ -890,10 +876,10 @@ export default function App() {
                   {room.phase === "waiting"
                     ? "饭搭子集合中"
                     : room.phase === "complete"
-                      ? "我们的晚饭答案"
+                      ? "双人碰饭"
                       : room.phase === "closed"
                         ? "饭局已结束"
-                        : "和好友一起选"}
+                        : "双人碰饭"}
                 </strong>
                 {room.phase === "choosing" ? (
                   <span className="swipe-progress compact-count">
@@ -1209,10 +1195,12 @@ export default function App() {
                 {chosen ? (
                   <>
                     <div className="match-seal">
-                      <Avatar />
-                      <Heart size={21} fill="currentColor" />
-                      <Avatar guest />
-                      <span>我们都想吃！</span>
+                      <img
+                        className="match-seal-art"
+                        src="/images/duo-bear.jpg"
+                        alt="小熊和番茄开心击掌"
+                      />
+                      <span className="match-ribbon">我们都想吃这个！</span>
                     </div>
                     <motion.section
                       initial={{ y: 36, rotate: -6, scale: 0.92, opacity: 0 }}
@@ -1525,7 +1513,7 @@ export default function App() {
                     {modal === "create" ? "创建我的饭局" : "加入这桌饭局"}
                     <ArrowRight size={18} />
                   </button>
-                  {!connected && (
+                  {native && !connected && (
                     <button
                       type="button"
                       className="text-button"

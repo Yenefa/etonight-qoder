@@ -14,7 +14,9 @@
     "prebuild": "node scripts/sync-catalog.mjs",
     "predev": "node scripts/sync-catalog.mjs",
     "test:e2e": "playwright test",
-    "test:ingredients": "playwright test tests/ingredients.spec.ts tests/ingredients-engine.spec.ts"
+    "test:ingredients": "playwright test tests/ingredients.spec.ts tests/ingredients-engine.spec.ts",
+    "test:sites": "node --test sites/functions/app/local.test.mjs",
+    "serve:sites": "node sites/functions/app/local-server.mjs 8787"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
