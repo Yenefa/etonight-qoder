@@ -19,3 +19,4 @@ test-results/
 sites/build/
 *.qoder.site
 data/candidates/
+/deliverables/
