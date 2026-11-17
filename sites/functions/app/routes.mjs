@@ -250,6 +250,9 @@ export function createRoomService({ db, catalog, campuses = [], campaigns = [], 
       if (seats.filter((s) => s.occupant_hash).length !== 2)
         throw new Problem("等饭搭子加入，就可以开始啦", 409, "NEED_PARTNER");
       const f = cleanFilters(filters);
+      const frozenCampus = room.filters?.campusId ?? null;
+      if (frozenCampus && f.campusId !== frozenCampus)
+        throw new Problem("这个饭局创建时已选定学校，不能中途更换", 409, "CAMPUS_LOCKED");
       const campusIds = f.campusId
         ? new Set(campusById[f.campusId]?.catalogIds ?? [])
         : null;

@@ -247,6 +247,12 @@ class RoomService:
             filters = self.filters(filters)
             catalog = json.loads(room["catalog"])
             campus_ids = None
+            # The room froze its campus at creation; the host cannot widen the deck
+            # later by starting with a different campusId.
+            room_filters = json.loads(room["filters"] or "{}")
+            frozen_campus = room_filters.get("campusId")
+            if frozen_campus and filters.get("campusId") != frozen_campus:
+                raise Problem("这个饭局创建时已选定学校，不能中途更换", 409, "CAMPUS_LOCKED")
             if filters.get("campusId"):
                 campus_ids = set(self.campuses.get(filters["campusId"], {}).get("catalogIds") or [])
             candidates = [r["id"] for r in catalog if r["price"] <= filters["maxPrice"]

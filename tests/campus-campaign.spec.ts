@@ -60,3 +60,43 @@ test("campuses and campaigns APIs filter by campus", async ({ request }) => {
     "hncj-only",
   ]);
 });
+
+test("a room freezes its campus and rejects a different campus at start", async ({
+  request,
+}) => {
+  const token = "c".repeat(64);
+  const created = await (
+    await request.post(`${base}/api/rooms`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { name: "锁定甲", requestId: "lock-campus-0001", filters: { deckSize: 6, campusId: "zzist" } },
+    })
+  ).json();
+  const code = created.room.code;
+  expect(created.room.filters.campusId).toBe("zzist");
+  await request.post(`${base}/api/rooms/${code}/join`, {
+    headers: { Authorization: `Bearer ${"d".repeat(64)}` },
+    data: { name: "锁定乙" },
+  });
+  const wrong = await request.post(`${base}/api/rooms/${code}/start`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { round: 1, filters: { deckSize: 6, campusId: "hncj" } },
+  });
+  expect(wrong.status()).toBe(409);
+  expect((await wrong.json()).code).toBe("CAMPUS_LOCKED");
+  const ok = await request.post(`${base}/api/rooms/${code}/start`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { round: 1, filters: { deckSize: 6, campusId: "zzist" } },
+  });
+  expect(ok.ok()).toBeTruthy();
+});
+
+test("a broken campaigns endpoint leaves the home page usable", async ({
+  page,
+}) => {
+  await page.route("**/api/campaigns*", (route) => route.abort("failed"));
+  await page.goto(base);
+  await expect(page.getByRole("heading", { name: "今晚吃什么" })).toBeVisible();
+  await expect(page.locator(".campaign-banner")).toHaveCount(0);
+  await page.getByRole("button", { name: /食材合成/ }).click();
+  await expect(page.locator(".ingredients-screen")).toBeVisible();
+});
