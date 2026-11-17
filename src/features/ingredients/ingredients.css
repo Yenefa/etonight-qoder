@@ -335,17 +335,17 @@
   position: relative;
   margin: 10px -10px 0;
   isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-.ingredient-grid {
-  width: 100%;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px 4px;
-  padding: 0 6px;
+  grid-template-rows: repeat(4, minmax(92px, auto));
+  gap: 8px 4px;
+  align-items: center;
+  justify-items: center;
+}
+/* The wrapper only groups the buttons; display:contents lets them occupy the
+ * 14 cells around the central plate, exactly like the original six-item ring. */
+.ingredient-grid {
+  display: contents;
 }
 .ingredient-pick {
   position: relative;
@@ -361,6 +361,49 @@
   touch-action: pan-y;
   user-select: none;
   padding: 0;
+}
+/* 5 + 2 + 2 + 5 around the 3×2 plate area. */
+.ingredient-pick:nth-child(1) {
+  grid-area: 1 / 1;
+}
+.ingredient-pick:nth-child(2) {
+  grid-area: 1 / 2;
+}
+.ingredient-pick:nth-child(3) {
+  grid-area: 1 / 3;
+}
+.ingredient-pick:nth-child(4) {
+  grid-area: 1 / 4;
+}
+.ingredient-pick:nth-child(5) {
+  grid-area: 1 / 5;
+}
+.ingredient-pick:nth-child(6) {
+  grid-area: 2 / 1;
+}
+.ingredient-pick:nth-child(7) {
+  grid-area: 2 / 5;
+}
+.ingredient-pick:nth-child(8) {
+  grid-area: 3 / 1;
+}
+.ingredient-pick:nth-child(9) {
+  grid-area: 3 / 5;
+}
+.ingredient-pick:nth-child(10) {
+  grid-area: 4 / 1;
+}
+.ingredient-pick:nth-child(11) {
+  grid-area: 4 / 2;
+}
+.ingredient-pick:nth-child(12) {
+  grid-area: 4 / 3;
+}
+.ingredient-pick:nth-child(13) {
+  grid-area: 4 / 4;
+}
+.ingredient-pick:nth-child(14) {
+  grid-area: 4 / 5;
 }
 .ingredient-pick:nth-child(3n + 1) .ingredient-art {
   rotate: -3deg;
@@ -427,10 +470,12 @@
 }
 .mix-plate {
   position: relative;
-  flex: 0 0 auto;
-  width: 182px;
-  height: 182px;
-  margin: 0 auto;
+  grid-area: 2 / 2 / 4 / 5;
+  justify-self: center;
+  align-self: center;
+  width: min(182px, 100%);
+  aspect-ratio: 1;
+  margin: 0;
   border-radius: 50%;
   background: linear-gradient(135deg, #fffefa, #e9e4da);
   border: 4px solid #fffcf6;
@@ -583,6 +628,37 @@
 .plate-items.count-5 .plated-item {
   width: 44px;
   height: 44px;
+}
+.plate-items:is(.count-6, .count-7, .count-8, .count-9) .plated-item {
+  width: 32px;
+  height: 32px;
+}
+.plate-items:is(
+    .count-10,
+    .count-11,
+    .count-12,
+    .count-13,
+    .count-14
+  )
+  .plated-item {
+  width: 26px;
+  height: 26px;
+}
+.plate-items:is(
+    .count-6,
+    .count-7,
+    .count-8,
+    .count-9,
+    .count-10,
+    .count-11,
+    .count-12,
+    .count-13,
+    .count-14
+  )
+  .plated-item
+  > span {
+  width: 11px;
+  height: 11px;
 }
 .plated-item > img {
   height: 100%;
@@ -1364,11 +1440,11 @@
   }
   .ingredient-lab {
     margin: -2px -12px -12px;
-    gap: 10px;
+    grid-template-rows: repeat(4, minmax(80px, auto));
+    gap: 6px 2px;
   }
-  .ingredient-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 9px 2px;
+  .mix-plate {
+    width: min(160px, 100%);
   }
   .ingredients-main {
     padding-left: 18px;
@@ -1385,12 +1461,12 @@
     font-size: 10px;
   }
   .ingredient-art {
-    width: 56px;
-    height: 56px;
+    width: 50px;
+    height: 50px;
   }
   .ingredient-art > img {
-    width: 41px;
-    height: 41px;
+    width: 38px;
+    height: 38px;
   }
   .ingredient-pick {
     width: 100%;
@@ -1418,16 +1494,14 @@
   }
   .mix-plate {
     width: 200px;
-    height: 200px;
   }
   .plate-inner {
     width: 160px;
     height: 160px;
   }
-  .ingredient-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 16px 6px;
-    padding: 0;
+  .ingredient-lab {
+    grid-template-rows: repeat(4, minmax(100px, auto));
+    gap: 12px 8px;
   }
   .ingredients-main {
     padding-left: 28px;
