@@ -17,7 +17,10 @@
   async function api(path, { method = "GET", body, auth = true } = {}) {
     const headers = {};
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (auth && state.token) headers.Authorization = `Bearer ${state.token}`;
+    if (auth && state.token) {
+      headers.Authorization = `Bearer ${state.token}`;
+      headers["x-community-token"] = state.token;
+    }
     const response = await fetch(API + path, {
       method,
       headers,
@@ -179,14 +182,33 @@
     button.textContent = "上传照片…";
     try {
       const photoIds = [];
+      const signedUpload = API.startsWith("/functions/");
       for (const file of state.files) {
         if (file.size > 1_500_000) throw new Error(`${file.name} 超过 1.5MB`);
-        const data = await fileToDataUrl(file);
-        const result = await api("/uploads", {
-          method: "POST",
-          body: { name: file.name, type: file.type, data },
-        });
-        photoIds.push(result.photo.id);
+        if (signedUpload) {
+          // Sites: 8KB function body → sign, PUT the bytes, then complete.
+          const sign = await api("/uploads", {
+            method: "POST",
+            body: { name: file.name, type: file.type, size: file.size },
+          });
+          const uploadUrl = sign.uploadUrl || sign.url || sign.signedUrl;
+          if (!uploadUrl) throw new Error("上传地址不可用");
+          const put = await fetch(uploadUrl, {
+            method: "PUT",
+            headers: sign.headers || {},
+            body: file,
+          });
+          if (!put.ok) throw new Error("照片上传失败");
+          const done = await api(`/uploads/${encodeURIComponent(sign.photoId)}/complete`, { method: "POST" });
+          photoIds.push(done.photo.id);
+        } else {
+          const data = await fileToDataUrl(file);
+          const result = await api("/uploads", {
+            method: "POST",
+            body: { name: file.name, type: file.type, data },
+          });
+          photoIds.push(result.photo.id);
+        }
       }
       button.textContent = "提交中…";
       const result = await api("/submissions", {

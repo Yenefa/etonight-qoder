@@ -6,8 +6,60 @@ import { application } from "./routes.mjs";
 import { catalog } from "./catalog.mjs";
 import { campuses } from "./campuses.mjs";
 import { campaigns } from "./campaigns.mjs";
+import { createCommunityService, CommunityProblem } from "./community.mjs";
 
-const handle = application({ db: createDatabaseClient(), catalog, campuses, campaigns });
+const db = createDatabaseClient();
+
+// Storage and the community tables are optional. A missing adapter or an
+// unapplied migration must degrade to "community disabled", never take the whole
+// site down.
+let storage = null;
+try {
+  const mod = await import("./_qoder/storage.mjs");
+  storage = mod.createStorageClient();
+} catch {
+  storage = null;
+}
+
+async function sendMail(to, code) {
+  const key = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("RESEND_FROM");
+  if (!key || !from)
+    throw new CommunityProblem("邮件服务尚未配置", 503, "EMAIL_NOT_CONFIGURED");
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject: "今晚吃什么 · 登录验证码",
+      text: `你的验证码是 ${code}，5 分钟内有效。不是本人操作请忽略。`,
+    }),
+  });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new CommunityProblem("验证码发送失败，请稍后再试", 502, "EMAIL_FAILED");
+  }
+  await response.body?.cancel().catch(() => {});
+}
+
+let community = null;
+try {
+  community = await createCommunityService({
+    db,
+    catalog,
+    campuses,
+    campaignsSeed: campaigns,
+    storage,
+    sendMail,
+    adminPasscode: Deno.env.get("ADMIN_PASSCODE") || null,
+    devOtp: Deno.env.get("COMMUNITY_DEV_OTP") === "1",
+  });
+} catch {
+  community = null;
+}
+
+const handle = application({ db, catalog, campuses, campaigns, community });
 
 Deno.serve(async (request) => {
   let context;

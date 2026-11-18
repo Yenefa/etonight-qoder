@@ -698,6 +698,8 @@ export default function App() {
       setTab("catalog");
       setCategory("全部");
     } else if (campaign.linkUrl === "community") {
+      window.location.assign("/community.html");
+    } else if (campaign.linkUrl === "community") {
       window.location.href = "/community.html";
     }
   };

@@ -89,6 +89,9 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             self.wfile.write(body)
 
         def token(self):
+            direct = self.headers.get("x-community-token", "")
+            if direct:
+                return direct
             auth = self.headers.get("Authorization", "")
             return auth.removeprefix("Bearer ") if auth.startswith("Bearer ") else ""
 
@@ -102,7 +105,7 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
         def admin_token(self):
             if community is None:
                 raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
-            token_value = self.cookie("te_admin")
+            token_value = self.headers.get("x-admin-token", "") or self.cookie("te_admin")
             community.admin_from_token(token_value)
             return token_value
 
@@ -288,11 +291,11 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                     community.audit("admin", "login", self.client_address[0])
                     secure = "; Secure" if os.environ.get("COOKIE_SECURE") == "1" or self.headers.get("X-Forwarded-Proto") == "https" else ""
                     cookie = f"te_admin={admin_token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400{secure}"
-                    self.reply({"ok": True}, extra_headers={"Set-Cookie": cookie})
+                    self.reply({"ok": True, "token": admin_token}, extra_headers={"Set-Cookie": cookie})
                     return
                 if path == "/api/admin/logout":
                     if community is not None:
-                        community.logout_admin(self.cookie("te_admin"))
+                        community.logout_admin(self.headers.get("x-admin-token", "") or self.cookie("te_admin"))
                         community.audit("admin", "logout", self.client_address[0])
                     self.reply({"ok": True}, extra_headers={"Set-Cookie": "te_admin=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"})
                     return

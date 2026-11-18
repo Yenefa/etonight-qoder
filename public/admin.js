@@ -3,14 +3,16 @@
     ? "/functions/v1/app/api"
     : "/api";
   const $ = (id) => document.getElementById(id);
-  const state = { campaigns: [] };
+  const state = { campaigns: [], adminToken: (() => { try { return localStorage.getItem("te-admin-token") || ""; } catch { return ""; } })() };
   const esc = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
   async function api(path, { method = "GET", body } = {}) {
+    const headers = body === undefined ? {} : { "Content-Type": "application/json" };
+    if (state.adminToken) headers["x-admin-token"] = state.adminToken;
     const response = await fetch(API + path, {
       method,
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      headers,
       credentials: "same-origin",
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -218,7 +220,9 @@
 
   $("login").addEventListener("click", async () => {
     try {
-      await api("/admin/login", { method: "POST", body: { passcode: $("passcode").value } });
+      const data = await api("/admin/login", { method: "POST", body: { passcode: $("passcode").value } });
+      state.adminToken = data.token || "";
+      try { if (state.adminToken) localStorage.setItem("te-admin-token", state.adminToken); } catch {}
       $("passcode").value = "";
       showDashboard();
     } catch (error) {
@@ -228,6 +232,8 @@
 
   $("logout").addEventListener("click", async () => {
     try { await api("/admin/logout", { method: "POST" }); } catch {}
+    state.adminToken = "";
+    try { localStorage.removeItem("te-admin-token"); } catch {}
     showLogin();
   });
 
@@ -269,5 +275,9 @@
 
   api("/admin/me")
     .then(() => showDashboard())
-    .catch(() => showLogin());
+    .catch(() => {
+      state.adminToken = "";
+      try { localStorage.removeItem("te-admin-token"); } catch {}
+      showLogin();
+    });
 })();

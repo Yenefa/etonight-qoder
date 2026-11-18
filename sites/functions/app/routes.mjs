@@ -3,6 +3,7 @@
 // unique constraints + single-row conditional writes (CAS): the managed database
 // exposes no multi-statement transactions, so every guarded write carries its own
 // predicate and every "exactly once" decision is a conditional update.
+import { CommunityProblem } from "./community.mjs";
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const sha256 = async (text) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -350,11 +351,11 @@ export function createRoomService({ db, catalog, campuses = [], campaigns = [], 
   };
 }
 
-export function application({ db, catalog, campuses = [], campaigns = [], ttl }) {
+export function application({ db, catalog, campuses = [], campaigns = [], community = null, ttl }) {
   const service = createRoomService({ db, catalog, campuses, campaigns, ttl });
-  const campaignsView = (campusId) => {
+  const campaignsView = (source, campusId) => {
     const now = Date.now();
-    return (campaigns || [])
+    return (source || [])
       .filter((item) => {
         if (!item || item.enabled === false) return false;
         if (item.campusId != null && item.campusId !== campusId) return false;
@@ -394,6 +395,17 @@ export function application({ db, catalog, campuses = [], campaigns = [], ttl })
   };
   const json = (payload, status = 200) =>
     new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  const communityToken = (request) => {
+    const direct = request.headers.get("x-community-token");
+    if (direct) return direct;
+    const auth = request.headers.get("authorization") ?? "";
+    return auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  };
+  const adminToken = (request) => request.headers.get("x-admin-token") ?? "";
+  const needCommunity = () => {
+    if (!community) throw new Problem("社区服务未启用", 503, "COMMUNITY_DISABLED");
+    return community;
+  };
 
   return async (request, ip) => {
     try {
@@ -410,11 +422,122 @@ export function application({ db, catalog, campuses = [], campaigns = [], ttl })
           demo: catalog.some((restaurant) => restaurant.demo),
           restaurantCount: catalog.length,
         });
-      if (path === "/api/restaurants" && method === "GET") return json({ restaurants: catalog });
+      if (path === "/api/restaurants" && method === "GET") {
+        const extra = community ? await community.communityVendors() : [];
+        return json({ restaurants: [...catalog, ...extra] });
+      }
       if (path === "/api/campuses" && method === "GET") return json({ campuses });
       if (path === "/api/campaigns" && method === "GET") {
         const campusId = new URL(request.url).searchParams.get("campus") || null;
-        return json({ campaigns: campaignsView(campusId) });
+        const source = community ? await community.campaigns() : campaigns;
+        return json({ campaigns: campaignsView(source, campusId) });
+      }
+      if (path === "/campaigns.json" && method === "GET")
+        return json(community ? await community.campaigns() : campaigns);
+
+      // ---- community: auth, submissions, admin, campaigns ----
+      if (path === "/api/auth/request-code" && method === "POST") {
+        needCommunity();
+        if (client) limited(client);
+        return json(await community.requestCode((await readBody(request)).email));
+      }
+      if (path === "/api/auth/verify" && method === "POST") {
+        needCommunity();
+        const body = await readBody(request);
+        return json(await community.verifyCode(body.email, body.code));
+      }
+      if (path === "/api/auth/me" && method === "GET") {
+        needCommunity();
+        const user = await community.userFromToken(communityToken(request));
+        return json({ user, points: await community.points(user.id) });
+      }
+      if (path === "/api/auth/logout" && method === "POST") {
+        needCommunity();
+        await community.logoutUser(communityToken(request));
+        return json({ ok: true });
+      }
+      if (path === "/api/my/submissions" && method === "GET") {
+        needCommunity();
+        const user = await community.userFromToken(communityToken(request));
+        return json({ submissions: await community.mySubmissions(user) });
+      }
+      if (path === "/api/uploads" && method === "POST") {
+        needCommunity();
+        const user = await community.userFromToken(communityToken(request));
+        return json(await community.signUpload(user, await readBody(request)), 201);
+      }
+      const uploadComplete = path.match(/^\/api\/uploads\/([A-Za-z0-9_-]+)\/complete$/);
+      if (uploadComplete && method === "POST") {
+        needCommunity();
+        const user = await community.userFromToken(communityToken(request));
+        return json(await community.completeUpload(user, uploadComplete[1]));
+      }
+      const uploadView = path.match(/^\/api\/uploads\/([A-Za-z0-9_-]+)$/);
+      if (uploadView && method === "GET") {
+        needCommunity();
+        const signed = await community.photoUrl(uploadView[1]);
+        const location = signed?.url ?? signed?.signedUrl ?? String(signed);
+        return new Response(null, { status: 302, headers: { location } });
+      }
+      if (path === "/api/submissions" && method === "POST") {
+        needCommunity();
+        const user = await community.userFromToken(communityToken(request));
+        return json({ submission: await community.createSubmission(user, await readBody(request)) }, 201);
+      }
+      if (path === "/api/admin/login" && method === "POST") {
+        needCommunity();
+        if (client) limited(client);
+        return json(await community.adminLogin((await readBody(request)).passcode));
+      }
+      if (path === "/api/admin/me" && method === "GET") {
+        needCommunity();
+        await community.adminFromToken(adminToken(request));
+        return json({ ok: true });
+      }
+      if (path === "/api/admin/logout" && method === "POST") {
+        needCommunity();
+        await community.logoutAdmin(adminToken(request));
+        return json({ ok: true });
+      }
+      if (path === "/api/admin/submissions" && method === "GET") {
+        needCommunity();
+        await community.adminFromToken(adminToken(request));
+        const status = new URL(request.url).searchParams.get("status");
+        return json({ submissions: await community.adminSubmissions(status) });
+      }
+      const review = path.match(/^\/api\/admin\/submissions\/([A-Za-z0-9_-]+)\/review$/);
+      if (review && method === "POST") {
+        needCommunity();
+        await community.adminFromToken(adminToken(request));
+        const body = await readBody(request);
+        return json(await community.reviewSubmission(review[1], body.action, body.note));
+      }
+      const merge = path.match(/^\/api\/admin\/submissions\/([A-Za-z0-9_-]+)\/merge$/);
+      if (merge && method === "POST") {
+        needCommunity();
+        await community.adminFromToken(adminToken(request));
+        return json(await community.mergeSubmission(merge[1], (await readBody(request)).targetId));
+      }
+      if (path === "/api/admin/campaigns" && method === "GET") {
+        needCommunity();
+        await community.adminFromToken(adminToken(request));
+        return json({ campaigns: await community.campaigns() });
+      }
+      if (path === "/api/admin/campaigns" && method === "POST") {
+        needCommunity();
+        await community.adminFromToken(adminToken(request));
+        return json({ campaign: await community.saveCampaign(await readBody(request)) });
+      }
+      if (path === "/api/admin/campaigns/delete" && method === "POST") {
+        needCommunity();
+        await community.adminFromToken(adminToken(request));
+        await community.deleteCampaign((await readBody(request)).id);
+        return json({ ok: true });
+      }
+      if (path === "/api/admin/audit" && method === "GET") {
+        needCommunity();
+        await community.adminFromToken(adminToken(request));
+        return json({ entries: await community.auditLog() });
       }
       const readMatch = path.match(/^\/api\/rooms\/([A-Z2-9]{6})$/);
       if (readMatch && method === "GET") return json({ room: await service.read(readMatch[1], tokenOf(request)) });
@@ -439,7 +562,8 @@ export function application({ db, catalog, campuses = [], campaigns = [], ttl })
       }
       throw new Problem("接口不存在", 404, "NOT_FOUND");
     } catch (e) {
-      if (e instanceof Problem) return json({ error: e.message, code: e.code }, e.status);
+      if (e instanceof Problem || e instanceof CommunityProblem)
+        return json({ error: e.message, code: e.code }, e.status ?? 400);
       return json({ error: "服务暂时忙，请稍后重试", code: "SERVER_ERROR" }, 500);
     }
   };
