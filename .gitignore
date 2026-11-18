@@ -20,3 +20,5 @@ sites/build/
 *.qoder.site
 data/candidates/
 /deliverables/
+data/uploads/
+data/uploads-test/

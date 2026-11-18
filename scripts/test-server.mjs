@@ -19,7 +19,19 @@ const env = {
   CAMPUS_PATH: resolve(root, "tests/fixtures/campus.demo.json"),
   CAMPUSES_PATH: resolve(root, "tests/fixtures/campuses.demo.json"),
   CAMPAIGNS_PATH: resolve(root, "tests/fixtures/campaigns.demo.json"),
+  COMMUNITY_DB: resolve(root, "data/community-test.sqlite"),
+  UPLOADS_DIR: resolve(root, "data/uploads-test"),
+  ADMIN_PASSCODE: "test-admin",
+  DEV_OTP: "1",
 };
+for (const file of ["data/community-test.sqlite", "data/community-test.sqlite-wal", "data/community-test.sqlite-shm"]) {
+  try {
+    rmSync(resolve(root, file), { force: true });
+  } catch {}
+}
+try {
+  rmSync(resolve(root, "data/uploads-test"), { recursive: true, force: true });
+} catch {}
 let child;
 if (process.env.E2E_BACKEND === "sites") {
   child = spawn(

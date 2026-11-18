@@ -17,15 +17,18 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
+    from .community import CommunityService
     from .core import Problem, RoomService
 except ImportError:
+    from community import CommunityService
     from core import Problem, RoomService
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def make_server(service: RoomService, host="127.0.0.1", port=8787,
-                static=ROOT / "dist", campus=None, campuses=None, campaigns=None):
+                static=ROOT / "dist", campus=None, campuses=None, campaigns=None,
+                community: CommunityService | None = None):
     limits = defaultdict(deque)
     limit_lock = threading.Lock()
     allowed_origins = set(os.environ.get("CORS_ORIGINS", "http://localhost,http://localhost:5173,http://127.0.0.1:5173").split(","))
@@ -51,7 +54,8 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
 
     def campaigns_view(campus_id):
         now = datetime.now(timezone.utc)
-        active = [item for item in (campaigns or [])
+        source = community.campaigns() if community else (campaigns or [])
+        active = [item for item in source
                   if campaign_active(item, now, campus_id)]
         active.sort(key=lambda item: item.get("priority", 0), reverse=True)
         return active
@@ -71,7 +75,7 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 self.send_header("Access-Control-Allow-Origin", origin)
                 self.send_header("Vary", "Origin")
 
-        def reply(self, payload, status=200):
+        def reply(self, payload, status=200, extra_headers=None):
             body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode()
             self.send_response(status)
             self.cors()
@@ -79,6 +83,8 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            for name, value in (extra_headers or {}).items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
 
@@ -86,13 +92,27 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             auth = self.headers.get("Authorization", "")
             return auth.removeprefix("Bearer ") if auth.startswith("Bearer ") else ""
 
-        def body(self):
+        def cookie(self, name):
+            for part in self.headers.get("Cookie", "").split(";"):
+                key, _, value = part.strip().partition("=")
+                if key == name:
+                    return value
+            return ""
+
+        def admin_token(self):
+            if community is None:
+                raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+            token_value = self.cookie("te_admin")
+            community.admin_from_token(token_value)
+            return token_value
+
+        def body(self, max_bytes=8192):
             length = self.headers.get("Content-Length", "0")
             try:
                 length = int(length)
             except ValueError:
                 raise Problem("请求长度不正确")
-            if length < 0 or length > 8192:
+            if length < 0 or length > max_bytes:
                 raise Problem("请求内容太大", 413)
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
@@ -127,7 +147,28 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
 
         def route(self):
             path = urlsplit(self.path).path
-            if path == "/api/health":
+            if community is not None and path == "/api/auth/me":
+                user = community.user_from_token(self.token())
+                self.reply({"user": user, "points": community.points(user["id"])})
+            elif community is not None and path == "/api/my/submissions":
+                user = community.user_from_token(self.token())
+                self.reply({"submissions": community.my_submissions(user)})
+            elif community is not None and path == "/api/admin/me":
+                self.admin_token()
+                self.reply({"ok": True})
+            elif community is not None and path == "/api/admin/submissions":
+                self.admin_token()
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply({"submissions": community.admin_submissions((query.get("status") or [None])[0])})
+            elif community is not None and path == "/api/admin/campaigns":
+                self.admin_token()
+                self.reply({"campaigns": community.campaigns()})
+            elif community is not None and path == "/api/admin/audit":
+                self.admin_token()
+                self.reply({"entries": community.audit_log()})
+            elif community is not None and path.startswith("/uploads/"):
+                self.serve_upload(path.rsplit("/", 1)[-1])
+            elif path == "/api/health":
                 self.reply({"status": "ok", "service": "tonight-eats",
                             "demo": any(r.get("demo") for r in service.catalog),
                             "restaurantCount": len(service.catalog)})
@@ -141,7 +182,11 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             elif path == "/campuses.json":
                 self.reply(campuses or [])
             elif path == "/campaigns.json":
-                self.reply(campaigns or [])
+                self.reply(community.campaigns() if community else (campaigns or []))
+            elif path == "/community":
+                self.serve_static("/community.html")
+            elif path == "/admin":
+                self.serve_static("/admin.html")
             elif path == "/catalog.json":
                 # Serve the validated catalog instead of the static copy so API
                 # and browser data can never drift apart.
@@ -156,6 +201,21 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 raise Problem("接口不存在", 404, "NOT_FOUND")
             else:
                 self.serve_static(path)
+
+        def serve_upload(self, name):
+            if community is None or not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+                raise Problem("图片不存在", 404, "NOT_FOUND")
+            file = (community.uploads_dir / name).resolve()
+            if not file.is_file() or not file.is_relative_to(community.uploads_dir.resolve()):
+                raise Problem("图片不存在", 404, "NOT_FOUND")
+            content = file.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", mimetypes.guess_type(file)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(content)
 
         def serve_static(self, path):
             root = Path(static).resolve()
@@ -184,7 +244,73 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
 
         def do_POST(self):
             def post():
-                path, body, token = urlsplit(self.path).path, self.body(), self.token()
+                path = urlsplit(self.path).path
+                body = self.body(4_000_000 if path == "/api/uploads" else 8192)
+                token = self.token()
+                if path == "/api/auth/request-code":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    self.reply(community.request_code(body.get("email")))
+                    return
+                if path == "/api/auth/verify":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    self.reply(community.verify_code(body.get("email"), body.get("code")))
+                    return
+                if path == "/api/auth/logout":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    community.logout_user(token)
+                    self.reply({"ok": True})
+                    return
+                if path == "/api/uploads":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    photo = community.upload_photo(user, body.get("name"), body.get("type"), body.get("data"))
+                    self.reply({"photo": photo})
+                    return
+                if path == "/api/submissions":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    self.reply({"submission": community.create_submission(user, body)})
+                    return
+                if path == "/api/admin/login":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    admin_token = community.login_admin(body.get("passcode"))
+                    cookie = f"te_admin={admin_token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400"
+                    self.reply({"ok": True}, extra_headers={"Set-Cookie": cookie})
+                    return
+                if path == "/api/admin/logout":
+                    if community is not None:
+                        community.logout_admin(self.cookie("te_admin"))
+                    self.reply({"ok": True}, extra_headers={"Set-Cookie": "te_admin=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"})
+                    return
+                if path == "/api/admin/campaigns":
+                    self.admin_token()
+                    self.reply({"campaign": community.save_campaign(body)})
+                    return
+                if path == "/api/admin/campaigns/delete":
+                    self.admin_token()
+                    community.delete_campaign(body.get("id"))
+                    self.reply({"ok": True})
+                    return
+                admin_match = re.fullmatch(r"/api/admin/submissions/([^/]+)/(review|merge)", path)
+                if admin_match:
+                    self.admin_token()
+                    submission_id, action = admin_match.groups()
+                    if action == "review":
+                        result = community.review_submission(submission_id, body.get("action"), body.get("note"))
+                        if result.get("vendor"):
+                            service.add_catalog_vendor(result["vendor"])
+                        if result.get("status") == "revoked":
+                            service.remove_catalog_vendor(f"community-{submission_id}")
+                        self.reply(result)
+                    else:
+                        self.reply(community.merge_submission(submission_id, body.get("targetId")))
+                    return
                 if path == "/api/rooms":
                     self.limited()
                     room = service.create(token, body.get("name", "饭搭子"), body.get("filters"), body.get("requestId"), body.get("theme"))
@@ -238,16 +364,32 @@ def main():
     campus = json.loads(campus_path.read_text(encoding="utf-8")) if campus_path.exists() else None
     campuses = json.loads(campuses_path.read_text(encoding="utf-8")) if campuses_path.exists() else []
     campaigns = json.loads(campaigns_path.read_text(encoding="utf-8")) if campaigns_path.exists() else []
-    service = RoomService(args.db, catalog, campuses)
+    community_db = Path(os.environ.get("COMMUNITY_DB", ROOT / "data" / "community.sqlite"))
+    uploads_dir = Path(os.environ.get("UPLOADS_DIR", ROOT / "data" / "uploads"))
+    community = CommunityService(
+        community_db,
+        catalog=catalog,
+        campuses=campuses,
+        campaigns_seed=campaigns,
+        uploads_dir=uploads_dir,
+        admin_passcode=os.environ.get("ADMIN_PASSCODE") or None,
+        dev_otp=os.environ.get("DEV_OTP", "1") != "0",
+    )
+    service = RoomService(args.db, catalog + community.community_vendors(), campuses)
     service.cleanup()
     server = make_server(service, args.host, args.port, campus=campus,
-                         campuses=campuses, campaigns=campaigns)
+                         campuses=campuses, campaigns=campaigns, community=community)
     print(f"今晚吃啥已启动：http://localhost:{args.port}", flush=True)
     addresses = {info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
     for address in sorted(addresses):
         if not address.startswith("127."):
             print(f"同一 Wi-Fi 手机访问：http://{address}:{args.port}", flush=True)
     print("安卓 App：在右上角连接设置中填写同一服务地址。Ctrl+C 停止。", flush=True)
+    print(f"共建页面：http://localhost:{args.port}/community  后台：http://localhost:{args.port}/admin", flush=True)
+    if community.generated_admin_passcode:
+        print(f"后台临时口令：{community.generated_admin_passcode}", flush=True)
+    if community.dev_otp:
+        print("开发模式 OTP 已开启：验证码会显示在页面并打印到控制台。生产请设置 DEV_OTP=0 并接入邮件服务。", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

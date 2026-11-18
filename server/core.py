@@ -56,6 +56,27 @@ class RoomService:
             if "theme" not in columns:
                 db.execute("ALTER TABLE rooms ADD COLUMN theme TEXT")
 
+    def add_catalog_vendor(self, vendor):
+        """Add an approved community vendor to the in-memory catalog used by
+        new rooms. Existing rooms keep their frozen snapshot."""
+        vendor_id = vendor.get("id")
+        if not vendor_id or any(item.get("id") == vendor_id for item in self.catalog):
+            return
+        self.catalog.append(vendor)
+        self.by_id[vendor_id] = vendor
+        campus = self.campuses.get(vendor.get("campusId"))
+        if campus is not None:
+            ids = campus.setdefault("catalogIds", [])
+            if vendor_id not in ids:
+                ids.append(vendor_id)
+
+    def remove_catalog_vendor(self, vendor_id):
+        self.catalog = [item for item in self.catalog if item.get("id") != vendor_id]
+        self.by_id.pop(vendor_id, None)
+        for campus in self.campuses.values():
+            if vendor_id in (campus.get("catalogIds") or []):
+                campus["catalogIds"].remove(vendor_id)
+
     @contextmanager
     def connection(self):
         db = sqlite3.connect(self.database, timeout=15, isolation_level=None)

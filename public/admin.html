@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>共建后台 · 今晚吃什么</title>
+  <link rel="stylesheet" href="/community.css" />
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <h1>共建后台</h1>
+        <p class="muted">提交审核、活动 CRUD 与操作审计。仅授权口令可访问。</p>
+      </div>
+      <a class="home" href="/community">返回共建页</a>
+    </header>
+
+    <section class="card" id="login-card">
+      <h2>后台登录</h2>
+      <label class="field"><span>管理员口令</span>
+        <input id="passcode" type="password" autocomplete="current-password" placeholder="服务端启动时打印的临时口令" />
+      </label>
+      <div id="login-notice" class="notice hidden"></div>
+      <button id="login">进入后台</button>
+    </section>
+
+    <section class="hidden" id="dashboard">
+      <div class="card">
+        <div class="row" style="align-items:center">
+          <div><h2 style="margin:0">操作台</h2><p class="muted">所有审核与活动修改都会写入审计日志。</p></div>
+          <div style="text-align:right"><button id="logout" class="ghost">退出后台</button></div>
+        </div>
+        <div class="tabs">
+          <button class="active" data-tab="submissions">提交审核</button>
+          <button data-tab="campaigns">活动 CRUD</button>
+          <button data-tab="audit">审计日志</button>
+        </div>
+      </div>
+
+      <section id="tab-submissions">
+        <div class="card">
+          <div class="row" style="align-items:end">
+            <label class="field"><span>状态筛选</span>
+              <select id="status-filter">
+                <option value="">全部</option>
+                <option value="pending">待审核</option>
+                <option value="approved">已通过</option>
+                <option value="rejected">已驳回</option>
+                <option value="revoked">已撤销</option>
+                <option value="merged">已合并</option>
+              </select>
+            </label>
+            <button id="reload-submissions" class="secondary">刷新</button>
+          </div>
+          <div id="submission-notice" class="notice hidden"></div>
+          <div id="submission-list"></div>
+        </div>
+      </section>
+
+      <section id="tab-campaigns" class="hidden">
+        <div class="card">
+          <h2 id="campaign-form-title">新建活动</h2>
+          <div class="row">
+            <label class="field"><span>ID（编辑时不要改）</span><input id="c-id" placeholder="留空自动生成" /></label>
+            <label class="field"><span>优先级 0–100</span><input id="c-priority" type="number" min="0" max="100" value="10" /></label>
+          </div>
+          <label class="field"><span>标题</span><input id="c-title" maxlength="60" /></label>
+          <label class="field"><span>副标题</span><input id="c-subtitle" maxlength="120" /></label>
+          <div class="row">
+            <label class="field"><span>图片路径 / URL（可空）</span><input id="c-image" placeholder="/images/duo-bear.jpg" /></label>
+            <label class="field"><span>按钮文案</span><input id="c-cta" maxlength="12" value="去看看" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>链接类型</span>
+              <select id="c-link-type"><option value="internal">站内动作</option><option value="external">外部链接</option></select>
+            </label>
+            <label class="field"><span>链接值</span><input id="c-link-url" placeholder="ingredients / community / https://…" /></label>
+            <label class="field"><span>学校 ID（空=全校区）</span><input id="c-campus" placeholder="zzist" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>开始时间（ISO）</span><input id="c-starts" value="2026-11-01T00:00:00+08:00" /></label>
+            <label class="field"><span>结束时间（ISO）</span><input id="c-ends" value="2026-12-31T23:59:59+08:00" /></label>
+            <label class="field"><span>启用</span>
+              <select id="c-enabled"><option value="true">是</option><option value="false">否</option></select>
+            </label>
+          </div>
+          <div class="actions">
+            <button id="save-campaign">保存活动</button>
+            <button id="reset-campaign" class="secondary">清空表单</button>
+          </div>
+          <div id="campaign-notice" class="notice hidden"></div>
+        </div>
+        <div class="card">
+          <h2>现有活动</h2>
+          <div id="campaign-list"></div>
+        </div>
+      </section>
+
+      <section id="tab-audit" class="hidden">
+        <div class="card">
+          <h2>审计日志</h2>
+          <div id="audit-list"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="/admin.js" defer></script>
+</body>
+</html>
