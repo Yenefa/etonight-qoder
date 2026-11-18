@@ -8,6 +8,23 @@
 - 复现：`SITE_URL=https://tonight-eats-c1xtkz8121y.qoder.zone node sites/verify/live.mjs`。
 - 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地 64/64 浏览器测试 + 公网产物前缀核验覆盖）。
 - 2026-11-17 增量：房间主题 `theme jsonb`、目录导入校验、`/catalog.json` 与 `/campus.json` 同源返回；发布前需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql` 并重新打包函数。
+- 2026-11-18 增量：社区后端已移植上线（`sites/functions/app/community.mjs`），迁移 `migrations/2026-11-18-community.sql` 已应用。`/community.html`、`/admin.html` 均 200；未配置邮件/口令时返回 503 而非 500。**上线前需在 Sites Settings 配置 `RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`**，否则 OTP 与后台不可用。
+
+## 社区后端（Sites）
+
+| 端点 | 说明 |
+| --- | --- |
+| `POST /api/auth/request-code` | 邮箱验证码（60s 重发、每日 5 次、5 分钟有效） |
+| `POST /api/auth/verify` | 校验并建会话，返回积分 |
+| `GET /api/auth/me`、`POST /api/auth/logout` | 会话 |
+| `POST /api/uploads` → `PUT 签名地址` → `POST /api/uploads/:id/complete` | Storage 直传（绕开 8KB body 限制） |
+| `GET /api/uploads/:id` | 302 到短时签名地址 |
+| `POST /api/submissions`、`GET /api/my/submissions` | 新店提交（仅库里没有的店） |
+| `POST /api/admin/login`、`GET /api/admin/me`、`POST /api/admin/logout` | 后台会话 |
+| `GET /api/admin/submissions`、`POST .../review`、`POST .../merge` | 审核与合并 |
+| `GET/POST /api/admin/campaigns`、`POST /api/admin/campaigns/delete`、`GET /api/admin/audit` | 活动 CRUD 与审计 |
+
+凭证头：用户 `x-community-token`，后台 `x-admin-token`（网关会改写 `Authorization`）。社区服务初始化失败只会让社区端点返回 503，不影响主站。
 
 ## 集成过程中修正的三点（重要）
 
