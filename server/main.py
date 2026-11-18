@@ -279,13 +279,21 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 if path == "/api/admin/login":
                     if community is None:
                         raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
-                    admin_token = community.login_admin(body.get("passcode"))
-                    cookie = f"te_admin={admin_token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400"
+                    self.limited()
+                    try:
+                        admin_token = community.login_admin(body.get("passcode"))
+                    except Problem:
+                        community.audit("admin", "login_failed", self.client_address[0])
+                        raise
+                    community.audit("admin", "login", self.client_address[0])
+                    secure = "; Secure" if os.environ.get("COOKIE_SECURE") == "1" or self.headers.get("X-Forwarded-Proto") == "https" else ""
+                    cookie = f"te_admin={admin_token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400{secure}"
                     self.reply({"ok": True}, extra_headers={"Set-Cookie": cookie})
                     return
                 if path == "/api/admin/logout":
                     if community is not None:
                         community.logout_admin(self.cookie("te_admin"))
+                        community.audit("admin", "logout", self.client_address[0])
                     self.reply({"ok": True}, extra_headers={"Set-Cookie": "te_admin=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"})
                     return
                 if path == "/api/admin/campaigns":
@@ -309,7 +317,10 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                             service.remove_catalog_vendor(f"community-{submission_id}")
                         self.reply(result)
                     else:
-                        self.reply(community.merge_submission(submission_id, body.get("targetId")))
+                        merged = community.merge_submission(submission_id, body.get("targetId"))
+                        if merged.get("removedVendorId"):
+                            service.remove_catalog_vendor(merged["removedVendorId"])
+                        self.reply(merged)
                     return
                 if path == "/api/rooms":
                     self.limited()
@@ -373,7 +384,7 @@ def main():
         campaigns_seed=campaigns,
         uploads_dir=uploads_dir,
         admin_passcode=os.environ.get("ADMIN_PASSCODE") or None,
-        dev_otp=os.environ.get("DEV_OTP", "1") != "0",
+        dev_otp=os.environ.get("DEV_OTP") == "1",
     )
     service = RoomService(args.db, catalog + community.community_vendors(), campuses)
     service.cleanup()

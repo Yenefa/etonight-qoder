@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+set DEV_OTP=1
 title 今晚吃啥 - 双人选餐服务
 where py >nul 2>nul
 if %errorlevel% equ 0 (

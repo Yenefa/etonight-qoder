@@ -15,6 +15,7 @@ async function login(page: import("@playwright/test").Page, email: string) {
   await page.goto(`${base}/community.html`);
   await page.getByLabel("邮箱").fill(email);
   await page.getByRole("button", { name: "获取验证码" }).click();
+  await expect(page.locator("#auth-verify")).toBeVisible();
   await expect(page.locator("#code")).not.toHaveValue("");
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page.locator("#account-card")).toBeVisible();
@@ -78,19 +79,25 @@ test("duplicate names are flagged and admin campaign CRUD updates the public lis
   const campaignTitle = `E2E 活动 ${Date.now()}`;
   try {
     await login(page, `dup-${Date.now()}@example.com`);
-    for (let index = 0; index < 2; index += 1) {
-      await page.locator("#name").fill(duplicateName);
+    const fillAndSubmit = async (name: string, photoName: string) => {
+      await page.locator("#name").fill(name);
       await page.locator("#address").fill("东门夜市 2 号");
       await page.locator("#lat").fill("34.7501");
       await page.locator("#lng").fill("113.6201");
       await page.locator("#photos").setInputFiles({
-        name: `store-${index}.png`,
+        name: photoName,
         mimeType: "image/png",
         buffer: PNG,
       });
       await page.locator("#authorize").check();
       await page.getByRole("button", { name: "提交审核" }).click();
-    }
+      await expect(page.getByRole("button", { name: "提交审核" })).toBeEnabled();
+    };
+    await fillAndSubmit(duplicateName, "store-1.png");
+    await expect(page.locator("#submit-notice")).toContainText("已提交");
+    await fillAndSubmit(duplicateName, "store-2.png");
+    await expect(page.locator("#submit-notice")).toContainText("已经在目录里或已有人提交");
+    await fillAndSubmit(`${duplicateName}分店`, "store-3.png");
     await expect(page.locator("#submit-notice")).toContainText("疑似与");
 
     await admin.goto(`${base}/admin.html`);

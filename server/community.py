@@ -310,6 +310,13 @@ class CommunityService:
             raise Problem("图片数据不正确")
         if not raw or len(raw) > MAX_PHOTO_BYTES:
             raise Problem("图片需小于 1.5MB")
+        signatures = {
+            "image/jpeg": raw.startswith(b"\xff\xd8\xff"),
+            "image/png": raw.startswith(b"\x89PNG\r\n\x1a\n"),
+            "image/webp": raw.startswith(b"RIFF") and raw[8:12] == b"WEBP",
+        }
+        if not signatures.get(mime, False):
+            raise Problem("图片内容与类型不匹配")
         digest = hashlib.sha256(raw).hexdigest()
         photo_id = f"p_{secrets.token_hex(8)}"
         filename = f"{photo_id}{PHOTO_TYPES[mime]}"
@@ -365,7 +372,11 @@ class CommunityService:
                 if not photo:
                     raise Problem("照片无效或已被使用")
                 photos.append(photo)
-            duplicate_of, duplicate_reason = self._find_duplicate(db, name, lat, lng)
+            duplicate_of, duplicate_reason, duplicate_kind = self._find_duplicate(
+                db, name, lat, lng, campus["id"]
+            )
+            if duplicate_kind == "name":
+                raise Problem("这家店已经在目录里或已有人提交，请等待审核", 409, "DUPLICATE_SUBMISSION")
             submission_id = f"s_{secrets.token_hex(8)}"
             now = _now()
             db.execute(
@@ -380,20 +391,32 @@ class CommunityService:
                 db.execute("UPDATE photos SET submission_id=? WHERE id=?", (submission_id, photo["id"]))
         return self._submission(submission_id)
 
-    def _find_duplicate(self, db, name, lat, lng):
+    def _find_duplicate(self, db, name, lat, lng, campus_id):
         target = normalize_name(name)
+        campus = self.campuses.get(campus_id) or {}
+        campus_ids = set(campus.get("catalogIds") or [])
         candidates = []
         for item in self.catalog:
+            if campus_ids and item["id"] not in campus_ids:
+                continue
             candidates.append((item["id"], item["name"], item.get("coordinates")))
-        for row in db.execute("SELECT id,name,lat,lng FROM submissions WHERE status IN ('pending','approved')"):
-            candidates.append((row["id"], row["name"], {"latitude": row["lat"], "longitude": row["lng"]} if row["lat"] is not None else None))
+        for row in db.execute(
+            "SELECT id,name,lat,lng FROM submissions "
+            "WHERE status IN ('pending','approved') AND campus_id=?",
+            (campus_id,),
+        ):
+            candidates.append(
+                (row["id"], row["name"],
+                 {"latitude": row["lat"], "longitude": row["lng"]} if row["lat"] is not None else None)
+            )
+        near = None
         for item_id, item_name, coords in candidates:
             if normalize_name(item_name) == target:
-                return item_id, "同名"
-            if coords and coords.get("latitude") is not None and coords.get("longitude") is not None:
+                return item_id, "同名", "name"
+            if near is None and coords and coords.get("latitude") is not None and coords.get("longitude") is not None:
                 if haversine_meters(lat, lng, coords["latitude"], coords["longitude"]) <= 500:
-                    return item_id, "500 米内"
-        return None, None
+                    near = (item_id, "500 米内", "near")
+        return near if near else (None, None, None)
 
     def _photos(self, db, submission_id):
         return [
@@ -524,12 +547,37 @@ class CommunityService:
             if not row or row["status"] not in ("pending", "approved"):
                 raise Problem("当前提交不能合并", 409, "WRONG_STATUS")
             target = db.execute("SELECT * FROM submissions WHERE id=?", (target_id,)).fetchone()
-            if not target:
+            if target:
+                if target["status"] in ("rejected", "revoked", "merged"):
+                    raise Problem("合并目标状态不能作为主记录", 409, "WRONG_STATUS")
+                cursor = target
+                for _ in range(20):
+                    if not cursor or not cursor["duplicate_of"]:
+                        break
+                    if cursor["duplicate_of"] == submission_id:
+                        raise Problem("合并关系不能成环", 409, "MERGE_CYCLE")
+                    cursor = db.execute(
+                        "SELECT * FROM submissions WHERE id=?", (cursor["duplicate_of"],)
+                    ).fetchone()
+            elif not any(item.get("id") == target_id for item in self.catalog):
                 raise Problem("合并目标不存在", 404, "NOT_FOUND")
             now = _now()
+            removed_vendor_id = None
+            if row["status"] == "approved":
+                removed_vendor_id = f"community-{submission_id}"
+                db.execute("UPDATE community_vendors SET active=0 WHERE submission_id=?", (submission_id,))
+                db.execute(
+                    "INSERT OR IGNORE INTO ledger(user_id,delta,reason,ref,created_at) VALUES(?,?,?,?,?)",
+                    (row["user_id"], -POINTS_PER_STORE, "submission_merged", submission_id, now),
+                )
             db.execute("UPDATE submissions SET status='merged',duplicate_of=?,reviewed_at=?,updated_at=? WHERE id=?", (target_id, now, now, submission_id))
             self.audit("admin", "merge_submission", submission_id, target_id, db=db)
-        return {"status": "merged", "target": target_id}
+        return {
+            "status": "merged",
+            "target": target_id,
+            "removedVendorId": removed_vendor_id,
+            "points": -POINTS_PER_STORE if removed_vendor_id else 0,
+        }
 
     def community_vendors(self):
         with self.connection() as db:
@@ -634,6 +682,18 @@ class CommunityService:
             raise Problem("内链动作无效")
         if campaign["linkType"] == "external" and not str(campaign["linkUrl"]).startswith(("http://", "https://")):
             raise Problem("外链必须是 http(s)")
+        try:
+            starts = datetime.fromisoformat(str(campaign["startsAt"]).replace("Z", "+00:00"))
+            ends = datetime.fromisoformat(str(campaign["endsAt"]).replace("Z", "+00:00"))
+        except ValueError:
+            raise Problem("活动时间必须是 ISO 格式")
+        if starts >= ends:
+            raise Problem("活动开始时间必须早于结束时间")
+        if campaign.get("campusId") not in (None, "") and campaign["campusId"] not in self.campuses:
+            raise Problem("活动校区不存在")
+        priority = campaign.get("priority", 0)
+        if not isinstance(priority, int) or not 0 <= priority <= 100:
+            raise Problem("活动优先级需在 0–100 之间")
         with self.transaction() as db:
             self._save_campaign_row(db, campaign)
         self.audit("admin", "save_campaign", campaign["id"])
