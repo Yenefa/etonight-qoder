@@ -49,6 +49,7 @@ import type {
 } from "./types";
 import { DEFAULT_FILTERS } from "./types";
 import { DEFAULT_CAMPUS } from "./features/places/campus";
+import CategoryRail from "./features/catalog/CategoryRail";
 import { navigationTarget } from "./features/places/navigation";
 import { distanceLabel } from "./features/places/distance";
 import { categoryFacets, hasRealVendors, regionFacets } from "./features/places/facets";
@@ -969,21 +970,11 @@ export default function App() {
                           : `${catalogForCampus.length} 个示例灵感，等你和饭搭子慢慢探索。`}
                     </p>
                   </div>
-                  <div className="category-scroll">
-                    {["全部", ...categories.map((item) => item.name)].map((c) => {
-                      const facet = categories.find((item) => item.name === c);
-                      return (
-                        <button
-                          key={c}
-                          className={category === c ? "chip active" : "chip"}
-                          onClick={() => setCategory(c)}
-                        >
-                          {facet && <Emote symbol={facet.emoji} />}
-                          {c}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <CategoryRail
+                    categories={categories}
+                    value={category}
+                    onChange={setCategory}
+                  />
                   <div className="food-grid">
                     {catalogForCampus
                       .filter(

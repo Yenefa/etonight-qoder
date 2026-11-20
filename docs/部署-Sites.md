@@ -65,11 +65,11 @@
 npm run test:sites                                  # V1–V13：13/13 通过
 npm run data:check
 npm run build
-E2E_BACKEND=sites npx playwright test               # 64/66 通过（社区 2 项仅本地 Python）
+E2E_BACKEND=sites npx playwright test               # 65/67 通过（社区 2 项仅本地 Python）
 ```
 
 - V1–V13 覆盖：筛选发牌、空候选、非法筛选、乱序/未知卡、同票幂等与改票拒绝、真实交集单次抽取、空交集、重开双确认与旧轮次、目录冻结、对方票面不外泄、并发抢座、过期、房间主题校验与共享。
-- 66 项浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种食材/50 道菜谱、菜谱分享/收藏再做/商家关联/饭局主题、营业时间/距离/导航诚实矩阵、动态筛选、多校区切换/校区冻结、活动横幅；社区 2 项仅对本地 Python 后端运行。
+- 67 项浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种食材/50 道菜谱、菜谱分享/收藏再做/商家关联/饭局主题、营业时间/距离/导航诚实矩阵、动态筛选、多校区切换/校区冻结、活动横幅、分类轨道；社区 2 项仅对本地 Python 后端运行。
 - `scripts/test-server.mjs` 使用 `tests/fixtures/` 的固定目录；若需要验证真实 `VITE_BACKEND=sites` 前缀，先 `VITE_BACKEND=sites npm run build`，再跑同一套测试。
 
 ## 云端步骤（MCP 恢复后执行）
