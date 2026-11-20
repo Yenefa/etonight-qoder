@@ -1190,16 +1190,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-06",
-    "name": "现烙卷饼（招牌未拍全）",
+    "id": "stall-07",
+    "name": "夫妻俩大饼卷肉",
     "kind": "stall",
     "category": "面食",
     "region": "小摊街",
-    "price": 8,
+    "price": 10,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-06.jpg",
-    "description": "现烙饼卷卤肉、配菜；招牌未拍全，名称待核实。价格以现场为准。",
+    "image": "/images/vendors/stall-07.jpg",
+    "description": "大饼卷肉、加蛋/加肠/全家福，8–10 元。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1231,16 +1231,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-07",
-    "name": "夫妻俩大饼卷肉",
+    "id": "stall-08",
+    "name": "鸡蛋灌饼·煎饼果子",
     "kind": "stall",
     "category": "面食",
     "region": "小摊街",
-    "price": 10,
+    "price": 8,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-07.jpg",
-    "description": "大饼卷肉、加蛋/加肠/全家福，8–10 元。价格以现场为准。",
+    "image": "/images/vendors/stall-08.jpg",
+    "description": "鸡蛋灌饼、煎饼果子、鸡蛋韭菜盒子。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1272,16 +1272,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-08",
-    "name": "鸡蛋灌饼·煎饼果子",
+    "id": "stall-09",
+    "name": "大桶糖水·五谷粥",
     "kind": "stall",
-    "category": "面食",
+    "category": "甜品",
     "region": "小摊街",
-    "price": 8,
+    "price": 5,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-08.jpg",
-    "description": "鸡蛋灌饼、煎饼果子、鸡蛋韭菜盒子。价格以现场为准。",
+    "image": "/images/vendors/stall-09.jpg",
+    "description": "大桶糖水与五谷粥，4 元起；丝滑南瓜沙。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1313,16 +1313,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-09",
-    "name": "大桶糖水·五谷粥",
+    "id": "stall-10",
+    "name": "豫东烧饼",
     "kind": "stall",
-    "category": "甜品",
+    "category": "面食",
     "region": "小摊街",
-    "price": 5,
+    "price": 3,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-09.jpg",
-    "description": "大桶糖水与五谷粥，4 元起；丝滑南瓜沙。价格以现场为准。",
+    "image": "/images/vendors/stall-10.jpg",
+    "description": "现打豫东烧饼，一元一个起。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1354,16 +1354,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-10",
-    "name": "豫东烧饼",
+    "id": "stall-11",
+    "name": "潮汕薄皮蒸饺",
     "kind": "stall",
-    "category": "面食",
+    "category": "小吃",
     "region": "小摊街",
-    "price": 3,
+    "price": 12,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-10.jpg",
-    "description": "现打豫东烧饼，一元一个起。价格以现场为准。",
+    "image": "/images/vendors/stall-11.jpg",
+    "description": "纯手工薄皮蒸饺，鲜虾/韭菜/玉米等，10–18 元/份。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1395,16 +1395,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-11",
-    "name": "潮汕薄皮蒸饺",
+    "id": "stall-12",
+    "name": "东北土豆泥拌饭",
     "kind": "stall",
-    "category": "小吃",
+    "category": "米饭",
     "region": "小摊街",
-    "price": 12,
+    "price": 8,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-11.jpg",
-    "description": "纯手工薄皮蒸饺，鲜虾/韭菜/玉米等，10–18 元/份。",
+    "image": "/images/vendors/stall-12.jpg",
+    "description": "手工现捣土豆泥拌饭，8 元起。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1436,16 +1436,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-12",
-    "name": "东北土豆泥拌饭",
+    "id": "stall-13",
+    "name": "爆浆芝士猪排",
     "kind": "stall",
-    "category": "米饭",
+    "category": "小吃",
     "region": "小摊街",
-    "price": 8,
+    "price": 10,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-12.jpg",
-    "description": "手工现捣土豆泥拌饭，8 元起。价格以现场为准。",
+    "image": "/images/vendors/stall-13.jpg",
+    "description": "现炸芝士猪排，一口爆浆；郑州首家。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1477,16 +1477,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-13",
-    "name": "爆浆芝士猪排",
+    "id": "stall-14",
+    "name": "热饮糖水铺",
     "kind": "stall",
-    "category": "小吃",
+    "category": "甜品",
     "region": "小摊街",
-    "price": 10,
+    "price": 8,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-13.jpg",
-    "description": "现炸芝士猪排，一口爆浆；郑州首家。价格以现场为准。",
+    "image": "/images/vendors/stall-14.jpg",
+    "description": "热饮糖水、芋泥、小料自助。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1518,16 +1518,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-14",
-    "name": "热饮糖水铺",
+    "id": "stall-15",
+    "name": "手工菜馍油馍",
     "kind": "stall",
-    "category": "甜品",
+    "category": "面食",
     "region": "小摊街",
-    "price": 8,
+    "price": 5,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-14.jpg",
-    "description": "热饮糖水、芋泥、小料自助。价格以现场为准。",
+    "image": "/images/vendors/stall-15.jpg",
+    "description": "手工菜馍、油馍，现做现卖。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1559,16 +1559,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-15",
-    "name": "手工菜馍油馍",
+    "id": "stall-16",
+    "name": "铁板鱿鱼",
     "kind": "stall",
-    "category": "面食",
+    "category": "小吃",
     "region": "小摊街",
-    "price": 5,
+    "price": 10,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-15.jpg",
-    "description": "手工菜馍、油馍，现做现卖。价格以现场为准。",
+    "image": "/images/vendors/stall-16.jpg",
+    "description": "铁板鱿鱼，秘制酱汁。价格以现场为准。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1600,16 +1600,16 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-16",
-    "name": "铁板鱿鱼",
+    "id": "stall-17",
+    "name": "三洋文烤生蚝·参汤花甲",
     "kind": "stall",
     "category": "小吃",
     "region": "小摊街",
-    "price": 10,
+    "price": 15,
     "priceMax": null,
     "currency": "CNY",
-    "image": "/images/vendors/stall-16.jpg",
-    "description": "铁板鱿鱼，秘制酱汁。价格以现场为准。",
+    "image": "/images/vendors/stall-17.jpg",
+    "description": "烤生蚝（小/中/大）、参汤花甲、花甲粉，10–22 元。",
     "tags": [
       "夜市",
       "现做现卖"
@@ -1641,47 +1641,6 @@ export const catalog = [
     }
   },
   {
-    "id": "stall-17",
-    "name": "三洋文烤生蚝·参汤花甲",
-    "kind": "stall",
-    "category": "小吃",
-    "region": "小摊街",
-    "price": 15,
-    "priceMax": null,
-    "currency": "CNY",
-    "image": "/images/vendors/stall-17.jpg",
-    "description": "烤生蚝（小/中/大）、参汤花甲、花甲粉，10–22 元。",
-    "tags": [
-      "夜市",
-      "现做现卖"
-    ],
-    "demo": false,
-    "locationLabel": "小摊街东侧（自南向北第17摊）",
-    "address": null,
-    "floor": null,
-    "window": null,
-    "distanceMeters": null,
-    "coordinates": null,
-    "hours": [],
-    "hoursNote": "夜间出摊，时间以现场为准",
-    "locationPrecision": "landmark",
-    "locationNote": "小摊街东侧，自南向北第17摊",
-    "servesRecipeIds": [],
-    "verification": {
-      "status": "pending",
-      "source": null,
-      "verifiedAt": null
-    },
-    "imageSource": {
-      "provider": "本人拍摄",
-      "url": "",
-      "kind": "on-site-photo",
-      "note": "2026-11-20 小摊街实拍",
-      "license": "本人拍摄，授权本项目使用",
-      "takenAt": "2026-11-20"
-    }
-  },
-  {
     "id": "stall-18",
     "name": "宋仟碗卤味螺蛳粉·串串麻辣烫",
     "kind": "stall",
@@ -1697,7 +1656,7 @@ export const catalog = [
       "现做现卖"
     ],
     "demo": false,
-    "locationLabel": "小摊街东侧（自南向北第18摊）",
+    "locationLabel": "小摊街东侧（自南向北第17摊）",
     "address": null,
     "floor": null,
     "window": null,
@@ -1706,7 +1665,7 @@ export const catalog = [
     "hours": [],
     "hoursNote": "夜间出摊，时间以现场为准",
     "locationPrecision": "landmark",
-    "locationNote": "小摊街东侧，自南向北第18摊",
+    "locationNote": "小摊街东侧，自南向北第17摊",
     "servesRecipeIds": [],
     "verification": {
       "status": "pending",

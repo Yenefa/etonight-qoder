@@ -80,7 +80,6 @@ export const campuses = [
       "stall-03",
       "stall-04",
       "stall-05",
-      "stall-06",
       "stall-07",
       "stall-08",
       "stall-09",
