@@ -4,6 +4,8 @@
     : "/api";
   const $ = (id) => document.getElementById(id);
   const state = { campaigns: [], adminToken: (() => { try { return localStorage.getItem("te-admin-token") || ""; } catch { return ""; } })() };
+  const IS_SITES = API !== "/api";
+  const vendors = { rows: [], campuses: [], loaded: false, editing: null };
   const esc = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
@@ -218,6 +220,233 @@
     </tbody></table>`;
   }
 
+  const KIND_LABEL = { stall: "摊位", shop: "门店", canteen: "食堂档口" };
+  const VERIFY_LABEL = { demo: "示例", pending: "待核实", verified: "已核实" };
+
+  const campusName = (id) => vendors.campuses.find((item) => item.id === id)?.name || id;
+
+  function fillCampusFilter() {
+    const select = $("v-campus-filter");
+    const current = select.value;
+    select.innerHTML = '<option value="">全部校区</option>' +
+      vendors.campuses.map((item) => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("");
+    select.value = vendors.campuses.some((item) => item.id === current) ? current : "";
+  }
+
+  function currentCampus() {
+    return vendors.campuses.find((item) => item.id === $("v-campus").value) || vendors.campuses[0] || null;
+  }
+
+  function fillChoices(id, values, selected) {
+    const select = $(id);
+    const list = [...new Set((values || []).filter(Boolean))];
+    if (selected && !list.includes(selected)) list.unshift(selected);
+    select.innerHTML = list.map((value) => `<option value="${esc(value)}">${esc(value)}</option>`).join("");
+    if (selected) select.value = selected;
+  }
+
+  function syncChoices(selectedRegion, selectedCategory) {
+    const campus = currentCampus();
+    fillChoices("v-region", campus?.regions || [], selectedRegion ?? $("v-region").value);
+    fillChoices("v-category", (campus?.categories || []).map((item) => item.name), selectedCategory ?? $("v-category").value);
+  }
+
+  function suggestId(kind) {
+    const prefix = kind === "stall" ? "stall" : kind === "canteen" ? "canteen" : "shop";
+    const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+    let max = 0;
+    for (const row of vendors.rows) {
+      const match = String(row.id || "").match(pattern);
+      if (match) max = Math.max(max, Number(match[1]));
+    }
+    return `${prefix}-${String(max + 1).padStart(2, "0")}`;
+  }
+
+  async function loadVendors() {
+    if (IS_SITES) {
+      $("v-new").classList.add("hidden");
+      $("v-table").innerHTML = "";
+      $("v-summary").textContent = "";
+      notice($("v-notice"), "商家工作台只在本机 Python 服务中可用：Sites 线上版本不能改数据，请在本机改好后重新发布。", "dev");
+      return;
+    }
+    hideNotice($("v-notice"));
+    const data = await api("/admin/vendors");
+    vendors.rows = data.vendors || [];
+    vendors.campuses = data.campuses || [];
+    vendors.loaded = true;
+    fillCampusFilter();
+    renderVendors();
+    const counts = data.counts || {};
+    $("v-summary").textContent = `共 ${counts.total ?? vendors.rows.length} 条 · 启用 ${counts.enabled ?? 0} · 摊位 ${counts.stall ?? 0} · 示例 ${counts.demo ?? 0}`;
+  }
+
+  function renderVendors() {
+    const keyword = $("v-search").value.trim().toLowerCase();
+    const campusId = $("v-campus-filter").value;
+    const rows = vendors.rows.filter((item) => {
+      if (campusId && !(item.campusIds || []).includes(campusId)) return false;
+      if (!keyword) return true;
+      return [item.name, item.id, item.region, item.category].join(" ").toLowerCase().includes(keyword);
+    });
+    const table = $("v-table");
+    if (!rows.length) {
+      table.innerHTML = '<tbody><tr><td class="muted">没有匹配的商家。</td></tr></tbody>';
+      return;
+    }
+    table.innerHTML = `<thead><tr><th>照片</th><th>商家</th><th>类型 / 区域 / 分类</th><th>价格</th><th>核实</th><th>校区</th><th>操作</th></tr></thead><tbody>
+      ${rows.map((item) => `<tr>
+        <td>${item.image ? `<img src="${esc(item.image)}" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" />` : "—"}</td>
+        <td><strong>${esc(item.name)}</strong><br /><span class="muted">${esc(item.id)}${item.demo === "true" ? " · demo" : ""}</span></td>
+        <td>${esc(KIND_LABEL[item.kind] || item.kind)} · ${esc(item.region)}<br /><span class="muted">${esc(item.category)}</span></td>
+        <td>¥${esc(item.price)}${item.price_max ? `–${esc(item.price_max)}` : ""}</td>
+        <td><span class="pill ${item.verification_status === "verified" ? "ok" : item.verification_status === "pending" ? "" : "bad"}">${esc(VERIFY_LABEL[item.verification_status] || item.verification_status)}</span></td>
+        <td>${esc((item.campusIds || []).map(campusName).join("、") || "—")}</td>
+        <td><button class="secondary" data-vedit="${esc(item.id)}">编辑</button> <button class="danger" data-vdel="${esc(item.id)}">删除</button></td>
+      </tr>`).join("")}
+    </tbody>`;
+  }
+
+  function openEditor(item) {
+    vendors.editing = item || null;
+    $("v-editor-title").textContent = item ? `编辑商家 · ${item.id}` : "新增商家";
+    $("v-id").value = item?.id || "";
+    $("v-id").disabled = Boolean(item);
+    $("v-name").value = item?.name || "";
+    $("v-kind").value = item?.kind || "stall";
+    $("v-campus").innerHTML = vendors.campuses
+      .map((campus) => `<option value="${esc(campus.id)}">${esc(campus.name)}</option>`)
+      .join("");
+    $("v-campus").value = item?.campusIds?.[0] || vendors.campuses[0]?.id || "";
+    syncChoices(item?.region, item?.category);
+    $("v-price").value = item?.price ?? "";
+    $("v-price-max").value = item?.price_max ?? "";
+    $("v-tags").value = item?.tags || "";
+    $("v-description").value = item?.description || "";
+    $("v-location-label").value = item?.location_label || "";
+    $("v-address").value = item?.address || "";
+    $("v-floor").value = item?.floor || "";
+    $("v-window").value = item?.window || "";
+    $("v-location-precision").value = item?.location_precision || "gate";
+    $("v-location-note").value = item?.location_note || "";
+    $("v-hours").value = item?.hours || "";
+    $("v-hours-note").value = item?.hours_note || "";
+    $("v-latitude").value = item?.latitude || "";
+    $("v-longitude").value = item?.longitude || "";
+    $("v-accuracy").value = item?.accuracy_m || "";
+    $("v-coord-source").value = item?.coord_source || "";
+    $("v-image").value = item?.image || "";
+    $("v-credit").value = item?.photo_credit || "";
+    $("v-license").value = item?.photo_license || "";
+    $("v-taken-at").value = item?.photo_taken_at || "";
+    $("v-verify-status").value = item?.verification_status || "pending";
+    $("v-verify-method").value = item?.verification_method || "";
+    $("v-verify-source").value = item?.verification_source || "";
+    $("v-verified-at").value = item?.verified_at || "";
+    $("v-demo").value = item?.demo === "true" ? "true" : "false";
+    $("v-enabled").value = item?.enabled === "false" ? "false" : "true";
+    if (item?.image) $("v-preview").src = item.image;
+    else $("v-preview").removeAttribute("src");
+    $("v-photo").value = "";
+    $("v-delete").classList.toggle("hidden", !item);
+    hideNotice($("v-editor-notice"));
+    $("v-editor").classList.remove("hidden");
+    $("v-editor").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function saveVendor() {
+    const required = [
+      ["v-name", "名称"],
+      ["v-description", "描述"],
+      ["v-price", "价格"],
+      ["v-image", "图片"],
+    ].filter(([id]) => !$(id).value.trim()).map(([, label]) => label);
+    if (required.length) {
+      notice($("v-editor-notice"), `还差：${required.join("、")}`);
+      return;
+    }
+    const payload = {
+      id: $("v-id").value.trim() || undefined,
+      name: $("v-name").value.trim(),
+      kind: $("v-kind").value,
+      campusId: $("v-campus").value,
+      region: $("v-region").value,
+      category: $("v-category").value,
+      price: Number($("v-price").value),
+      priceMax: $("v-price-max").value.trim() ? Number($("v-price-max").value) : null,
+      description: $("v-description").value.trim(),
+      tags: $("v-tags").value.trim(),
+      locationLabel: $("v-location-label").value.trim(),
+      address: $("v-address").value.trim(),
+      floor: $("v-floor").value.trim(),
+      window: $("v-window").value.trim(),
+      locationPrecision: $("v-location-precision").value,
+      locationNote: $("v-location-note").value.trim(),
+      hours: $("v-hours").value.trim(),
+      hoursNote: $("v-hours-note").value.trim(),
+      latitude: $("v-latitude").value.trim(),
+      longitude: $("v-longitude").value.trim(),
+      accuracyM: $("v-accuracy").value.trim(),
+      coordSource: $("v-coord-source").value,
+      image: $("v-image").value.trim(),
+      photoCredit: $("v-credit").value.trim(),
+      photoLicense: $("v-license").value.trim(),
+      photoTakenAt: $("v-taken-at").value.trim(),
+      verificationStatus: $("v-verify-status").value,
+      verificationMethod: $("v-verify-method").value,
+      verificationSource: $("v-verify-source").value.trim(),
+      verifiedAt: $("v-verified-at").value.trim(),
+      demo: $("v-demo").value === "true",
+      enabled: $("v-enabled").value === "true",
+    };
+    try {
+      const data = await api("/admin/vendors/save", { method: "POST", body: payload });
+      await loadVendors();
+      $("v-editor").classList.add("hidden");
+      const hint = data.warningCount ? `（${data.warningCount} 个提示，多为未填营业时间等）` : "";
+      notice($("v-notice"), `已保存 ${data.id}。${data.summary || ""}${hint}`, "ok");
+    } catch (error) {
+      notice($("v-editor-notice"), error.message);
+    }
+  }
+
+  async function deleteVendor(id) {
+    if (!window.confirm(`删除商家 ${id}？会同时从目录和校区移除。`)) return;
+    try {
+      await api("/admin/vendors/delete", { method: "POST", body: { id } });
+      await loadVendors();
+      $("v-editor").classList.add("hidden");
+      notice($("v-notice"), `已删除 ${id}。`, "ok");
+    } catch (error) {
+      notice($("v-editor-notice"), error.message);
+    }
+  }
+
+  async function uploadVendorPhoto(file) {
+    if (!file) return;
+    const vendorId = $("v-id").value.trim() || suggestId($("v-kind").value);
+    const response = await fetch(`${API}/admin/vendors/photo`, {
+      method: "POST",
+      headers: {
+        "x-admin-token": state.adminToken,
+        "x-vendor-id": vendorId,
+        "x-file-name": encodeURIComponent(file.name || "photo"),
+        "Content-Type": file.type || "application/octet-stream",
+      },
+      credentials: "same-origin",
+      body: file,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "上传失败");
+    $("v-image").value = data.photo.path;
+    $("v-preview").src = data.photo.path;
+    $("v-photo").value = "";
+    const size = Math.round(data.photo.bytes / 1024);
+    notice($("v-editor-notice"), data.photo.large
+      ? `照片已保存为 ${data.photo.path}（${size}KB，偏大，建议压到 500KB 以内）。`
+      : `照片已保存为 ${data.photo.path}（${size}KB）。`, data.photo.large ? "dev" : "ok");
+  }
+
   $("login").addEventListener("click", async () => {
     try {
       const data = await api("/admin/login", { method: "POST", body: { passcode: $("passcode").value } });
@@ -242,13 +471,47 @@
   $("save-campaign").addEventListener("click", saveCampaign);
   $("reset-campaign").addEventListener("click", resetCampaignForm);
 
+  $("v-new").addEventListener("click", () => openEditor(null));
+  $("v-refresh").addEventListener("click", () => {
+    loadVendors().catch((error) => notice($("v-notice"), error.message));
+  });
+  $("v-search").addEventListener("input", renderVendors);
+  $("v-campus-filter").addEventListener("change", renderVendors);
+  $("v-campus").addEventListener("change", () => syncChoices());
+  $("v-save").addEventListener("click", saveVendor);
+  $("v-cancel").addEventListener("click", () => $("v-editor").classList.add("hidden"));
+  $("v-delete").addEventListener("click", () => {
+    if (vendors.editing) deleteVendor(vendors.editing.id);
+  });
+  $("v-photo").addEventListener("change", (event) => {
+    uploadVendorPhoto(event.target.files?.[0]).catch((error) => notice($("v-editor-notice"), error.message));
+  });
+  $("v-image").addEventListener("input", () => {
+    const value = $("v-image").value.trim();
+    if (value) $("v-preview").src = value;
+    else $("v-preview").removeAttribute("src");
+  });
+  $("v-table").addEventListener("click", (event) => {
+    const editButton = event.target.closest("[data-vedit]");
+    if (editButton) {
+      const item = vendors.rows.find((row) => row.id === editButton.dataset.vedit);
+      if (item) openEditor(item);
+      return;
+    }
+    const deleteButton = event.target.closest("[data-vdel]");
+    if (deleteButton) deleteVendor(deleteButton.dataset.vdel);
+  });
+
   document.querySelectorAll(".tabs button").forEach((button) => {
     button.addEventListener("click", () => {
       document.querySelectorAll(".tabs button").forEach((item) => item.classList.toggle("active", item === button));
-      for (const tab of ["submissions", "campaigns", "audit"]) {
+      for (const tab of ["vendors", "submissions", "campaigns", "audit"]) {
         $(`tab-${tab}`).classList.toggle("hidden", tab !== button.dataset.tab);
       }
       if (button.dataset.tab === "audit") loadAudit();
+      if (button.dataset.tab === "vendors" && !vendors.loaded) {
+        loadVendors().catch((error) => notice($("v-notice"), error.message));
+      }
     });
   });
 

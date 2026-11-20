@@ -19,16 +19,19 @@ from urllib.parse import parse_qs, unquote, urlsplit
 try:
     from .community import CommunityService
     from .core import Problem, RoomService
+    from .workbench import Workbench
 except ImportError:
     from community import CommunityService
     from core import Problem, RoomService
+    from workbench import Workbench
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 static=ROOT / "dist", campus=None, campuses=None, campaigns=None,
-                community: CommunityService | None = None):
+                community: CommunityService | None = None,
+                workbench: Workbench | None = None):
     limits = defaultdict(deque)
     limit_lock = threading.Lock()
     allowed_origins = set(os.environ.get("CORS_ORIGINS", "http://localhost,http://localhost:5173,http://127.0.0.1:5173").split(","))
@@ -159,6 +162,9 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             elif community is not None and path == "/api/admin/me":
                 self.admin_token()
                 self.reply({"ok": True})
+            elif workbench is not None and path == "/api/admin/vendors":
+                self.admin_token()
+                self.reply(workbench.list_vendors())
             elif community is not None and path == "/api/admin/submissions":
                 self.admin_token()
                 query = parse_qs(urlsplit(self.path).query)
@@ -248,6 +254,22 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
         def do_POST(self):
             def post():
                 path = urlsplit(self.path).path
+                if path == "/api/admin/vendors/photo":
+                    if workbench is None:
+                        raise Problem("商家工作台未启用", 503, "WORKBENCH_DISABLED")
+                    self.admin_token()
+                    try:
+                        length = int(self.headers.get("Content-Length") or 0)
+                    except ValueError:
+                        raise Problem("请求长度不正确")
+                    if length <= 0 or length > 6_500_000:
+                        raise Problem("照片大小需在 6MB 以内", 413, "PAYLOAD_TOO_LARGE")
+                    content = self.rfile.read(length)
+                    self.reply({"photo": workbench.save_photo(
+                        self.headers.get("x-vendor-id", ""),
+                        self.headers.get("x-file-name", ""),
+                        content)})
+                    return
                 body = self.body(4_000_000 if path == "/api/uploads" else 8192)
                 token = self.token()
                 if path == "/api/auth/request-code":
@@ -302,6 +324,24 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 if path == "/api/admin/campaigns":
                     self.admin_token()
                     self.reply({"campaign": community.save_campaign(body)})
+                    return
+                if path == "/api/admin/vendors/save":
+                    if workbench is None:
+                        raise Problem("商家工作台未启用", 503, "WORKBENCH_DISABLED")
+                    self.admin_token()
+                    result = workbench.save(body)
+                    if community is not None:
+                        community.audit("admin", "vendor_save", result.get("id"))
+                    self.reply(result)
+                    return
+                if path == "/api/admin/vendors/delete":
+                    if workbench is None:
+                        raise Problem("商家工作台未启用", 503, "WORKBENCH_DISABLED")
+                    self.admin_token()
+                    result = workbench.delete(body.get("id"))
+                    if community is not None:
+                        community.audit("admin", "vendor_delete", result.get("id"))
+                    self.reply(result)
                     return
                 if path == "/api/admin/campaigns/delete":
                     self.admin_token()
@@ -391,15 +431,29 @@ def main():
     )
     service = RoomService(args.db, catalog + community.community_vendors(), campuses)
     service.cleanup()
+
+    def reload_catalog():
+        fresh = json.loads(catalog_path.read_text(encoding="utf-8"))
+        service.catalog = fresh + community.community_vendors()
+        service.by_id = {item["id"]: item for item in service.catalog}
+        if campuses_path.exists():
+            service.campuses = {
+                item["id"]: item
+                for item in json.loads(campuses_path.read_text(encoding="utf-8"))
+                if isinstance(item, dict) and item.get("id")
+            }
+
+    workbench = Workbench(ROOT, catalog_path, reload=reload_catalog)
     server = make_server(service, args.host, args.port, campus=campus,
-                         campuses=campuses, campaigns=campaigns, community=community)
+                         campuses=campuses, campaigns=campaigns, community=community,
+                         workbench=workbench)
     print(f"今晚吃啥已启动：http://localhost:{args.port}", flush=True)
     addresses = {info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
     for address in sorted(addresses):
         if not address.startswith("127."):
             print(f"同一 Wi-Fi 手机访问：http://{address}:{args.port}", flush=True)
     print("安卓 App：在右上角连接设置中填写同一服务地址。Ctrl+C 停止。", flush=True)
-    print(f"共建页面：http://localhost:{args.port}/community  后台：http://localhost:{args.port}/admin", flush=True)
+    print(f"共建页面：http://localhost:{args.port}/community  后台（含商家工作台）：http://localhost:{args.port}/admin", flush=True)
     if community.generated_admin_passcode:
         print(f"后台临时口令：{community.generated_admin_passcode}", flush=True)
     if community.dev_otp:

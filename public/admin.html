@@ -32,6 +32,7 @@
           <div style="text-align:right"><button id="logout" class="ghost">退出后台</button></div>
         </div>
         <div class="tabs">
+          <button data-tab="vendors">商家数据</button>
           <button class="active" data-tab="submissions">提交审核</button>
           <button data-tab="campaigns">活动 CRUD</button>
           <button data-tab="audit">审计日志</button>
@@ -94,6 +95,119 @@
         <div class="card">
           <h2>现有活动</h2>
           <div id="campaign-list"></div>
+        </div>
+      </section>
+
+      <section id="tab-vendors" class="hidden">
+        <div class="card">
+          <div class="row" style="align-items:end">
+            <label class="field"><span>搜索（名称 / id / 区域）</span><input id="v-search" placeholder="输入关键字" /></label>
+            <label class="field"><span>校区筛选</span><select id="v-campus-filter"><option value="">全部校区</option></select></label>
+            <div class="actions" style="margin:0">
+              <button id="v-new">新增商家</button>
+              <button id="v-refresh" class="secondary">刷新</button>
+            </div>
+          </div>
+          <p class="muted" id="v-summary"></p>
+          <div id="v-notice" class="notice hidden"></div>
+          <div style="overflow:auto; max-height:56vh">
+            <table class="table" id="v-table"></table>
+          </div>
+        </div>
+
+        <div class="card hidden" id="v-editor">
+          <h2 id="v-editor-title">新增商家</h2>
+          <div class="row">
+            <label class="field"><span>ID（编辑时不可改；新增留空自动生成）</span><input id="v-id" placeholder="例如 stall-19" /></label>
+            <label class="field"><span>名称</span><input id="v-name" maxlength="40" /></label>
+            <label class="field"><span>类型</span>
+              <select id="v-kind"><option value="stall">摊位</option><option value="shop">门店</option><option value="canteen">食堂档口</option></select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field"><span>所属校区（决定学校筛选）</span><select id="v-campus"></select></label>
+            <label class="field"><span>区域</span><select id="v-region"></select></label>
+            <label class="field"><span>分类</span><select id="v-category"></select></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>价格（元/人）</span><input id="v-price" type="number" min="0" step="1" /></label>
+            <label class="field"><span>价格上限（可空）</span><input id="v-price-max" type="number" min="0" step="1" /></label>
+            <label class="field"><span>标签（用 | 分隔）</span><input id="v-tags" placeholder="热乎|管饱" /></label>
+          </div>
+          <label class="field"><span>一句话描述（必填）</span><input id="v-description" maxlength="80" /></label>
+          <div class="row">
+            <label class="field"><span>位置说明</span><input id="v-location-label" placeholder="例如 小摊街东侧，自南向北第6摊" /></label>
+            <label class="field"><span>地址（可空）</span><input id="v-address" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>楼层（食堂档口）</span><input id="v-floor" /></label>
+            <label class="field"><span>窗口（食堂档口）</span><input id="v-window" /></label>
+            <label class="field"><span>位置精度</span>
+              <select id="v-location-precision">
+                <option value="storefront">店面</option>
+                <option value="building">楼栋</option>
+                <option value="gate">校门 / 摊位</option>
+                <option value="landmark">地标</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field"><span>位置备注（摊位必填）</span><input id="v-location-note" placeholder="例如 位置以现场为准" /></label>
+            <label class="field"><span>营业备注</span><input id="v-hours-note" /></label>
+          </div>
+          <label class="field"><span>营业时间（可空）</span><input id="v-hours" placeholder="每天 10:00-22:00 或 1-5 10:30-13:30; 6-7 11:00-21:00" /></label>
+          <div class="row">
+            <label class="field"><span>纬度（可空，GCJ-02）</span><input id="v-latitude" /></label>
+            <label class="field"><span>经度（可空）</span><input id="v-longitude" /></label>
+            <label class="field"><span>坐标精度（米）</span><input id="v-accuracy" /></label>
+            <label class="field"><span>坐标来源</span>
+              <select id="v-coord-source">
+                <option value="">未填写</option>
+                <option value="field_gps">现场 GPS</option>
+                <option value="amap_poi">高德 POI</option>
+                <option value="manual_pin">手动标点</option>
+              </select>
+            </label>
+          </div>
+          <div class="row" style="align-items:end">
+            <label class="field"><span>图片路径</span><input id="v-image" placeholder="/images/vendors/xxx.jpg" /></label>
+            <label class="field"><span>上传照片（≤6MB）</span><input id="v-photo" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+            <div><img id="v-preview" alt="" style="width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#f6ecdd" /></div>
+          </div>
+          <div class="row">
+            <label class="field"><span>照片署名</span><input id="v-credit" /></label>
+            <label class="field"><span>照片授权</span><input id="v-license" /></label>
+            <label class="field"><span>拍摄日期</span><input id="v-taken-at" placeholder="YYYY-MM-DD" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>核实状态</span>
+              <select id="v-verify-status"><option value="pending">待核实</option><option value="verified">已核实</option><option value="demo">示例数据</option></select>
+            </label>
+            <label class="field"><span>核实方式（已核实时必填）</span>
+              <select id="v-verify-method">
+                <option value="">未填写</option>
+                <option value="site_visit">实地走访</option>
+                <option value="amap_poi">高德 POI</option>
+                <option value="vendor_contact">商家确认</option>
+              </select>
+            </label>
+            <label class="field"><span>核实来源（已核实时必填）</span><input id="v-verify-source" placeholder="例如 店招牌 + 现场照片" /></label>
+            <label class="field"><span>核实日期</span><input id="v-verified-at" placeholder="YYYY-MM-DD" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span>示例数据（demo）</span>
+              <select id="v-demo"><option value="false">否，真实商家</option><option value="true">是，示例</option></select>
+            </label>
+            <label class="field"><span>是否启用</span>
+              <select id="v-enabled"><option value="true">启用</option><option value="false">停用</option></select>
+            </label>
+          </div>
+          <div class="actions">
+            <button id="v-save">保存并校验</button>
+            <button id="v-cancel" class="secondary">取消</button>
+            <button id="v-delete" class="danger hidden">删除</button>
+          </div>
+          <div id="v-editor-notice" class="notice hidden"></div>
         </div>
       </section>
 
