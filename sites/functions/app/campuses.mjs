@@ -11,7 +11,8 @@ export const campuses = [
       "校园周边",
       "休闲小站",
       "东门夜市",
-      "西门小吃街"
+      "西门小吃街",
+      "小摊街"
     ],
     "categories": [
       {
@@ -73,7 +74,25 @@ export const campuses = [
       "demo-021",
       "demo-022",
       "demo-023",
-      "demo-024"
+      "demo-024",
+      "stall-01",
+      "stall-02",
+      "stall-03",
+      "stall-04",
+      "stall-05",
+      "stall-06",
+      "stall-07",
+      "stall-08",
+      "stall-09",
+      "stall-10",
+      "stall-11",
+      "stall-12",
+      "stall-13",
+      "stall-14",
+      "stall-15",
+      "stall-16",
+      "stall-17",
+      "stall-18"
     ]
   },
   {

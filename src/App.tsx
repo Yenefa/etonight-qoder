@@ -965,7 +965,7 @@ export default function App() {
                       {tab === "favorites"
                         ? "收藏仅保存在这台设备，饭局选择依然由你决定。"
                         : realVendorCount
-                          ? `${realVendorCount} 家已核实商家，等你和饭搭子慢慢探索。`
+                          ? `${realVendorCount} 家真实商家（含待核实），等你和饭搭子慢慢探索。`
                           : `${catalogForCampus.length} 个示例灵感，等你和饭搭子慢慢探索。`}
                     </p>
                   </div>
@@ -2027,7 +2027,7 @@ export default function App() {
                       <MapPin size={18} />
                       <span>
                         {hasRealVendors(catalogForCampus)
-                          ? `当前有 ${realVendorCount} 家已核实商家；摊位只导航到校门或地标，位置以现场为准。`
+                          ? `当前有 ${realVendorCount} 家真实商家（含待核实）；未核实记录不会开启导航，位置以现场为准。`
                           : `当前 ${catalogForCampus.length} 条餐饮都是示例，价格与区域仅演示；地址、距离与经纬度待实地核实。`}
                       </span>
                     </p>
