@@ -455,7 +455,10 @@
       $("passcode").value = "";
       showDashboard();
     } catch (error) {
-      notice($("login-notice"), error.message);
+      const message = error.message === "后台口令尚未配置"
+        ? "线上后台口令还没配置：请在 Qoder Sites 设置的 Secret 里填写 ADMIN_PASSCODE，再重新发布。本机调试请用 http://localhost:8787/admin 。"
+        : error.message;
+      notice($("login-notice"), message, error.message === "后台口令尚未配置" ? "dev" : "error");
     }
   });
 
