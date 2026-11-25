@@ -41,6 +41,9 @@ export function DistanceText({
 }
 
 export function PriceText({ restaurant }: { restaurant: Restaurant }) {
+  if (!(restaurant.price > 0)) {
+    return <span className="price-text">价格待核实</span>;
+  }
   const max = restaurant.priceMax;
   return (
     <span className="price-text">

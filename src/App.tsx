@@ -939,8 +939,14 @@ export default function App() {
                           <div>
                             <span>{r.category}</span>
                             <b>
-                              ¥{r.price}
-                              <small>/人</small>
+                              {r.price > 0 ? (
+                                <>
+                                  ¥{r.price}
+                                  <small>/人</small>
+                                </>
+                              ) : (
+                                <small>价格待核实</small>
+                              )}
                             </b>
                           </div>
                         </button>
@@ -1586,7 +1592,7 @@ export default function App() {
                               <button key={r.id} onClick={() => setDetail(r)}>
                                 <FoodImage restaurant={r} />
                                 <span>{r.name}</span>
-                                <b>¥{r.price}</b>
+                                <b>{r.price > 0 ? `¥${r.price}` : "价格待核实"}</b>
                                 <ChevronRight size={14} />
                               </button>
                             ))}

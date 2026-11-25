@@ -266,7 +266,6 @@ async function saveCommand() {
   const { rows, campuses, campusDoc } = await loadState();
   const editingId = String(record.id ?? "").trim();
   const index = editingId ? rows.findIndex((row) => row.id === editingId) : -1;
-  if (editingId && index < 0) return fail(`商家 ${editingId} 不存在`);
 
   const kind = String(record.kind ?? (index >= 0 ? rows[index].kind : "shop"));
   const id = editingId || nextId(kind, rows);

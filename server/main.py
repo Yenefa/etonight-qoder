@@ -34,6 +34,8 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 workbench: Workbench | None = None):
     limits = defaultdict(deque)
     limit_lock = threading.Lock()
+    service.campus_doc = campus
+    service.campuses_doc = campuses
     allowed_origins = set(os.environ.get("CORS_ORIGINS", "http://localhost,http://localhost:5173,http://127.0.0.1:5173").split(","))
 
     def campaign_active(item, now, campus_id):
@@ -184,12 +186,12 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             elif path == "/api/restaurants":
                 self.reply({"restaurants": service.catalog})
             elif path == "/api/campuses":
-                self.reply({"campuses": campuses or []})
+                self.reply({"campuses": service.campuses_doc or []})
             elif path == "/api/campaigns":
                 query = parse_qs(urlsplit(self.path).query)
                 self.reply({"campaigns": campaigns_view(query.get("campus", [None])[0])})
             elif path == "/campuses.json":
-                self.reply(campuses or [])
+                self.reply(service.campuses_doc or [])
             elif path == "/campaigns.json":
                 self.reply(community.campaigns() if community else (campaigns or []))
             elif path == "/community":
@@ -201,9 +203,9 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 # and browser data can never drift apart.
                 self.reply(service.catalog)
             elif path == "/campus.json":
-                if campus is None:
+                if service.campus_doc is None:
                     raise Problem("校区配置不存在", 404, "NOT_FOUND")
-                self.reply(campus)
+                self.reply(service.campus_doc)
             elif re.fullmatch(r"/api/rooms/[A-Z2-9]{6}", path):
                 self.reply({"room": service.read(path.rsplit("/", 1)[-1], self.token())})
             elif path.startswith("/api/"):
@@ -436,10 +438,13 @@ def main():
         fresh = json.loads(catalog_path.read_text(encoding="utf-8"))
         service.catalog = fresh + community.community_vendors()
         service.by_id = {item["id"]: item for item in service.catalog}
+        if campus_path.exists():
+            service.campus_doc = json.loads(campus_path.read_text(encoding="utf-8"))
         if campuses_path.exists():
+            service.campuses_doc = json.loads(campuses_path.read_text(encoding="utf-8"))
             service.campuses = {
                 item["id"]: item
-                for item in json.loads(campuses_path.read_text(encoding="utf-8"))
+                for item in service.campuses_doc
                 if isinstance(item, dict) and item.get("id")
             }
 
