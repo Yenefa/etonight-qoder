@@ -21,6 +21,7 @@
     "test:e2e": "playwright test",
     "test:ingredients": "playwright test tests/ingredients.spec.ts tests/ingredients-engine.spec.ts",
     "test:sites": "node --test sites/functions/app/local.test.mjs",
+    "verify:community": "node sites/verify/community-live.mjs",
     "serve:sites": "node sites/functions/app/local-server.mjs 8787",
     "serve:test": "node scripts/test-server.mjs"
   },

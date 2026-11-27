@@ -6,9 +6,10 @@
 - 发布：`published: true`、`committed: true`。
 - 真实站点验收通过：双人闭环、隐私、满房、乱序/改票/旧轮次拒绝、真实交集与单次抽取、双方同结果、重开、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果。
 - 复现：`SITE_URL=https://tonight-eats-c1xtkz8121y.qoder.zone node sites/verify/live.mjs`。
-- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地 64/64 浏览器测试 + 公网产物前缀核验覆盖）。
+- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地 67/67 浏览器测试 + 公网产物前缀核验覆盖）。
 - 2026-11-17 增量：房间主题 `theme jsonb`、目录导入校验、`/catalog.json` 与 `/campus.json` 同源返回；发布前需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql` 并重新打包函数。
-- 2026-11-18 增量：社区后端已移植上线（`sites/functions/app/community.mjs`），迁移 `migrations/2026-11-18-community.sql` 已应用。`/community.html`、`/admin.html` 均 200；未配置邮件/口令时返回 503 而非 500。**上线前需在 Sites Settings 配置 `RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`**，否则 OTP 与后台不可用。
+- 2026-11-18 增量：社区后端已移植上线（`sites/functions/app/community.mjs`），迁移 `migrations/2026-11-18-community.sql` 已应用。`/community.html`、`/admin.html` 均 200；未配置邮件/口令时返回 503 而非 500。
+- 2026-11-25 增量：公网 health 56 条，`live.mjs` 20/20；页面互链改为 `.html`（Sites 没有 `/community`、`/admin` 无扩展名重写）；社区 OTP/后台仍待 Secrets，Storage 与真机待验收。**配置步骤与验收清单见 [`docs/社区生产配置清单.md`](社区生产配置清单.md)。**
 
 ## 社区后端（Sites）
 
@@ -25,6 +26,8 @@
 | `GET/POST /api/admin/campaigns`、`POST /api/admin/campaigns/delete`、`GET /api/admin/audit` | 活动 CRUD 与审计 |
 
 凭证头：用户 `x-community-token`，后台 `x-admin-token`（网关会改写 `Authorization`）。社区服务初始化失败只会让社区端点返回 503，不影响主站。
+
+**生产前置条件**：Sites Settings 必须配置 `RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`；Storage 必须已启用并注入 `_qoder/storage.mjs`；`COMMUNITY_DEV_OTP` 必须为空。未配置时的表现：`/auth/request-code` 返回 503 `EMAIL_NOT_CONFIGURED`，`/admin/login` 返回 503 `ADMIN_NOT_CONFIGURED`，`/uploads` 返回 503 `STORAGE_NOT_CONFIGURED`。完整步骤见 [`社区生产配置清单.md`](社区生产配置清单.md)。
 
 ## 集成过程中修正的三点（重要）
 
@@ -76,11 +79,12 @@ E2E_BACKEND=sites npx playwright test               # 65/67 通过（社区 2 �
 
 1. `ensure_backend`：`capabilities: ["database","functions"]`，`databaseAccessModel: "function_backend"`，稳定 `requestId`。
 2. `get_site(include:["backend"])` 确认访问模型与分配状态；`get_database_schema` 取 `schemaRef`。
-3. `create_database_migration`：新库提交 `schema.sql`；已有库提交 `migrations/2026-11-17-room-theme.sql`（`ALTER TABLE app.rooms ADD COLUMN theme jsonb;`）。`accessPolicies: []`（function_backend 固定私有策略），检查规范化 SQL。
-4. `apply_database_migration`（`confirm:true`，携带 `planRef`），随后 `get_database_schema` 验证表/索引与 `theme` 列。
-5. 先 `npm run data:import && npm run sync-catalog`，再 `node scripts/build-site-function.mjs` 打包 Function：`index.ts` + `routes.mjs` + `catalog.mjs` + `campuses.mjs` + `campaigns.mjs`（**不含** `_qoder/`、`schema.sql`、`migrations/`、`local*`、`fake-db.mjs`）。这些模块是内置数据，数据更新后必须重新打包。
+3. `create_database_migration`：新库提交 `schema.sql`；已有库按顺序提交 `migrations/2026-11-17-room-theme.sql`（`ALTER TABLE app.rooms ADD COLUMN theme jsonb;`）与 `migrations/2026-11-18-community.sql`。`accessPolicies: []`（function_backend 固定私有策略），检查规范化 SQL。
+4. `apply_database_migration`（`confirm:true`，携带 `planRef`），随后 `get_database_schema` 验证 `theme` 列与社区 10 张表/索引。
+5. 先 `npm run data:import && npm run sync-catalog`，再 `node scripts/build-site-function.mjs` 打包 Function：`index.ts` + `routes.mjs` + `community.mjs` + `catalog.mjs` + `campuses.mjs` + `campaigns.mjs`（**不含** `_qoder/`、`schema.sql`、`migrations/`、`local*`、`fake-db.mjs`）。这些模块是内置数据，数据更新后必须重新打包。
 6. 前端 `VITE_BACKEND=sites npm run build`，`prepare_site`（`databaseAccess: "read_write"` + 已验证 `schemaRef` 与 projectId），`publish_site`，验证 `published: true`。
-7. 发布后跑 `SITE_URL=... node sites/verify/live.mjs`；至少人工用手机点一遍主题创建/加入、门店导航与摊位「位置以现场为准」。
+7. 配置 Secrets：`RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`；确认 Storage 已启用并注入 `_qoder/storage.mjs`。**不要**设置 `COMMUNITY_DEV_OTP=1`。
+8. 发布后跑 `SITE_URL=... node sites/verify/live.mjs` 与 `SITE_URL=... npm run verify:community`（社区脚本默认不发信、不写数据；提供 `ADMIN_PASSCODE` 才会验证后台登录）；至少人工用两台手机点一遍 OTP → 上传 → 提交 → 审核 → 积分闭环，以及主题创建/加入、门店导航与摊位「位置以现场为准」。
 
 ## 部署后必须验证（不可跳过）
 
@@ -96,6 +100,8 @@ E2E_BACKEND=sites npx playwright test               # 65/67 通过（社区 2 �
 - **崩溃一致性**：choice 插入与进度计数之间无事务；计数以 choices 行数为权威，读取自愈，不依赖缓存计数。
 - **限流**：无来源地址时跳过（避免 serverless 全局误伤）；有 `x-forwarded-for` 时按 IP 100 次/10 分钟。
 - **单实例假设**：限流为实例内存，多实例下为近似值；不承担安全职责。
+- **静态路由**：Sites 只提供 `/community.html`、`/admin.html`；没有无扩展名重写，`/community`、`/admin` 会 404。页面互链与活动 CTA 必须使用 `.html`；如需短链，需在网关/反代层配置重写。
+- **Secrets 轮换**：修改 `ADMIN_PASSCODE` 不会注销已有的 24 小时后台会话；如需强制失效，应同时清理 `admin_sessions` 或等待过期。
 
 ## 回退方案
 
