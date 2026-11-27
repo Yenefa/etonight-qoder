@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>共建后台 · 今晚吃什么</title>
   <link rel="stylesheet" href="/community.css" />
+  <style>
+    #v-health-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    #v-health-chips button { flex: 0 0 auto; background: #f6ecdd; color: #7a5a2a; border-radius: 999px; padding: 7px 12px; }
+    #v-health-chips button.active { background: var(--red); color: #fff; }
+    #v-table { min-width: 760px; }
+    #v-table th, #v-table td { white-space: nowrap; }
+    #v-table td:nth-child(2), #v-table td:nth-child(3) { white-space: normal; }
+  </style>
 </head>
 <body>
   <main class="page">
@@ -99,6 +107,15 @@
       </section>
 
       <section id="tab-vendors" class="hidden">
+        <div class="card" id="v-health-card">
+          <div class="row" style="align-items:center;justify-content:space-between">
+            <div>
+              <h2 style="margin:0">数据体检</h2>
+              <p class="muted" style="margin:4px 0 0">只统计非示例商家；点标签筛选。</p>
+            </div>
+            <div id="v-health-chips"></div>
+          </div>
+        </div>
         <div class="card">
           <div class="row" style="align-items:end">
             <label class="field"><span>搜索（名称 / id / 区域）</span><input id="v-search" placeholder="输入关键字" /></label>

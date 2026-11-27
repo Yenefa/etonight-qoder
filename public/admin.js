@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const state = { campaigns: [], adminToken: (() => { try { return localStorage.getItem("te-admin-token") || ""; } catch { return ""; } })() };
   const IS_SITES = API !== "/api";
-  const vendors = { rows: [], campuses: [], loaded: false, editing: null };
+  const vendors = { rows: [], campuses: [], loaded: false, editing: null, health: "all" };
   const esc = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
@@ -221,9 +221,42 @@
   }
 
   const KIND_LABEL = { stall: "摊位", shop: "门店", canteen: "食堂档口" };
-  const VERIFY_LABEL = { demo: "示例", pending: "待核实", verified: "已核实" };
 
   const campusName = (id) => vendors.campuses.find((item) => item.id === id)?.name || id;
+  const isDemo = (item) => item.demo === "true";
+  const hasPrice = (item) => Number(item.price) > 0;
+  const hasHours = (item) => String(item.hours || "").trim() !== "";
+  const hasCoords = (item) => String(item.latitude || "").trim() !== "";
+
+  const HEALTH_CHECKS = {
+    all: { label: "全部", test: () => true },
+    missingPrice: { label: "缺价格", test: (item) => !isDemo(item) && !hasPrice(item) },
+    missingHours: { label: "缺营业时间", test: (item) => !isDemo(item) && !hasHours(item) },
+    missingCoords: { label: "缺坐标", test: (item) => !isDemo(item) && !hasCoords(item) },
+    pending: { label: "待核实", test: (item) => !isDemo(item) && item.verification_status === "pending" },
+    demo: { label: "示例数据", test: (item) => isDemo(item) },
+  };
+
+  function renderHealth() {
+    $("v-health-chips").innerHTML = Object.entries(HEALTH_CHECKS)
+      .map(([key, check]) => {
+        const count = key === "all"
+          ? vendors.rows.length
+          : vendors.rows.filter(check.test).length;
+        return `<button data-health="${key}" class="${vendors.health === key ? "active" : ""}">${check.label} <b>${count}</b></button>`;
+      })
+      .join("");
+  }
+
+  function gapsOf(item) {
+    if (isDemo(item)) return ["示例"];
+    const gaps = [];
+    if (!hasPrice(item)) gaps.push("价格");
+    if (!hasHours(item)) gaps.push("时间");
+    if (!hasCoords(item)) gaps.push("坐标");
+    if (item.verification_status === "pending") gaps.push("待核实");
+    return gaps;
+  }
 
   function fillCampusFilter() {
     const select = $("v-campus-filter");
@@ -267,6 +300,8 @@
       $("v-new").classList.add("hidden");
       $("v-table").innerHTML = "";
       $("v-summary").textContent = "";
+      $("v-health-chips").innerHTML = "";
+      $("v-health-card").classList.add("hidden");
       notice($("v-notice"), "商家工作台只在本机 Python 服务中可用：Sites 线上版本不能改数据，请在本机改好后重新发布。", "dev");
       return;
     }
@@ -276,6 +311,7 @@
     vendors.campuses = data.campuses || [];
     vendors.loaded = true;
     fillCampusFilter();
+    renderHealth();
     renderVendors();
     const counts = data.counts || {};
     $("v-summary").textContent = `共 ${counts.total ?? vendors.rows.length} 条 · 启用 ${counts.enabled ?? 0} · 摊位 ${counts.stall ?? 0} · 示例 ${counts.demo ?? 0}`;
@@ -284,7 +320,9 @@
   function renderVendors() {
     const keyword = $("v-search").value.trim().toLowerCase();
     const campusId = $("v-campus-filter").value;
+    const healthCheck = HEALTH_CHECKS[vendors.health] || HEALTH_CHECKS.all;
     const rows = vendors.rows.filter((item) => {
+      if (!healthCheck.test(item)) return false;
       if (campusId && !(item.campusIds || []).includes(campusId)) return false;
       if (!keyword) return true;
       return [item.name, item.id, item.region, item.category].join(" ").toLowerCase().includes(keyword);
@@ -294,14 +332,13 @@
       table.innerHTML = '<tbody><tr><td class="muted">没有匹配的商家。</td></tr></tbody>';
       return;
     }
-    table.innerHTML = `<thead><tr><th>照片</th><th>商家</th><th>类型 / 区域 / 分类</th><th>价格</th><th>核实</th><th>校区</th><th>操作</th></tr></thead><tbody>
+    table.innerHTML = `<thead><tr><th>照片</th><th>商家</th><th>类型 / 区域 / 分类</th><th>价格</th><th>缺口</th><th>操作</th></tr></thead><tbody>
       ${rows.map((item) => `<tr>
         <td>${item.image ? `<img src="${esc(item.image)}" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" />` : "—"}</td>
-        <td><strong>${esc(item.name)}</strong><br /><span class="muted">${esc(item.id)}${item.demo === "true" ? " · demo" : ""}</span></td>
+        <td><strong>${esc(item.name)}</strong><br /><span class="muted">${esc(item.id)}${item.demo === "true" ? " · demo" : ""}</span><br /><span class="muted">${esc((item.campusIds || []).map(campusName).join("、") || "—")}</span></td>
         <td>${esc(KIND_LABEL[item.kind] || item.kind)} · ${esc(item.region)}<br /><span class="muted">${esc(item.category)}</span></td>
-        <td>¥${esc(item.price)}${item.price_max ? `–${esc(item.price_max)}` : ""}</td>
-        <td><span class="pill ${item.verification_status === "verified" ? "ok" : item.verification_status === "pending" ? "" : "bad"}">${esc(VERIFY_LABEL[item.verification_status] || item.verification_status)}</span></td>
-        <td>${esc((item.campusIds || []).map(campusName).join("、") || "—")}</td>
+        <td>${hasPrice(item) ? `¥${esc(item.price)}${item.price_max ? `–${esc(item.price_max)}` : ""}` : '<span class="pill bad">价格待核实</span>'}</td>
+        <td>${gapsOf(item).map((gap) => `<span class="pill">${esc(gap)}</span>`).join(" ") || "—"}</td>
         <td><button class="secondary" data-vedit="${esc(item.id)}">编辑</button> <button class="danger" data-vdel="${esc(item.id)}">删除</button></td>
       </tr>`).join("")}
     </tbody>`;
@@ -480,6 +517,13 @@
   });
   $("v-search").addEventListener("input", renderVendors);
   $("v-campus-filter").addEventListener("change", renderVendors);
+  $("v-health-chips").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-health]");
+    if (!button) return;
+    vendors.health = button.dataset.health;
+    renderHealth();
+    renderVendors();
+  });
   $("v-campus").addEventListener("change", () => syncChoices());
   $("v-save").addEventListener("click", saveVendor);
   $("v-cancel").addEventListener("click", () => $("v-editor").classList.add("hidden"));
