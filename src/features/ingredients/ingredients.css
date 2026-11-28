@@ -385,7 +385,7 @@
   line-height: 1.6;
 }
 .ai-composer textarea::placeholder {
-  color: color-mix(in srgb, var(--cocoa) 55%, var(--cream));
+  color: color-mix(in srgb, var(--cocoa) 68%, var(--cream));
 }
 .ai-composer textarea[aria-invalid="true"] {
   border-color: var(--red-dark);

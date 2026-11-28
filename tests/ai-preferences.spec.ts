@@ -69,7 +69,8 @@ type Rgb = [number, number, number];
 function parseRgb(value: string): Rgb {
   const channels = value.match(/[\d.]+/g)?.map(Number);
   if (!channels || channels.length < 3) throw new Error(`Expected an RGB color, received ${value}`);
-  return [channels[0], channels[1], channels[2]];
+  const scale = /^color\(\s*srgb\b/i.test(value.trim()) ? 255 : 1;
+  return [channels[0] * scale, channels[1] * scale, channels[2] * scale];
 }
 
 function relativeLuminance([red, green, blue]: Rgb) {
@@ -377,6 +378,11 @@ for (const fixture of malformedResponses) {
   });
 }
 
+test("parses Chromium srgb colors and legacy rgb colors on the same scale", () => {
+  expect(parseRgb("color(srgb 0.2 0.4 0.6)")).toEqual([51, 102, 153]);
+  expect(parseRgb("rgb(51, 102, 153)")).toEqual([51, 102, 153]);
+});
+
 test("reduced motion keeps labelled controls, 44px targets, AA contrast, and apply usable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/ai/preferences/parse", async (route) => {
@@ -393,6 +399,11 @@ test("reduced motion keeps labelled controls, 44px targets, AA contrast, and app
   await composer.evaluate((element) => element.style.removeProperty("--site-radius"));
   expect.soft(await composer.evaluate((element) => getComputedStyle(element).padding)).toBe("16px");
   expect.soft(await input.evaluate((element) => getComputedStyle(element).minHeight)).toBe("84px");
+  const placeholder = await input.evaluate((element) => ({
+    foreground: getComputedStyle(element, "::placeholder").color,
+    background: getComputedStyle(element).backgroundColor,
+  }));
+  expect.soft(contrastRatio(placeholder.foreground, placeholder.background), "placeholder contrast").toBeGreaterThanOrEqual(4.5);
 
   await parsePrompt(page);
   const apply = page.getByRole("button", { name: "应用到此餐盘" });
