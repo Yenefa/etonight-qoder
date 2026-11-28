@@ -54,6 +54,12 @@ export interface AiParseResponse {
   };
 }
 
+export const AI_UNSUPPORTED_LABELS: Record<AiUnsupportedCode, string> = {
+  budget: "预算",
+  duration: "烹饪时长",
+  unknown_ingredient: "未知食材",
+};
+
 export type AiContractErrorCode = "INVALID_REQUEST" | "AI_INVALID_RESPONSE";
 
 export class AiContractError extends Error {
@@ -67,10 +73,13 @@ export class AiContractError extends Error {
 }
 
 const REQUEST_KEYS = ["requestId", "text"];
-const MODEL_OUTPUT_KEYS = ["ingredientIds", "avoidIngredientIds", "staple", "flavor", "unsupported"];
+const RESPONSE_KEYS = ["ok", "requestId", "preferences", "unsupported", "summary", "usage"];
+const PREFERENCE_KEYS = ["ingredientIds", "avoidIngredientIds", "staple", "flavor"];
+const USAGE_KEYS = ["remaining", "dailyLimit"];
+const MODEL_OUTPUT_KEYS = [...PREFERENCE_KEYS, "unsupported"];
 const MAX_INGREDIENT_ARRAY_LENGTH = 16;
 
-const INGREDIENT_LABELS: Record<IngredientId, string> = {
+export const AI_INGREDIENT_LABELS: Record<IngredientId, string> = {
   beef: "牛肉",
   tomato: "番茄",
   egg: "鸡蛋",
@@ -88,12 +97,12 @@ const INGREDIENT_LABELS: Record<IngredientId, string> = {
   bacon: "培根",
   fishball: "鱼丸",
 };
-const STAPLE_LABELS: Record<StapleId, string> = {
+export const AI_STAPLE_LABELS: Record<StapleId, string> = {
   any: "随心",
   rice: "米饭",
   noodles: "面条",
 };
-const FLAVOR_LABELS: Record<FlavorFilter, string> = {
+export const AI_FLAVOR_LABELS: Record<FlavorFilter, string> = {
   any: "不限",
   filling: "下饭",
   light: "清淡",
@@ -119,6 +128,10 @@ function invalidRequest(): never {
 
 function invalidModelOutput(): never {
   throw new AiContractError("AI_INVALID_RESPONSE", "model output does not match the preference schema");
+}
+
+function invalidResponse(): never {
+  throw new AiContractError("AI_INVALID_RESPONSE", "response does not match the AI parse contract");
 }
 
 function validateIngredientIds(value: unknown): IngredientId[] {
@@ -174,12 +187,62 @@ export function validateAiModelOutput(value: unknown): AiValidatedModelOutput {
 export function buildAiSummary(preferences: AiPreferences): string {
   const parts: string[] = [];
   if (preferences.ingredientIds.length > 0) {
-    parts.push(preferences.ingredientIds.map((id) => INGREDIENT_LABELS[id]).join("、"));
+    parts.push(preferences.ingredientIds.map((id) => AI_INGREDIENT_LABELS[id]).join("、"));
   }
-  if (preferences.staple !== "any") parts.push(STAPLE_LABELS[preferences.staple]);
-  if (preferences.flavor !== "any") parts.push(FLAVOR_LABELS[preferences.flavor]);
+  if (preferences.staple !== "any") parts.push(AI_STAPLE_LABELS[preferences.staple]);
+  if (preferences.flavor !== "any") parts.push(AI_FLAVOR_LABELS[preferences.flavor]);
   if (preferences.avoidIngredientIds.length > 0) {
-    parts.push(`不吃${preferences.avoidIngredientIds.map((id) => INGREDIENT_LABELS[id]).join("、")}`);
+    parts.push(`不吃${preferences.avoidIngredientIds.map((id) => AI_INGREDIENT_LABELS[id]).join("、")}`);
   }
   return parts.length > 0 ? parts.join("；") : "暂无具体偏好";
+}
+
+/** Validate the HTTP envelope as well as the structured preferences it carries. */
+export function validateAiParseResponse(value: unknown, expectedRequestId: string): AiParseResponse {
+  if (!isRecord(value) || !hasExactKeys(value, RESPONSE_KEYS)) invalidResponse();
+  const { ok, requestId, preferences, unsupported, summary, usage } = value;
+  if (
+    ok !== true
+    || typeof requestId !== "string"
+    || !/^[A-Za-z0-9_-]{16,128}$/.test(requestId)
+    || requestId !== expectedRequestId
+    || !isRecord(preferences)
+    || !hasExactKeys(preferences, PREFERENCE_KEYS)
+    || !Array.isArray(unsupported)
+    || !isRecord(usage)
+    || !hasExactKeys(usage, USAGE_KEYS)
+  ) invalidResponse();
+
+  const validated = validateAiModelOutput({
+    ingredientIds: preferences.ingredientIds,
+    avoidIngredientIds: preferences.avoidIngredientIds,
+    staple: preferences.staple,
+    flavor: preferences.flavor,
+    unsupported,
+  });
+  const { remaining, dailyLimit } = usage;
+  if (
+    typeof remaining !== "number"
+    || !Number.isSafeInteger(remaining)
+    || remaining < 0
+    || typeof dailyLimit !== "number"
+    || !Number.isSafeInteger(dailyLimit)
+    || dailyLimit < 1
+    || typeof summary !== "string"
+    || summary !== buildAiSummary(validated)
+  ) invalidResponse();
+
+  return {
+    ok: true,
+    requestId,
+    preferences: {
+      ingredientIds: validated.ingredientIds,
+      avoidIngredientIds: validated.avoidIngredientIds,
+      staple: validated.staple,
+      flavor: validated.flavor,
+    },
+    unsupported: validated.unsupported,
+    summary,
+    usage: { remaining, dailyLimit },
+  };
 }

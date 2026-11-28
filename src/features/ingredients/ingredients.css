@@ -331,6 +331,227 @@
   color: #6f6156;
   margin-top: 7px;
 }
+.ai-composer {
+  margin: 18px 0 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--site-surface);
+  box-shadow: var(--shadow);
+}
+.ai-composer :focus-visible {
+  outline-color: var(--cocoa);
+}
+.ai-composer-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ai-composer-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 10px;
+  background: #ffe9e3;
+  color: var(--red-dark);
+}
+.ai-composer-heading h2 {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--cocoa);
+}
+.ai-composer-heading p {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #6f6156;
+}
+.ai-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  border: 1px solid #e6d3bd;
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: var(--cream);
+  color: var(--cocoa);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.ai-composer textarea::placeholder {
+  color: #8c7a68;
+}
+.ai-composer textarea[aria-invalid="true"] {
+  border-color: var(--red-dark);
+}
+.ai-input-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #6f6156;
+}
+.ai-input-meta .over-limit {
+  color: var(--red-dark);
+  font-weight: 750;
+}
+.ai-composer-actions,
+.ai-preview-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 12px;
+}
+.ai-composer-actions > button,
+.ai-preview-actions > button {
+  min-height: 44px;
+  padding: 10px 15px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.ai-parse-button,
+.ai-apply-button {
+  flex: 1;
+  border: 1px solid var(--red);
+  background: var(--red-dark);
+  color: #fff;
+}
+.ai-parse-button:not(:disabled):hover,
+.ai-apply-button:hover {
+  background: var(--red);
+}
+.ai-parse-button:disabled {
+  border-color: #eddccd;
+  background: #f3e3d6;
+  color: #8c7a68;
+  opacity: 1;
+}
+.ai-cancel-button {
+  border: 1px solid #e6d3bd;
+  background: var(--cream);
+  color: var(--cocoa);
+}
+.ai-cancel-button:hover {
+  background: #f7efdf;
+}
+.ai-loading,
+.ai-error {
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ai-loading {
+  background: #f7efdf;
+  color: #6f6156;
+}
+.ai-error {
+  background: #fdeee9;
+  color: #8f3a22;
+  border: 1px solid #f3c9bc;
+}
+.ai-preview {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed #eadcc8;
+  animation: ai-preview-in 180ms ease-out;
+}
+.ai-preview-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ai-preview-title h3 {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--cocoa);
+}
+.ai-preview-title > span {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #edf3e9;
+  color: #506b47;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ai-summary {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--cocoa);
+}
+.ai-preference-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 10px;
+}
+.ai-preference-group {
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid #eee0cc;
+  border-radius: 10px;
+  background: var(--cream);
+}
+.ai-preference-group > span {
+  display: block;
+  font-size: 10px;
+  color: #6f6156;
+}
+.ai-preference-group > b {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--cocoa);
+  overflow-wrap: anywhere;
+}
+.ai-unsupported {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: #fff4df;
+  color: #6f6156;
+  font-size: 11px;
+}
+.ai-unsupported > b {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ffe9e3;
+  color: #8a3b28;
+  font-weight: 700;
+}
+.ai-quota {
+  margin-top: 9px;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #6f6156;
+}
+@keyframes ai-preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .ingredient-lab {
   position: relative;
   margin: 10px -10px 0;
@@ -1521,6 +1742,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ai-composer *,
+  .ai-composer *::before,
+  .ai-composer *::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
   .mix-plate,
   .mix-plate.is-composing {
     animation: none;

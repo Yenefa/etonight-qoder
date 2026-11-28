@@ -33,6 +33,9 @@ import type { CampusConfig, Restaurant, RoomTheme } from "../../types";
 import { DEFAULT_CAMPUS } from "../places/campus";
 import { amapSearchUrl, navigationTarget } from "../places/navigation";
 import { INGREDIENTS, INGREDIENT_BY_ID, RECIPES } from "./recipes";
+import AiPreferenceComposer from "./AiPreferenceComposer";
+import type { AiPreferences } from "./ai-contract";
+import { AI_INGREDIENT_IDS, AI_INGREDIENT_LABELS } from "./ai-contract";
 import {
   composeDishes,
   FLAVOR_OPTIONS,
@@ -109,9 +112,18 @@ const EMPTY_PLATE: PlateState = {
   avoid: [],
 };
 
-const INGREDIENT_IDS = new Set<string>(INGREDIENTS.map((item) => item.id));
+const INGREDIENT_IDS = new Set<string>(AI_INGREDIENT_IDS);
 const STAPLE_IDS = new Set<string>(["any", "rice", "noodles"]);
 const FLAVOR_IDS = new Set<string>(["any", "filling", "light", "quick"]);
+
+/** AI may return staple ids as ingredients; the manual grid still uses INGREDIENTS. */
+function ingredientInfo(id: IngredientId): Ingredient {
+  return INGREDIENT_BY_ID[id] ?? {
+    id,
+    label: AI_INGREDIENT_LABELS[id],
+    emojiCode: id === "rice" ? "1f35a" : "1f35c",
+  };
+}
 
 function uniqueIngredients(value: unknown): IngredientId[] {
   if (!Array.isArray(value)) return [];
@@ -259,7 +271,7 @@ export default function IngredientPage({
     return () => clearTimeout(noticeTimer);
   }, [shareNotice]);
 
-  const pickedIngredients = selected.map((id) => INGREDIENT_BY_ID[id]);
+  const pickedIngredients = selected.map(ingredientInfo);
   const showResult = result && result.status.state !== "no-selection";
   const filtersActive = flavor !== "any" || avoid.length > 0;
   const season = currentSeason();
@@ -355,6 +367,25 @@ export default function IngredientPage({
       shouldFocusResults.current = true;
     }, delay);
   }
+  function applyAiPreferences(preferences: AiPreferences) {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setComposing(false);
+    const { ingredientIds, staple: nextStaple, flavor: nextFlavor, avoidIngredientIds } = preferences;
+    setPlateState({
+      selected: ingredientIds,
+      staple: nextStaple,
+      flavor: nextFlavor,
+      avoid: avoidIngredientIds,
+    });
+    resetResult();
+    compose(
+      ingredientIds,
+      { staple: nextStaple, flavor: nextFlavor, avoid: avoidIngredientIds },
+      true,
+    );
+  }
+
   function quickStart(ids: IngredientId[]) {
     replace(ids);
     compose(ids);
@@ -548,6 +579,8 @@ export default function IngredientPage({
           <p>把喜欢的食材，放进今天的小期待。</p>
         </section>
 
+        <AiPreferenceComposer onApply={applyAiPreferences} />
+
         <section className="ingredient-lab" aria-label="选择食材">
           <div
             className={`mix-plate ${over ? "drop-over" : ""} ${selected.length ? "has-ingredients" : ""} ${composing ? "is-composing" : ""}`}
@@ -680,7 +713,7 @@ export default function IngredientPage({
               <b>{FLAVOR_OPTIONS.find((option) => option.id === flavor)?.label}</b>
             )}
             {avoid.map((id) => (
-              <b key={id}>忌{INGREDIENT_BY_ID[id].label}</b>
+              <b key={id}>忌{ingredientInfo(id).label}</b>
             ))}
             <button onClick={clearFilters}>清除</button>
           </div>
