@@ -64,6 +64,29 @@ async function fulfillSuccess(route: Route, body: AiParseRequest) {
   });
 }
 
+type Rgb = [number, number, number];
+
+function parseRgb(value: string): Rgb {
+  const channels = value.match(/[\d.]+/g)?.map(Number);
+  if (!channels || channels.length < 3) throw new Error(`Expected an RGB color, received ${value}`);
+  return [channels[0], channels[1], channels[2]];
+}
+
+function relativeLuminance([red, green, blue]: Rgb) {
+  const [r, g, b] = [red, green, blue].map((channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(foreground: string, background: string) {
+  const foregroundLuminance = relativeLuminance(parseRgb(foreground));
+  const backgroundLuminance = relativeLuminance(parseRgb(background));
+  return (Math.max(foregroundLuminance, backgroundLuminance) + 0.05)
+    / (Math.min(foregroundLuminance, backgroundLuminance) + 0.05);
+}
+
 test("preview requires confirmation before changing the plate", async ({ page }) => {
   const requests: AiParseRequest[] = [];
   await page.route("**/api/ai/preferences/parse", async (route) => {
@@ -354,21 +377,31 @@ for (const fixture of malformedResponses) {
   });
 }
 
-test("reduced motion keeps labelled controls, 44px targets, and apply usable", async ({ page }) => {
+test("reduced motion keeps labelled controls, 44px targets, AA contrast, and apply usable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/ai/preferences/parse", async (route) => {
     const body = route.request().postDataJSON() as AiParseRequest;
     await route.fulfill({ json: { ...success, requestId: body.requestId } });
   });
   await openIngredients(page);
+  const composer = page.locator(".ai-composer");
+  const input = page.getByLabel("自然语言需求", { exact: true });
+  const parse = page.getByRole("button", { name: "解析需求", exact: true });
+  expect.soft(await composer.evaluate((element) => getComputedStyle(element).borderRadius)).toBe("14px");
+  await composer.evaluate((element) => element.style.setProperty("--site-radius", "32px"));
+  expect.soft(await composer.evaluate((element) => getComputedStyle(element).borderRadius)).toBe("22px");
+  await composer.evaluate((element) => element.style.removeProperty("--site-radius"));
+  expect.soft(await composer.evaluate((element) => getComputedStyle(element).padding)).toBe("16px");
+  expect.soft(await input.evaluate((element) => getComputedStyle(element).minHeight)).toBe("84px");
+
   await parsePrompt(page);
   const apply = page.getByRole("button", { name: "应用到此餐盘" });
   const cancel = page.getByRole("button", { name: "取消", exact: true });
   await expect(apply).toBeVisible();
   await expect(cancel).toBeVisible();
-  await expect(page.getByLabel("自然语言需求", { exact: true })).toBeVisible();
+  await expect(input).toBeVisible();
 
-  for (const button of [apply, cancel, page.getByRole("button", { name: "解析需求", exact: true })]) {
+  for (const button of [apply, cancel, parse]) {
     const box = await button.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     const motion = await button.evaluate((element) => {
@@ -377,6 +410,22 @@ test("reduced motion keeps labelled controls, 44px targets, and apply usable", a
     });
     expect(motion).toEqual({ animation: "none", transition: "0s", transform: "none" });
   }
+
+  const readContrast = (button: typeof parse) => button.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { foreground: style.color, background: style.backgroundColor };
+  }).then(({ foreground, background }) => contrastRatio(foreground, background));
+  for (const [name, button] of [["parse", parse], ["apply", apply]] as const) {
+    await page.mouse.move(0, 0);
+    const normal = await button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { foreground: style.color, background: style.backgroundColor };
+    });
+    expect.soft(contrastRatio(normal.foreground, normal.background), `${name} normal contrast`).toBeGreaterThanOrEqual(4.5);
+    await button.hover();
+    await expect.poll(() => readContrast(button), { message: `${name} hover contrast` }).toBeGreaterThanOrEqual(4.5);
+  }
+
   await apply.click();
   await expect(page.getByRole("heading", { name: /按这盘，可以做/ })).toBeVisible();
 });
