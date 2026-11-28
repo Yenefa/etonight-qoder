@@ -389,7 +389,7 @@ test("reduced motion keeps labelled controls, 44px targets, AA contrast, and app
   const parse = page.getByRole("button", { name: "解析需求", exact: true });
   expect.soft(await composer.evaluate((element) => getComputedStyle(element).borderRadius)).toBe("14px");
   await composer.evaluate((element) => element.style.setProperty("--site-radius", "32px"));
-  expect.soft(await composer.evaluate((element) => getComputedStyle(element).borderRadius)).toBe("22px");
+  await expect.poll(() => composer.evaluate((element) => getComputedStyle(element).borderRadius)).toBe("22px");
   await composer.evaluate((element) => element.style.removeProperty("--site-radius"));
   expect.soft(await composer.evaluate((element) => getComputedStyle(element).padding)).toBe("16px");
   expect.soft(await input.evaluate((element) => getComputedStyle(element).minHeight)).toBe("84px");
