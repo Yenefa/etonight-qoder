@@ -289,7 +289,7 @@ git commit -m "feat(ai): add Sites OpenAI-compatible provider adapter"
 
 **Interfaces:**
 - Consumes: `db` Qoder SDK client, `createAiProvider()`, `Problem`-compatible errors.
-- Produces: `createAiService({ db, provider, now, log, dailyLimit = 10, globalDailyLimit = 1000, ipPerMinute = 5 })` returning `{ assertToken(token), assertRateLimit(ip), parse(token, requestId, text, ip), cleanup() }`.
+- Produces: `createAiService({ db, provider, now, log, dailyLimit = 10, globalDailyLimit = 1000, ipPerMinute = 5 })` returning `{ assertToken(token), assertRateLimit(ip), parse(token, requestId, text, ip), cleanup() }`. Service errors extend the existing `Problem` class and may carry `retryAfter`.
 
 - [ ] **Step 1: Write failing service tests**
 
@@ -455,7 +455,11 @@ const body = JSON.stringify({ requestId: "01JAZ8M6V8Q2W7E9N4R5T6Y8H0", text: "�
 function app(ai) {
   return application({
     db: createFakeDatabase(), catalog: [], campuses: [], campaigns: [],
-    ai: ai ?? { parse: async () => ({ preferences: { ingredientIds: ["tomato"], avoidIngredientIds: [], staple: "any", flavor: "any" }, unsupported: [], summary: "番茄", usage: { remaining: 9, dailyLimit: 10 } }) },
+    ai: ai ?? {
+      assertToken(token) { if (token !== "a".repeat(64)) throw new Problem("设备凭证无效，请刷新后重试", 401, "INVALID_TOKEN"); },
+      assertRateLimit() {},
+      parse: async () => ({ preferences: { ingredientIds: ["tomato"], avoidIngredientIds: [], staple: "any", flavor: "any" }, unsupported: [], summary: "番茄", usage: { remaining: 9, dailyLimit: 10 } }),
+    },
   });
 }
 
@@ -490,24 +494,23 @@ if (path === "/api/ai/preferences/parse" && method === "POST") {
   const token = tokenOf(request);
   if (!ai) throw new Problem("AI 暂时不可用，请继续手动选择", 503, "AI_NOT_CONFIGURED");
   ai.assertToken(token);
-  if (client) ai.assertRateLimit(client);
   const body = await readBody(request, 4096);
   return json({ ok: true, requestId: body.requestId, ...(await ai.parse(token, body.requestId, body.text, client)) });
 }
 ```
-Expose `assertToken` and `assertRateLimit` from the service so authentication/rate limiting precede body parsing. Ensure errors include `requestId` when available and `Retry-After` for 429.
+Expose `assertToken` from the service so authentication precedes body parsing. `parse()` applies the IP limit exactly once; the route must not also call `assertRateLimit()` for the same request. Extend the route catch to include `requestId` when a parsed body is available and set `Retry-After` from `retryAfter` for 429 responses. Unexpected errors remain sanitized.
 
 - [ ] **Step 4: Wire entry point and local shim**
 
 In `index.ts`:
 - Import `createAiProvider` and `createAiService`.
 - Create provider with `Deno.env.toObject()`.
-- Create service with `db` and safe logger.
+- Create service with `db`, safe logger, and quota values parsed from the same environment (`AI_DAILY_LIMIT`, `AI_GLOBAL_DAILY_LIMIT`, `AI_IP_PER_MINUTE`, falling back to 10/1000/5).
 - Pass `ai` to `application()`.
 - Catch AI initialization errors, set `ai = null`, and print only a fixed configuration-unavailable message without secret values.
 
 In `local-server.mjs`:
-- Create provider from `process.env`; pass service to `application()`.
+- Create provider from `process.env`; create the service with the same parsed quota defaults and pass it to `application()`.
 - Keep default disabled when no AI env is present.
 
 Update `scripts/build-site-function.mjs` to copy `ai-contract.mjs`, `ai-provider.mjs`, and `ai-service.mjs`.
@@ -634,10 +637,12 @@ Add tests proving:
 - Import `AiService`.
 - Add optional `ai` parameter to `make_server()`.
 - In `main()`, create `AiService(args.db, env=os.environ)` and pass it in.
+- Add a `device_token()` helper that prefers `x-device-token`, then falls back to the Bearer Authorization header; do not reuse the community-token header for AI device identity.
+- In `do_OPTIONS`, allow `X-Device-Token` in `Access-Control-Allow-Headers` so browser preflight succeeds.
 - In `do_POST`, handle `/api/ai/preferences/parse` before generic `self.body()`:
-  1. require `ai` and call `ai.assert_token(self.token())`;
-  2. call `ai.assert_rate_limit(self.client_address[0])`;
-  3. parse `self.body(4096)`;
+  1. require `ai` and call `ai.assert_token(self.device_token())`;
+  2. parse `self.body(4096)`;
+  3. call `ai.parse(...)`, which applies the IP limit exactly once; do not also call `assert_rate_limit()` in the route;
   4. reply with `{ "ok": true, "requestId": ..., ...result }`.
 - Keep existing routes unchanged when AI is absent.
 
@@ -662,12 +667,13 @@ git commit -m "feat(ai): add Python reference preference parser"
 **Files:**
 - Create: `src/features/ingredients/ai-client.ts`
 - Create: `src/features/ingredients/AiPreferenceComposer.tsx`
+- Modify: `src/features/ingredients/ai-contract.ts`
 - Modify: `src/features/ingredients/IngredientPage.tsx`
 - Modify: `src/features/ingredients/ingredients.css`
 
 **Interfaces:**
 - Consumes: `request()` from `src/api.ts`; contract types/validators from `ai-contract.ts`.
-- Produces: `parseAiPreferences(text, requestId, signal)`; `AiPreferenceComposer({ onApply })`; `onApply(preferences)` is called only after explicit confirmation.
+- Produces: `validateAiParseResponse(value)` in `ai-contract.ts`; `parseAiPreferences(text, requestId, signal)`; `AiPreferenceComposer({ onApply })`; `onApply(preferences)` is called only after explicit confirmation.
 
 - [ ] **Step 1: Write failing component tests through Playwright**
 
@@ -718,7 +724,8 @@ Implement `ai-client.ts`:
 - Generate requestId with `crypto.randomUUID().replaceAll("-", "")` plus a random suffix if needed to guarantee 16–128 URL-safe characters.
 - Reuse the same requestId for retries of the same text.
 - Call `request<AiParseResponse>("/api/ai/preferences/parse", { requestId, text }, signal)`.
-- Validate response with `validateAiModelOutput()` and return typed data.
+- Add `validateAiParseResponse()` to `ai-contract.ts`: exact response keys, matching URL-safe `requestId`, validated nested preferences/unsupported, non-negative integer `remaining`, positive integer `dailyLimit`, and `summary === buildAiSummary(preferences)`. Throw `AiContractError` with `AI_INVALID_RESPONSE` on any mismatch.
+- Return the validated typed response.
 
 Implement `AiPreferenceComposer.tsx`:
 - Props: `{ onApply: (preferences: AiPreferences) => void }`.
@@ -773,7 +780,7 @@ Expected: PASS; existing ingredient tests remain green.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/features/ingredients/ai-client.ts src/features/ingredients/AiPreferenceComposer.tsx src/features/ingredients/IngredientPage.tsx src/features/ingredients/ingredients.css tests/ai-preferences.spec.ts
+git add src/features/ingredients/ai-client.ts src/features/ingredients/AiPreferenceComposer.tsx src/features/ingredients/ai-contract.ts src/features/ingredients/IngredientPage.tsx src/features/ingredients/ingredients.css tests/ai-preferences.spec.ts
 git commit -m "feat(ai): add confirm-before-apply ingredient preferences UI"
 ```
 
@@ -783,7 +790,7 @@ git commit -m "feat(ai): add confirm-before-apply ingredient preferences UI"
 - Modify: `sites/functions/app/ai-service.test.mjs`
 - Modify: `sites/functions/app/local.test.mjs`
 - Modify: `server/tests/test_ai.py`
-- Modify: `package.json`
+- Modify: `package.json` so `test:ai:sites` runs both `sites/functions/app/ai-provider.test.mjs` and `sites/functions/app/ai-service.test.mjs`.
 - Modify: `scripts/run-python-tests.mjs` only if test discovery needs no change.
 
 **Interfaces:**
@@ -849,6 +856,7 @@ Add tests asserting:
 Run:
 ```bash
 npm run test:ai
+npm run test:ai:sites
 npm test
 npm run test:sites
 npm run data:check
@@ -947,6 +955,7 @@ git commit -m "docs(ai): document preference parsing operations and limits"
 
 ```bash
 npm run test:ai
+npm run test:ai:sites
 npm test
 npm run test:data
 npm run test:workbench
