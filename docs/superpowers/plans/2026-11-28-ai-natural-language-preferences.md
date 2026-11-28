@@ -289,7 +289,7 @@ git commit -m "feat(ai): add Sites OpenAI-compatible provider adapter"
 
 **Interfaces:**
 - Consumes: `db` Qoder SDK client, `createAiProvider()`, `Problem`-compatible errors.
-- Produces: `createAiService({ db, provider, now, log })` returning `{ parse(token, requestId, text, ip), cleanup() }`.
+- Produces: `createAiService({ db, provider, now, log })` returning `{ assertToken(token), assertRateLimit(ip), parse(token, requestId, text, ip), cleanup() }`.
 
 - [ ] **Step 1: Write failing service tests**
 
@@ -797,7 +797,7 @@ Node:
 const vectors = JSON.parse(readFileSync(new URL("../../../tests/fixtures/ai-contract-vectors.json", import.meta.url), "utf8"));
 for (const vector of vectors) {
   test(`AI vector: ${vector.name}`, async () => {
-    const { service } = setup({ provider: { configured: true, enabled: true, parse: async () => ({ preferences: vector.modelOutput, unsupported: vector.modelOutput.unsupported ?? [], usage: { totalTokens: 1 } }) } });
+    const { service } = setup({ provider: { configured: true, enabled: true, parse: async () => ({ preferences: { ingredientIds: vector.modelOutput.ingredientIds, avoidIngredientIds: vector.modelOutput.avoidIngredientIds, staple: vector.modelOutput.staple, flavor: vector.modelOutput.flavor }, unsupported: vector.modelOutput.unsupported ?? [], usage: { totalTokens: 1 } }) } });
     if (vector.expectedCode) {
       await assert.rejects(service.parse(token, requestId, vector.request.text, "127.0.0.1"), (error) => error.code === vector.expectedCode);
     } else {
