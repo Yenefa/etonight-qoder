@@ -239,6 +239,8 @@ class AiServiceTests(unittest.TestCase):
         invalid = [
             ("blank text", REQUEST_ID, " \t\n "),
             ("201 code points", REQUEST_ID, "🍅" * 201),
+            ("unpaired high surrogate", REQUEST_ID, "\ud800"),
+            ("unpaired low surrogate", REQUEST_ID, "\udc00"),
             ("15-character requestId", "a" * 15, "番茄"),
             ("129-character requestId", "a" * 129, "番茄"),
             ("requestId ending in newline", REQUEST_ID + "\n", "番茄"),
@@ -514,6 +516,15 @@ class HttpAiTests(unittest.TestCase):
                 with closing(sqlite3.connect(self.ai.database)) as db:
                     for table in ("ai_parse_requests", "ai_usage_daily"):
                         self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+
+    def test_unpaired_surrogate_http_returns_invalid_request_without_provider_or_persistence(self):
+        raw = ('{"requestId":"' + REQUEST_ID + '","text":"\\ud800"}').encode("ascii")
+        status, data, _ = self.request(raw=raw, headers={"x-device-token": TOKEN})
+        self.assertEqual((status, data["code"]), (400, "INVALID_REQUEST"))
+        self.assertEqual(self.provider.calls, 0)
+        with closing(sqlite3.connect(self.ai.database)) as db:
+            for table in ("ai_parse_requests", "ai_usage_daily"):
+                self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
 
     def test_valid_codepoint_and_request_id_boundaries_http_reach_provider(self):
         for request_id, text in [("a" * 16, "🍅"), ("a" * 128, "🍅" * 200)]:

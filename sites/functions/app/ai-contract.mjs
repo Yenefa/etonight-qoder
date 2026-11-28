@@ -35,6 +35,7 @@ export class AiContractError extends Error {
 const REQUEST_KEYS = ["requestId", "text"];
 const MODEL_OUTPUT_KEYS = ["ingredientIds", "avoidIngredientIds", "staple", "flavor", "unsupported"];
 const MAX_INGREDIENT_ARRAY_LENGTH = 16;
+const UNPAIRED_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 const INGREDIENT_LABELS = {
   beef: "牛肉",
@@ -95,6 +96,7 @@ export function validateAiParseRequest(value) {
     typeof requestId !== "string"
     || !/^[A-Za-z0-9_-]{16,128}$/.test(requestId)
     || typeof text !== "string"
+    || UNPAIRED_SURROGATE.test(text)
   ) invalidRequest();
 
   const normalizedText = text.trim();

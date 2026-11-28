@@ -62,6 +62,10 @@ test("JavaScript request validation and summary mirror the TypeScript contract",
   for (const value of [
     { requestId, text: " " },
     { requestId, text: "🍅".repeat(201) },
+    { requestId, text: "\ud800" },
+    { requestId, text: "\udc00" },
+    { requestId, text: "番茄\ud800" },
+    { requestId, text: "\udc00番茄" },
     { requestId: "short", text: "番茄" },
     { requestId, text: "番茄", summary: "extra" },
   ]) assert.throws(() => validateAiParseRequest(value), (error) => error.code === "INVALID_REQUEST");

@@ -78,6 +78,7 @@ const PREFERENCE_KEYS = ["ingredientIds", "avoidIngredientIds", "staple", "flavo
 const USAGE_KEYS = ["remaining", "dailyLimit"];
 const MODEL_OUTPUT_KEYS = [...PREFERENCE_KEYS, "unsupported"];
 const MAX_INGREDIENT_ARRAY_LENGTH = 16;
+const UNPAIRED_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 export const AI_INGREDIENT_LABELS: Record<IngredientId, string> = {
   beef: "牛肉",
@@ -151,6 +152,7 @@ export function validateAiParseRequest(value: unknown): AiParseRequest {
     typeof requestId !== "string"
     || !/^[A-Za-z0-9_-]{16,128}$/.test(requestId)
     || typeof text !== "string"
+    || UNPAIRED_SURROGATE.test(text)
   ) invalidRequest();
 
   const normalizedText = text.trim();

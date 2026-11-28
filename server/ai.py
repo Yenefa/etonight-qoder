@@ -57,6 +57,7 @@ CACHE_MS = 24 * 60 * 60_000
 RETENTION_MS = 30 * 24 * 60 * 60_000
 DAY_MS = 24 * 60 * 60_000
 GLOBAL_SUBJECT = "__global__"
+UNPAIRED_SURROGATE = re.compile(r"[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]")
 SHANGHAI = timezone(timedelta(hours=8))
 INGREDIENT_LABELS = dict(zip(AI_INGREDIENT_IDS, [
     "牛肉", "番茄", "鸡蛋", "面条", "米饭", "鸡肉", "土豆", "青椒", "香菇",
@@ -98,7 +99,8 @@ def validateAiParseRequest(value):
     if not _exact_keys(value, ["requestId", "text"]):
         _invalid_request()
     request_id, text = value["requestId"], value["text"]
-    if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", request_id) or not isinstance(text, str):
+    if (not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", request_id)
+            or not isinstance(text, str) or UNPAIRED_SURROGATE.search(text)):
         _invalid_request()
     normalized = text.strip(ECMASCRIPT_WHITESPACE)
     if not 1 <= len(normalized) <= 200:
