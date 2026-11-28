@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -23,6 +24,7 @@ class Workbench:
         self.root = Path(root)
         self.catalog_path = Path(catalog_path)
         self.reload = reload
+        self._write_lock = threading.Lock()
 
     def _run(self, *args: str) -> dict:
         try:
@@ -56,7 +58,10 @@ class Workbench:
             for item in payload.get("errors") or []
             if str(item).strip()
         ]
-        raise Problem("；".join(errors[:4]) or "保存失败", 400, "WORKBENCH_REJECTED")
+        rollback_errors = [item for item in errors if item.startswith("回滚失败")]
+        other_errors = [item for item in errors if not item.startswith("回滚失败")]
+        messages = rollback_errors + other_errors[: max(0, 4 - len(rollback_errors))]
+        raise Problem("；".join(messages[:4]) or "保存失败", 400, "WORKBENCH_REJECTED")
 
     def list_vendors(self) -> dict:
         return self._run("list")
@@ -64,25 +69,49 @@ class Workbench:
     def save(self, record: dict) -> dict:
         if not isinstance(record, dict):
             raise Problem("商家数据格式不正确", 400, "INVALID_REQUEST")
-        handle, path = tempfile.mkstemp(prefix=".wb-record-", suffix=".json", dir=str(self.root / "data"))
-        try:
-            with open(handle, "w", encoding="utf-8") as stream:
-                json.dump(record, stream, ensure_ascii=False)
-            result = self._run("save", f"--record={path}")
-        finally:
-            Path(path).unlink(missing_ok=True)
-        if self.reload:
-            self.reload()
-        return result
+        with self._write_lock:
+            handle, path = tempfile.mkstemp(prefix=".wb-record-", suffix=".json", dir=str(self.root / "data"))
+            try:
+                with open(handle, "w", encoding="utf-8") as stream:
+                    json.dump(record, stream, ensure_ascii=False)
+                result = self._run("save", f"--record={path}")
+            finally:
+                Path(path).unlink(missing_ok=True)
+            if self.reload:
+                self.reload()
+            return result
+
+    def backfill(self, payload: dict) -> dict:
+        if not isinstance(payload, dict) or not isinstance(payload.get("rows"), list):
+            raise Problem("补数清单格式不正确", 400, "INVALID_REQUEST")
+        if not isinstance(payload.get("preview"), bool):
+            raise Problem("补数预览标志必须为布尔值", 400, "INVALID_REQUEST")
+        if not payload["rows"] or len(payload["rows"]) > 500:
+            raise Problem("一次补数需为 1–500 家商家", 400, "INVALID_REQUEST")
+        with self._write_lock:
+            handle, path = tempfile.mkstemp(prefix=".wb-backfill-", suffix=".json", dir=str(self.root / "data"))
+            try:
+                with open(handle, "w", encoding="utf-8") as stream:
+                    json.dump(payload, stream, ensure_ascii=False)
+                result = self._run("backfill", f"--record={path}")
+            finally:
+                Path(path).unlink(missing_ok=True)
+            if result.get("preview") is not True and self.reload:
+                try:
+                    self.reload()
+                except Exception:
+                    result["reloadError"] = "数据已保存，但运行目录刷新失败，请重启服务"
+            return result
 
     def delete(self, vendor_id) -> dict:
         vendor_id = str(vendor_id or "").strip()
         if not vendor_id:
             raise Problem("缺少商家 id", 400, "INVALID_REQUEST")
-        result = self._run("delete", f"--id={vendor_id}")
-        if self.reload:
-            self.reload()
-        return result
+        with self._write_lock:
+            result = self._run("delete", f"--id={vendor_id}")
+            if self.reload:
+                self.reload()
+            return result
 
     def save_photo(self, vendor_id, filename, content: bytes) -> dict:
         if not content:

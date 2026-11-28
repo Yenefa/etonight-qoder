@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -38,6 +39,14 @@ function parseCsv(text: string) {
     rows.push(row);
   }
   return rows;
+}
+
+function baseline(price: number | null, priceMax: number | null, hours: string) {
+  return createHash("sha256").update(JSON.stringify([
+    price === null ? "" : String(price),
+    priceMax === null ? "" : String(priceMax),
+    hours,
+  ])).digest("hex");
 }
 
 async function openVendorWorkbench(page: Page) {
@@ -82,9 +91,10 @@ test("exports exactly the visible real vendors missing prices", async ({ page })
   expect(filename).toMatch(/^vendors-missing-price-\d{4}-\d{2}-\d{2}\.csv$/);
   expect(rows[0]).toEqual([
     "商家ID", "校区", "名称", "区域", "分类", "价格", "价格上限",
-    "营业时间", "纬度", "经度", "核实状态", "待补字段",
+    "营业时间", "纬度", "经度", "核实状态", "待补字段", "补数基线",
   ]);
   expect(rows.slice(1).map((row) => row[0])).toEqual(visibleIds);
+  expect(rows.slice(1).every((row) => /^[a-f0-9]{64}$/.test(row[12]))).toBe(true);
   expect(visibleIds).toContain("west-02");
   expect(visibleIds).toContain("west-15");
   expect(visibleIds).not.toContain("west-05");
@@ -122,6 +132,7 @@ test("escapes spreadsheet formulas and preserves delimiters and unknown fields",
         category: '分类"二',
         price: 0,
         price_max: null,
+        backfill_baseline: baseline(0, null, ""),
         hours: "",
         latitude: "",
         longitude: "",
@@ -176,5 +187,6 @@ test("escapes spreadsheet formulas and preserves delimiters and unknown fields",
     "",
     "pending",
     "价格|时间|坐标|待核实",
+    baseline(0, null, ""),
   ]);
 });

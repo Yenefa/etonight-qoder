@@ -2,7 +2,9 @@
 // Playwright's webServer starts this; set E2E_BACKEND=sites to exercise the
 // Sites state machine through the local shim instead.
 import { spawn } from "node:child_process";
+import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findPython } from "./lib/python.mjs";
@@ -32,6 +34,19 @@ for (const file of ["data/community-test.sqlite", "data/community-test.sqlite-wa
 try {
   rmSync(resolve(root, "data/uploads-test"), { recursive: true, force: true });
 } catch {}
+const workbenchRoot = await mkdtemp(resolve(tmpdir(), "tonight-workbench-"));
+await mkdir(resolve(workbenchRoot, "data"), { recursive: true });
+await mkdir(resolve(workbenchRoot, "public"), { recursive: true });
+await mkdir(resolve(workbenchRoot, "sites/functions"), { recursive: true });
+await Promise.all([
+  cp(resolve(root, "scripts"), resolve(workbenchRoot, "scripts"), { recursive: true }),
+  cp(resolve(root, "public/images"), resolve(workbenchRoot, "public/images"), { recursive: true }),
+  cp(resolve(root, "sites/functions/app"), resolve(workbenchRoot, "sites/functions/app"), { recursive: true }),
+  ...["vendors.csv", "restaurants.json", "campus.json", "campuses.json", "campaigns.json"].map((file) =>
+    cp(resolve(root, "data", file), resolve(workbenchRoot, "data", file)),
+  ),
+]);
+env.WORKBENCH_ROOT = workbenchRoot;
 let child;
 if (process.env.E2E_BACKEND === "sites") {
   child = spawn(
@@ -68,10 +83,16 @@ if (process.env.E2E_BACKEND === "sites") {
   );
 }
 
+async function cleanup() {
+  await rm(workbenchRoot, { recursive: true, force: true, maxRetries: 3 });
+}
+
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
     if (!child.killed) child.kill();
-    process.exit(0);
+    cleanup().finally(() => process.exit(0));
   });
 }
-child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+child.on("exit", (code, signal) => {
+  cleanup().finally(() => process.exit(code ?? (signal ? 1 : 0)));
+});

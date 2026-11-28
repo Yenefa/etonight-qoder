@@ -14,6 +14,7 @@
     "data:check": "node scripts/import-vendors.mjs --check && node scripts/sync-catalog.mjs --check",
     "amap:candidates": "node scripts/amap-candidates.mjs",
     "test:data": "node --test scripts/lib/vendor-schema.test.mjs",
+    "test:workbench": "node --test scripts/workbench.test.mjs",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
     "prebuild": "node scripts/import-vendors.mjs && node scripts/sync-catalog.mjs",

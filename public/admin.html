@@ -14,6 +14,9 @@
     #v-table { min-width: 760px; }
     #v-table th, #v-table td { white-space: nowrap; }
     #v-table td:nth-child(2), #v-table td:nth-child(3) { white-space: normal; }
+    #v-backfill-preview { overflow: auto; }
+    #v-backfill-table { min-width: 620px; }
+    #v-backfill-table td:nth-child(2), #v-backfill-table td:nth-child(3), #v-backfill-table td:nth-child(4) { white-space: normal; }
   </style>
 </head>
 <body>
@@ -118,7 +121,19 @@
             <div id="v-health-actions">
               <div id="v-health-chips"></div>
               <button id="v-export" class="secondary">导出当前清单</button>
+              <button id="v-import" class="secondary">导入补数 CSV</button>
+              <input id="v-backfill-file" class="hidden" type="file" accept=".csv,text/csv" />
             </div>
+          </div>
+        </div>
+        <div class="card hidden" id="v-backfill-card">
+          <h2>批量补数预览</h2>
+          <p class="muted" id="v-backfill-summary">只更新价格、价格上限和营业时间；空白保持原值。</p>
+          <div id="v-backfill-notice" class="notice hidden"></div>
+          <div id="v-backfill-preview"></div>
+          <div class="actions">
+            <button id="v-backfill-apply" class="hidden">确认应用</button>
+            <button id="v-backfill-cancel" class="secondary hidden">取消</button>
           </div>
         </div>
         <div class="card">

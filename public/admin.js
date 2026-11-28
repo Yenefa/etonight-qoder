@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const state = { campaigns: [], adminToken: (() => { try { return localStorage.getItem("te-admin-token") || ""; } catch { return ""; } })() };
   const IS_SITES = API !== "/api";
-  const vendors = { rows: [], campuses: [], loaded: false, editing: null, health: "all" };
+  const vendors = { rows: [], campuses: [], loaded: false, editing: null, health: "all", backfill: null, backfillRequest: 0 };
   const esc = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
@@ -277,13 +277,153 @@
     return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   }
 
+  function parseCsvText(text) {
+    const source = text.replace(/^\uFEFF/, "");
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let quoted = false;
+    let closed = false;
+    for (let index = 0; index < source.length; index += 1) {
+      const char = source[index];
+      if (quoted) {
+        if (char === '"' && source[index + 1] === '"') {
+          cell += '"';
+          index += 1;
+        } else if (char === '"') {
+          quoted = false;
+          closed = true;
+        } else cell += char;
+      } else if (char === '"' && !cell && !closed) quoted = true;
+      else if (char === ",") {
+        row.push(cell);
+        cell = "";
+        closed = false;
+      } else if (char === "\n") {
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = "";
+        closed = false;
+      } else if (char !== "\r") {
+        if (char === '"' || (closed && char.trim())) throw new Error("CSV 引号格式不正确");
+        cell += char;
+      }
+    }
+    if (quoted) throw new Error("CSV 存在未闭合的引号");
+    if (cell || row.length) rows.push([...row, cell]);
+    return rows.filter((items) => items.some((item) => item.trim() !== ""));
+  }
+
+  function backfillRowsFromCsv(text) {
+    const rows = parseCsvText(text);
+    if (rows.length < 2) throw new Error("补数 CSV 至少需要一行商家数据");
+    const headers = rows[0].map((item) => item.trim());
+    if (new Set(headers).size !== headers.length) throw new Error("补数 CSV 存在重复列名");
+    const required = ["商家ID", "补数基线", "价格", "价格上限", "营业时间"];
+    const missing = required.filter((name) => !headers.includes(name));
+    if (missing.length) throw new Error(`补数 CSV 缺少必要列：${missing.join("、")}`);
+    if (rows.length - 1 > 500) throw new Error("一次最多补数 500 家商家");
+    const column = (name) => headers.indexOf(name);
+    const patches = rows.slice(1).map((cells) => {
+      if (cells.length !== headers.length) throw new Error("补数 CSV 有行列数不一致，请重新导出");
+      const patch = {};
+      for (const [name, key] of [["价格", "price"], ["价格上限", "priceMax"], ["营业时间", "hours"]]) {
+        const value = cells[column(name)].trim();
+        if (value) patch[key] = value;
+      }
+      return { id: cells[column("商家ID")].trim(), baseline: cells[column("补数基线")].trim(), patch };
+    });
+    return patches;
+  }
+
+  function resetBackfill() {
+    vendors.backfillRequest += 1;
+    vendors.backfill = null;
+    $("v-backfill-file").value = "";
+    $("v-backfill-card").classList.add("hidden");
+    $("v-backfill-preview").innerHTML = "";
+    $("v-backfill-summary").textContent = "只更新价格、价格上限和营业时间；空白保持原值。";
+    $("v-backfill-apply").classList.add("hidden");
+    $("v-backfill-apply").disabled = false;
+    $("v-backfill-cancel").classList.add("hidden");
+    hideNotice($("v-backfill-notice"));
+  }
+
+  function renderBackfill(data, filename) {
+    const fields = data.changes.flatMap((change) => change.fields.map((field) => ({ ...change, ...field })));
+    $("v-backfill-summary").textContent = `${filename} · ${data.count} 家商家 · ${fields.length} 项变更`;
+    $("v-backfill-preview").innerHTML = `<div style="overflow:auto"><table class="table" id="v-backfill-table">
+      <thead><tr><th>商家</th><th>字段</th><th>原值</th><th>新值</th></tr></thead><tbody>
+      ${fields.map((item) => `<tr><td><strong>${esc(item.name)}</strong><br /><span class="muted">${esc(item.id)}</span></td><td>${esc(item.label)}</td><td>${esc(item.before || "未填写")}</td><td><strong>${esc(item.after)}</strong></td></tr>`).join("")}
+      </tbody></table></div>`;
+    $("v-backfill-card").classList.remove("hidden");
+    $("v-backfill-apply").classList.remove("hidden");
+    $("v-backfill-cancel").classList.remove("hidden");
+    $("v-backfill-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function previewBackfill(file) {
+    resetBackfill();
+    const request = vendors.backfillRequest;
+    if (!file) return;
+    $("v-backfill-card").classList.remove("hidden");
+    if (file.size > 1_000_000) {
+      notice($("v-backfill-notice"), "补数 CSV 不能超过 1MB。");
+      return;
+    }
+    try {
+      const rows = backfillRowsFromCsv(await file.text());
+      if (request !== vendors.backfillRequest) return;
+      const data = await api("/admin/vendors/backfill", { method: "POST", body: { preview: true, rows } });
+      if (request !== vendors.backfillRequest) return;
+      vendors.backfill = { rows };
+      renderBackfill(data, file.name);
+    } catch (error) {
+      if (request === vendors.backfillRequest) notice($("v-backfill-notice"), error.message);
+    }
+  }
+
+  async function applyBackfill() {
+    if (!vendors.backfill) return;
+    const button = $("v-backfill-apply");
+    const importButton = $("v-import");
+    vendors.backfillRequest += 1;
+    button.disabled = true;
+    importButton.disabled = true;
+    hideNotice($("v-backfill-notice"));
+    let data;
+    try {
+      data = await api("/admin/vendors/backfill", {
+        method: "POST",
+        body: { preview: false, rows: vendors.backfill.rows },
+      });
+    } catch (error) {
+      notice($("v-backfill-notice"), error.message);
+      button.disabled = false;
+      return;
+    } finally {
+      importButton.disabled = false;
+    }
+    resetBackfill();
+    let refreshError = "";
+    try {
+      await loadVendors();
+    } catch (error) {
+      refreshError = `数据已写入，但列表刷新失败，请手动刷新。${error.message}`;
+    }
+    const audit = data.auditError ? ` ${data.auditError}` : "";
+    const reload = data.reloadError ? ` ${data.reloadError}` : "";
+    notice($("v-notice"), `已批量补数 ${data.count} 家。${data.summary || ""}${refreshError ? ` ${refreshError}` : ""}${reload}${audit}`, refreshError || data.reloadError ? "dev" : "ok");
+  }
+
   function exportVendors() {
     const rows = filteredVendors();
     if (!rows.length) {
       notice($("v-notice"), "当前筛选没有可导出的商家。", "dev");
       return;
     }
-    const header = ["商家ID", "校区", "名称", "区域", "分类", "价格", "价格上限", "营业时间", "纬度", "经度", "核实状态", "待补字段"];
+    const header = ["商家ID", "校区", "名称", "区域", "分类", "价格", "价格上限", "营业时间", "纬度", "经度", "核实状态", "待补字段", "补数基线"];
     const lines = rows.map((item) => [
       item.id,
       (item.campusIds || []).map(campusName).join("、"),
@@ -297,6 +437,7 @@
       item.longitude ?? "",
       item.verification_status || "",
       gapsOf(item).join("|"),
+      item.backfill_baseline || "",
     ].map(csvCell).join(","));
     const blob = new Blob(["\uFEFF", header.join(","), "\r\n", lines.join("\r\n"), "\r\n"], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -349,9 +490,11 @@
   }
 
   async function loadVendors() {
+    resetBackfill();
     if (IS_SITES) {
       $("v-new").classList.add("hidden");
       $("v-export").classList.add("hidden");
+      $("v-import").classList.add("hidden");
       $("v-table").innerHTML = "";
       $("v-summary").textContent = "";
       $("v-health-chips").innerHTML = "";
@@ -559,6 +702,14 @@
 
   $("v-new").addEventListener("click", () => openEditor(null));
   $("v-export").addEventListener("click", exportVendors);
+  $("v-import").addEventListener("click", () => $("v-backfill-file").click());
+  $("v-backfill-file").addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    previewBackfill(file).catch((error) => notice($("v-backfill-notice"), error.message));
+  });
+  $("v-backfill-apply").addEventListener("click", applyBackfill);
+  $("v-backfill-cancel").addEventListener("click", resetBackfill);
   $("v-refresh").addEventListener("click", () => {
     loadVendors().catch((error) => notice($("v-notice"), error.message));
   });

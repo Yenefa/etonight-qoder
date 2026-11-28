@@ -68,12 +68,13 @@
 npm run test:sites                                  # V1–V13：13/13 通过
 npm run data:check
 npm run build
-E2E_BACKEND=sites npx playwright test               # 65/70 通过（社区 2 项 + 后台导出 3 项本地专属跳过）
+E2E_BACKEND=sites npx playwright test               # 66/78 通过（社区 2 项 + 后台写入/导出 10 项本地专属跳过）
 ```
 
 - V1–V13 覆盖：筛选发牌、空候选、非法筛选、乱序/未知卡、同票幂等与改票拒绝、真实交集单次抽取、空交集、重开双确认与旧轮次、目录冻结、对方票面不外泄、并发抢座、过期、房间主题校验与共享。
-- 70 项浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种食材/50 道菜谱、菜谱分享/收藏再做/商家关联/饭局主题、营业时间/距离/导航诚实矩阵、动态筛选、多校区切换/校区冻结、活动横幅、分类轨道、后台数据体检 CSV 导出；社区 2 项与后台导出 3 项仅对本地 Python 后端运行。
-- `scripts/test-server.mjs` 使用 `tests/fixtures/` 的固定目录；若需要验证真实 `VITE_BACKEND=sites` 前缀，先 `VITE_BACKEND=sites npm run build`，再跑同一套测试。
+- 78 项浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种食材/50 道菜谱、菜谱分享/收藏再做/商家关联/饭局主题、营业时间/距离/导航诚实矩阵、动态筛选、多校区切换/校区冻结、活动横幅、分类轨道、后台数据体检 CSV 导出与安全批量补数；社区 2 项与后台写入/导出 10 项仅对本地 Python 后端运行。
+- `scripts/test-server.mjs` 使用 `tests/fixtures/` 的固定目录；本地 Python 后台写入测试使用 `WORKBENCH_ROOT` 指向临时仓库副本，不修改真实 `data/vendors.csv`。若需要验证真实 `VITE_BACKEND=sites` 前缀，先 `VITE_BACKEND=sites npm run build`，再跑同一套测试。
+- 商家 CSV 导入、批量补数和写入工作台仅属于本机 Python 服务；Sites 构建隐藏这些入口，线上不提供批量补数 API。
 
 ## 云端步骤（MCP 恢复后执行）
 

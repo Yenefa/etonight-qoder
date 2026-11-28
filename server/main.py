@@ -256,6 +256,19 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
         def do_POST(self):
             def post():
                 path = urlsplit(self.path).path
+                if path == "/api/admin/vendors/backfill":
+                    if workbench is None:
+                        raise Problem("商家工作台未启用", 503, "WORKBENCH_DISABLED")
+                    self.admin_token()
+                    body = self.body(1_000_000)
+                    result = workbench.backfill(body)
+                    if community is not None and result.get("preview") is not True:
+                        try:
+                            community.audit("admin", "vendor_backfill", f"{result.get('count', 0)} 家")
+                        except Exception:
+                            result["auditError"] = "数据已保存，但审计记录写入失败，请尽快补记"
+                    self.reply(result)
+                    return
                 if path == "/api/admin/vendors/photo":
                     if workbench is None:
                         raise Problem("商家工作台未启用", 503, "WORKBENCH_DISABLED")
@@ -448,7 +461,8 @@ def main():
                 if isinstance(item, dict) and item.get("id")
             }
 
-    workbench = Workbench(ROOT, catalog_path, reload=reload_catalog)
+    workbench_root = Path(os.environ.get("WORKBENCH_ROOT", ROOT))
+    workbench = Workbench(workbench_root, workbench_root / "data" / "restaurants.json", reload=reload_catalog)
     server = make_server(service, args.host, args.port, campus=campus,
                          campuses=campuses, campaigns=campaigns, community=community,
                          workbench=workbench)
