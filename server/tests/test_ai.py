@@ -1,6 +1,7 @@
 import copy
 import hashlib
 import http.client
+import io
 import json
 import socket
 import sqlite3
@@ -8,14 +9,15 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import closing
+from contextlib import closing, redirect_stdout
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 from server.ai import AiProvider, AiService, buildAiSummary, validateAiModelOutput, validateAiParseRequest
 from server.core import Problem, RoomService
-from server.main import make_server
+from server.main import main, make_server
 
 TOKEN = "a" * 64
 REQUEST_ID = "01JAZ8M6V8Q2W7E9N4R5T6Y8H0"
@@ -102,6 +104,25 @@ class AiServiceTests(unittest.TestCase):
         self.parse(text=" café ")
         self.assertEqual(self.provider.calls, 1)
 
+    def test_ecmascript_trim_idempotency_hashes_match_javascript(self):
+        whitespace = "\t\n\v\f\r \u00a0\u1680" + "".join(chr(code) for code in range(0x2000, 0x200B)) + "\u2028\u2029\u202f\u205f\u3000\ufeff"
+        service = AiService(self.db, self.provider, {
+            "AI_DAILY_LIMIT": "1000", "AI_GLOBAL_DAILY_LIMIT": "1000", "AI_IP_PER_MINUTE": "100",
+        }, now=lambda: self.now)
+        cases = [(char, True) for char in whitespace] + [("\u0085", False), ("\u001c", False)]
+        for index, (char, trimmed) in enumerate(cases):
+            with self.subTest(char=ascii(char)):
+                request_id = REQUEST_ID + str(index)
+                wrapped = char + "番茄" + char
+                before = self.provider.calls
+                service.parse(TOKEN, request_id, wrapped, "127.0.0.1")
+                plain_id = request_id if trimmed else request_id + "x"
+                service.parse(TOKEN, plain_id, "番茄", "127.0.0.1")
+                self.assertEqual(self.provider.calls - before, 1 if trimmed else 2)
+                with closing(sqlite3.connect(self.db)) as db:
+                    request_hash = db.execute("SELECT request_hash FROM ai_parse_requests WHERE request_id=?", (request_id,)).fetchone()[0]
+                self.assertEqual(request_hash, hashlib.sha256(("番茄" if trimmed else wrapped).encode()).hexdigest())
+
     def test_conflicting_retry_is_rejected(self):
         self.parse()
         self.assert_problem("AI_REQUEST_CONFLICT", lambda: self.parse(text="牛肉"))
@@ -110,11 +131,27 @@ class AiServiceTests(unittest.TestCase):
     def test_daily_limit_is_durable_and_cached(self):
         self.parse()
         self.parse(request_id=REQUEST_ID[:-1] + "1", text="鸡蛋")
-        error = self.assert_problem("AI_DAILY_LIMIT", lambda: self.parse(request_id=REQUEST_ID[:-1] + "2"))
+        limited_id = REQUEST_ID[:-1] + "2"
+        error = self.assert_problem("AI_DAILY_LIMIT", lambda: self.parse(request_id=limited_id))
         self.assertEqual(error.retryAfter, 43200)
         self.assertEqual(getattr(error, "Retry-After"), "43200")
-        self.assert_problem("AI_DAILY_LIMIT", lambda: self.parse(request_id=REQUEST_ID[:-1] + "2"))
+        usage = self.rows("ai_usage_daily")
+        failed = next(row for row in self.rows("ai_parse_requests") if row[1] == limited_id)
+        self.assertEqual(failed[3], "failed")
+        self.assertEqual(json.loads(failed[4]), {"errorCode": "AI_DAILY_LIMIT"})
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("""
+                CREATE TRIGGER reject_usage_insert BEFORE INSERT ON ai_usage_daily
+                BEGIN SELECT RAISE(ABORT, 'unexpected quota insert'); END;
+                CREATE TRIGGER reject_usage_update BEFORE UPDATE ON ai_usage_daily
+                BEGIN SELECT RAISE(ABORT, 'unexpected quota update'); END;
+            """)
+        restarted = AiService(self.db, self.provider, {"AI_IP_PER_MINUTE": "5"}, now=lambda: self.now)
+        retry = self.assert_problem("AI_DAILY_LIMIT", lambda: restarted.parse(TOKEN, limited_id, "番茄鸡蛋", "127.0.0.1"))
+        self.assertEqual(retry.retryAfter, 43200)
         self.assertEqual(self.provider.calls, 2)
+        self.assertEqual(self.rows("ai_usage_daily"), usage)
+        self.assertEqual(next(row for row in self.rows("ai_parse_requests") if row[1] == limited_id), failed)
 
     def test_provider_failure_refunds_and_new_request_can_succeed(self):
         self.provider.failure = RuntimeError("api-key secret")
@@ -146,6 +183,21 @@ class AiServiceTests(unittest.TestCase):
         self.assertEqual(error.retryAfter, 43200)
         self.assertEqual(self.used().get(hashlib.sha256(b"b" * 64).hexdigest(), 0), 0)
         self.assertEqual(self.used()["__global__"], 1)
+        other_subject = hashlib.sha256(b"b" * 64).hexdigest()
+        failed = next(row for row in self.rows("ai_parse_requests") if row[0] == other_subject)
+        self.assertEqual(failed[3], "failed")
+        self.assertEqual(json.loads(failed[4]), {"errorCode": "AI_DAILY_LIMIT"})
+        usage = self.rows("ai_usage_daily")
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("""
+                CREATE TRIGGER reject_retry_global BEFORE INSERT ON ai_usage_daily
+                WHEN NEW.subject_hash='__global__'
+                BEGIN SELECT RAISE(ABORT, 'unexpected global quota claim'); END;
+            """)
+        retry = self.assert_problem("AI_DAILY_LIMIT", lambda: other.parse("b" * 64, REQUEST_ID, "鸡蛋", "127.0.0.2"))
+        self.assertEqual(retry.retryAfter, 43200)
+        self.assertEqual(self.rows("ai_usage_daily"), usage)
+        self.assertEqual(next(row for row in self.rows("ai_parse_requests") if row[0] == other_subject), failed)
 
     def test_global_claim_error_rolls_back_without_speculative_refund(self):
         with closing(sqlite3.connect(self.db)) as db:
@@ -270,6 +322,18 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "INVALID_REQUEST")
         self.assertEqual(buildAiSummary({**OUTPUT, "unsupported": []}), "番茄、鸡蛋；清淡；不吃牛肉")
         self.assertEqual(buildAiSummary({"ingredientIds": [], "avoidIngredientIds": [], "staple": "any", "flavor": "any"}), "暂无具体偏好")
+
+    def test_request_trim_uses_exact_ecmascript_whitespace_set(self):
+        whitespace = "\t\n\v\f\r \u00a0\u1680" + "".join(chr(code) for code in range(0x2000, 0x200B)) + "\u2028\u2029\u202f\u205f\u3000\ufeff"
+        for char in whitespace:
+            with self.subTest(char=ascii(char)):
+                self.assertEqual(validateAiParseRequest({"requestId": REQUEST_ID, "text": char + "番茄" + char})["text"], "番茄")
+                with self.assertRaises(Problem) as raised:
+                    validateAiParseRequest({"requestId": REQUEST_ID, "text": char})
+                self.assertEqual(raised.exception.code, "INVALID_REQUEST")
+        for char in "\u0085\u001c":
+            with self.subTest(char=ascii(char)):
+                self.assertEqual(validateAiParseRequest({"requestId": REQUEST_ID, "text": char + "番茄" + char})["text"], char + "番茄" + char)
 
     def test_model_output_vectors_and_exact_enums(self):
         for vector in VECTORS:
@@ -399,6 +463,27 @@ class HttpAiTests(unittest.TestCase):
         self.assertEqual(second[1]["ok"], True)
         self.assertEqual(second[1]["requestId"], REQUEST_ID)
 
+    def test_keep_alive_malformed_request_does_not_echo_previous_request_id(self):
+        handler = self.server.RequestHandlerClass
+        original_protocol = handler.protocol_version
+        handler.protocol_version = "HTTP/1.1"
+        self.addCleanup(setattr, handler, "protocol_version", original_protocol)
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(connection.close)
+        payload = json.dumps({"requestId": REQUEST_ID, "text": "番茄"}).encode()
+        connection.request("POST", "/api/ai/preferences/parse", body=payload, headers={"Content-Type": "application/json", "x-device-token": TOKEN})
+        response = connection.getresponse()
+        first = json.loads(response.read())
+        self.assertEqual((response.status, first["requestId"]), (200, REQUEST_ID))
+        first_socket = connection.sock
+        self.assertIsNotNone(first_socket)
+        connection.request("POST", "/api/ai/preferences/parse", body=b"{broken", headers={"Content-Type": "application/json", "x-device-token": TOKEN})
+        response = connection.getresponse()
+        second = json.loads(response.read())
+        self.assertIs(connection.sock, first_socket)
+        self.assertEqual((response.status, second["code"]), (400, "INVALID_REQUEST"))
+        self.assertNotIn("requestId", second)
+
     def test_provider_failure_http_refunds(self):
         self.provider.failure = RuntimeError("secret")
         status, data, _ = self.request({"requestId": REQUEST_ID, "text": "番茄"}, headers={"x-device-token": TOKEN})
@@ -433,12 +518,70 @@ class HttpAiTests(unittest.TestCase):
             connection.request("POST", "/api/ai/preferences/parse", body=b"bad")
             response = connection.getresponse()
             data = json.loads(response.read())
-            self.assertEqual((response.status, data["code"]), (503, "AI_DISABLED"))
+            self.assertEqual((response.status, data["code"]), (503, "AI_NOT_CONFIGURED"))
+            connection.request("GET", "/api/health")
+            response = connection.getresponse()
+            self.assertEqual((response.status, json.loads(response.read())["status"]), (200, "ok"))
             connection.close()
         finally:
             other.shutdown()
             other.server_close()
             other_thread.join(5)
+
+    def test_invalid_ai_configuration_does_not_prevent_startup_or_old_routes(self):
+        ready = threading.Event()
+        servers, failures = [], []
+        real_make_server = make_server
+
+        def capture_server(*args, **kwargs):
+            server = real_make_server(*args, **kwargs)
+            servers.append(server)
+            real_serve = server.serve_forever
+
+            def serve():
+                ready.set()
+                real_serve()
+
+            server.serve_forever = serve
+            return server
+
+        def start():
+            try:
+                with patch("sys.argv", ["main.py", "--host", "127.0.0.1", "--port", "0", "--db", str(Path(self.tmp.name) / "startup.sqlite")]), \
+                     patch.dict("os.environ", {
+                         "AI_DAILY_LIMIT": "invalid-secret-value",
+                         "COMMUNITY_DB": str(Path(self.tmp.name) / "community.sqlite"),
+                         "UPLOADS_DIR": str(Path(self.tmp.name) / "uploads"),
+                     }), \
+                     patch("server.main.make_server", side_effect=capture_server):
+                    main()
+            except Exception as error:
+                failures.append(error)
+
+        output = io.StringIO()
+        thread = threading.Thread(target=start, daemon=True)
+        with redirect_stdout(output):
+            thread.start()
+            self.assertTrue(ready.wait(5), failures)
+            connection = http.client.HTTPConnection("127.0.0.1", servers[0].server_address[1], timeout=5)
+            try:
+                for path in ("/api/health", "/api/restaurants"):
+                    connection.request("GET", path)
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 200)
+                    json.loads(response.read())
+                connection.request("POST", "/api/ai/preferences/parse", body=b"bad")
+                response = connection.getresponse()
+                self.assertEqual((response.status, json.loads(response.read())["code"]), (503, "AI_NOT_CONFIGURED"))
+            finally:
+                connection.close()
+                servers[0].shutdown()
+                thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(failures, [])
+        self.assertIn("AI 偏好解析初始化失败，已停用；其他服务继续运行。", output.getvalue())
+        self.assertNotIn("invalid-secret-value", output.getvalue())
+        self.assertNotIn("AI_NOT_CONFIGURED", output.getvalue())
 
 
 if __name__ == "__main__":

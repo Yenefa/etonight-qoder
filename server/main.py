@@ -264,11 +264,13 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             self.guard(self.route)
 
         def do_POST(self):
+            self.request_id = None
+
             def post():
                 path = urlsplit(self.path).path
                 if path == "/api/ai/preferences/parse":
                     if ai is None:
-                        raise Problem("AI 偏好解析暂未开启", 503, "AI_DISABLED")
+                        raise Problem("AI 偏好解析暂未配置", 503, "AI_NOT_CONFIGURED")
                     ai.assert_token(self.device_token())
                     try:
                         body = self.body(4096)
@@ -479,7 +481,11 @@ def main():
     )
     service = RoomService(args.db, catalog + community.community_vendors(), campuses)
     service.cleanup()
-    ai = AiService(args.db, env=os.environ)
+    try:
+        ai = AiService(args.db, env=os.environ)
+    except Exception:
+        ai = None
+        print("AI 偏好解析初始化失败，已停用；其他服务继续运行。", flush=True)
 
     def reload_catalog():
         fresh = json.loads(catalog_path.read_text(encoding="utf-8"))

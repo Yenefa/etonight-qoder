@@ -64,6 +64,8 @@ INGREDIENT_LABELS = dict(zip(AI_INGREDIENT_IDS, [
 ]))
 STAPLE_LABELS = {"any": "随心", "rice": "米饭", "noodles": "面条"}
 FLAVOR_LABELS = {"any": "不限", "filling": "下饭", "light": "清淡", "quick": "快手"}
+# ECMAScript WhiteSpace and LineTerminator, exactly as consumed by String.trim().
+ECMASCRIPT_WHITESPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 
 def ai_problem(code, retry_after=None):
@@ -98,7 +100,7 @@ def validateAiParseRequest(value):
     request_id, text = value["requestId"], value["text"]
     if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", request_id) or not isinstance(text, str):
         _invalid_request()
-    normalized = text.strip()
+    normalized = text.strip(ECMASCRIPT_WHITESPACE)
     if not 1 <= len(normalized) <= 200:
         _invalid_request()
     return {"requestId": request_id, "text": normalized}
@@ -475,6 +477,7 @@ class AiService:
         request_hash = _sha256(normalized)
         lease_expires = _iso(ms + LEASE_MS)
         claimed = False
+        daily_error = None
         try:
             # Claims commit together before the provider call. Any exception here
             # rolls back both: an unconfirmed global write is NEVER refunded.
@@ -485,12 +488,19 @@ class AiService:
                         return self._cached_result(existing, subject, date)
                     raise ai_problem("AI_PROVIDER_ERROR")
                 if not self._claim(db, subject, date, self._daily_limit, ms):
-                    error = ai_problem("AI_DAILY_LIMIT", _seconds_until_midnight(ms))
-                    self._finalize(db, subject, request_id, lease_expires, "failed", {"errorCode": error.code}, ms)
-                    raise error
-                if not self._claim(db, GLOBAL_SUBJECT, date, self._global_daily_limit, ms):
-                    raise ai_problem("AI_DAILY_LIMIT", _seconds_until_midnight(ms))
-                claimed = True
+                    daily_error = ai_problem("AI_DAILY_LIMIT", _seconds_until_midnight(ms))
+                    self._finalize(db, subject, request_id, lease_expires, "failed", {"errorCode": daily_error.code}, ms)
+                elif not self._claim(db, GLOBAL_SUBJECT, date, self._global_daily_limit, ms):
+                    self._refund(db, subject, date, ms)
+                    daily_error = ai_problem("AI_DAILY_LIMIT", _seconds_until_midnight(ms))
+                    self._finalize(db, subject, request_id, lease_expires, "failed", {"errorCode": daily_error.code}, ms)
+                else:
+                    claimed = True
+
+            # Commit the failed-cache row and any device-claim compensation
+            # before raising, so retries replay the error without quota work.
+            if daily_error is not None:
+                raise daily_error
 
             try:
                 result = self.provider.parse(normalized)
@@ -540,7 +550,7 @@ class AiService:
                         self._refund(db, GLOBAL_SUBJECT, date, ms)
                 except Exception:
                     self._safe_log("ai_quota_refund_failed", {"subjectHash": subject})
-            if sanitized.code not in ("AI_REQUEST_CONFLICT", "AI_REQUEST_IN_PROGRESS"):
+            if sanitized.code not in ("AI_REQUEST_CONFLICT", "AI_REQUEST_IN_PROGRESS", "AI_DAILY_LIMIT"):
                 self._fail_request(subject, request_id, lease_expires, sanitized)
             if sanitized.code == "AI_DAILY_LIMIT" and not hasattr(sanitized, "retryAfter"):
                 sanitized.retryAfter = _seconds_until_midnight(ms)
