@@ -331,6 +331,7 @@ class AiServiceTests(unittest.TestCase):
             "https://url-user:url-password@provider.example/v1",
         ]))
         error = self.assert_problem("AI_PROVIDER_ERROR", lambda: self.parse(text="番茄鸡蛋 private-request"))
+        self.assertEqual(self.logs, [])
         surfaces = [str(error), repr(error), json.dumps(self.logs), json.dumps(self.rows("ai_parse_requests")), json.dumps(self.rows("ai_usage_daily"))]
         for value in ["private-request", "raw-provider-body-secret", "url-user", "url-password", TOKEN, "127.0.0.1"]:
             for surface in surfaces:
@@ -591,6 +592,7 @@ class HttpAiTests(unittest.TestCase):
         with patch.object(handler, "log_message", lambda *args: logs.append(args)):
             status, data, _ = self.request({"requestId": REQUEST_ID, "text": "番茄 private-request"}, headers={"x-device-token": TOKEN})
         self.assertEqual((status, data["code"]), (502, "AI_PROVIDER_ERROR"))
+        self.assertTrue(logs)
         with closing(sqlite3.connect(Path(self.tmp.name) / "ai.sqlite")) as db:
             surfaces = [json.dumps(data, ensure_ascii=False), json.dumps(logs, ensure_ascii=False, default=str),
                         json.dumps(db.execute("SELECT * FROM ai_parse_requests").fetchall(), ensure_ascii=False),

@@ -438,6 +438,7 @@ test("provider, error, log and fake Postgres storage never expose raw request da
   ].join(" "));
   const { service, db, logs } = setup({ provider: { parse: async () => { throw providerFailure; } } });
   const error = await rejects(service.parse(token, requestId, rawText, "127.0.0.1"), "AI_PROVIDER_ERROR");
+  assert.deepEqual(logs, []);
   const surfaces = [error.message, JSON.stringify(error), JSON.stringify(logs), JSON.stringify(db.tables)];
   for (const secret of ["private-request", "url-user", "url-password", "raw-provider-body-secret", token, "127.0.0.1"]) {
     for (const surface of surfaces) assert.equal(surface.includes(secret), false, secret);
