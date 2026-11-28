@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRoomService, Problem } from "./routes.mjs";
+import { application, createRoomService, Problem } from "./routes.mjs";
 import { createFakeDatabase } from "./fake-db.mjs";
 
 const catalog = JSON.parse(readFileSync(new URL("../../../tests/fixtures/catalog.demo.json", import.meta.url), "utf8"));
@@ -187,5 +187,67 @@ test("V13 room theme is validated and shared without changing the deck", async (
     "theme",
   ]) {
     await rejects(s.create(token(), "甲", { deckSize: 6 }, rid(), bad), "INVALID_REQUEST");
+  }
+});
+
+const aiToken = "a".repeat(64);
+const aiBody = JSON.stringify({ requestId: "01JAZ8M6V8Q2W7E9N4R5T6Y8H0", text: "番茄鸡蛋" });
+
+function aiApp(ai) {
+  return application({
+    db: createFakeDatabase(), catalog: [], campuses: [], campaigns: [],
+    ai: ai ?? {
+      assertToken(token) { if (token !== "a".repeat(64)) throw new Problem("设备凭证无效，请刷新后重试", 401, "INVALID_TOKEN"); },
+      assertRateLimit() {},
+      parse: async () => ({ preferences: { ingredientIds: ["tomato"], avoidIngredientIds: [], staple: "any", flavor: "any" }, unsupported: [], summary: "番茄", usage: { remaining: 9, dailyLimit: 10 } }),
+    },
+  });
+}
+
+test("AI route authenticates before parsing the body", async () => {
+  const response = await aiApp()(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", { method: "POST", body: "not-json" }), "127.0.0.1");
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, "INVALID_TOKEN");
+});
+
+test("AI route returns the service response and request id", async () => {
+  const response = await aiApp()(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", {
+    method: "POST", headers: { "x-device-token": aiToken, "content-type": "application/json" }, body: aiBody,
+  }), "127.0.0.1");
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.requestId, "01JAZ8M6V8Q2W7E9N4R5T6Y8H0");
+});
+
+test("AI route applies the service IP limit once and preserves retry headers", async () => {
+  let limitedChecks = 0;
+  const ai = {
+    assertToken() {},
+    assertRateLimit() { limitedChecks++; },
+    async parse() {
+      const error = new Problem("今天的 AI 解析次数用完啦，明天再来吧", 429, "AI_DAILY_LIMIT");
+      error.retryAfter = 43200;
+      throw error;
+    },
+  };
+  const response = await aiApp(ai)(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", {
+    method: "POST", headers: { "x-device-token": aiToken, "content-type": "application/json" }, body: aiBody,
+  }), "127.0.0.1");
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("retry-after"), "43200");
+  const data = await response.json();
+  assert.equal(data.code, "AI_DAILY_LIMIT");
+  assert.equal(data.requestId, JSON.parse(aiBody).requestId);
+  assert.equal(limitedChecks, 0);
+});
+
+test("AI route maps malformed JSON and oversized bodies to INVALID_REQUEST", async () => {
+  for (const invalidBody of ["not-json", "x".repeat(4097)]) {
+    const response = await aiApp()(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", {
+      method: "POST", headers: { "x-device-token": aiToken, "content-type": "application/json" }, body: invalidBody,
+    }), "127.0.0.1");
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, "INVALID_REQUEST");
   }
 });

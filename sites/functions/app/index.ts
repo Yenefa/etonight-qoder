@@ -7,8 +7,34 @@ import { catalog } from "./catalog.mjs";
 import { campuses } from "./campuses.mjs";
 import { campaigns } from "./campaigns.mjs";
 import { createCommunityService, CommunityProblem } from "./community.mjs";
+import { createAiProvider } from "./ai-provider.mjs";
+import { createAiService } from "./ai-service.mjs";
 
 const db = createDatabaseClient();
+const env = Deno.env.toObject();
+const aiLog = (event, metadata = {}) => console.error(JSON.stringify({ scope: "ai", event, ...metadata }));
+const aiQuota = (name, fallback) => {
+  const value = env[name];
+  if (value === undefined || value === null || value === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) throw new TypeError("Invalid AI quota configuration");
+  return parsed;
+};
+let ai = null;
+try {
+  const provider = createAiProvider(env);
+  ai = createAiService({
+    db,
+    provider,
+    log: aiLog,
+    dailyLimit: aiQuota("AI_DAILY_LIMIT", 10),
+    globalDailyLimit: aiQuota("AI_GLOBAL_DAILY_LIMIT", 1000),
+    ipPerMinute: aiQuota("AI_IP_PER_MINUTE", 5),
+  });
+} catch {
+  ai = null;
+  console.error("AI configuration unavailable; continuing without AI");
+}
 
 // Storage and the community tables are optional. A missing adapter or an
 // unapplied migration must degrade to "community disabled", never take the whole
@@ -59,7 +85,7 @@ try {
   community = null;
 }
 
-const handle = application({ db, catalog, campuses, campaigns, community });
+const handle = application({ db, catalog, campuses, campaigns, community, ai });
 
 Deno.serve(async (request) => {
   let context;

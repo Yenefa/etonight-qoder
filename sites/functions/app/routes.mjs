@@ -351,7 +351,7 @@ export function createRoomService({ db, catalog, campuses = [], campaigns = [], 
   };
 }
 
-export function application({ db, catalog, campuses = [], campaigns = [], community = null, ttl }) {
+export function application({ db, catalog, campuses = [], campaigns = [], community = null, ai = null, ttl }) {
   const service = createRoomService({ db, catalog, campuses, campaigns, ttl });
   const campaignsView = (source, campusId) => {
     const now = Date.now();
@@ -374,11 +374,11 @@ export function application({ db, catalog, campuses = [], campaigns = [], commun
     limits.set(ip, list);
     if (limits.size > 1000) for (const [k, v] of limits) if (!v.length || t - v[v.length - 1] > 600000) limits.delete(k);
   };
-  const readBody = async (request) => {
+  const readBody = async (request, maxBytes = 8192) => {
     const length = Number(request.headers.get("content-length") ?? "0");
-    if (!Number.isFinite(length) || length < 0 || length > 8192) throw new Problem("请求内容太大", 413);
+    if (!Number.isFinite(length) || length < 0 || length > maxBytes) throw new Problem("请求内容太大", 413);
     const text = await request.text();
-    if (new TextEncoder().encode(text).length > 8192) throw new Problem("请求内容太大", 413);
+    if (new TextEncoder().encode(text).length > maxBytes) throw new Problem("请求内容太大", 413);
     let body;
     try { body = JSON.parse(text || "{}"); } catch { throw new Problem("请求内容不是有效 JSON"); }
     if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Problem("请求内容必须为对象");
@@ -393,8 +393,8 @@ export function application({ db, catalog, campuses = [], campaigns = [], commun
     const auth = request.headers.get("authorization") ?? "";
     return auth.startsWith("Bearer ") ? auth.slice(7) : "";
   };
-  const json = (payload, status = 200) =>
-    new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  const json = (payload, status = 200, headers = {}) =>
+    new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
   const communityToken = (request) => {
     const direct = request.headers.get("x-community-token");
     if (direct) return direct;
@@ -408,6 +408,7 @@ export function application({ db, catalog, campuses = [], campaigns = [], commun
   };
 
   return async (request, ip) => {
+    let requestId;
     try {
       const client = ip || (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
       const pathname = new URL(request.url).pathname;
@@ -434,6 +435,22 @@ export function application({ db, catalog, campuses = [], campaigns = [], commun
       }
       if (path === "/campaigns.json" && method === "GET")
         return json(community ? await community.campaigns() : campaigns);
+
+      if (path === "/api/ai/preferences/parse" && method === "POST") {
+        const token = tokenOf(request);
+        if (!ai) throw new Problem("AI 暂时不可用，请继续手动选择", 503, "AI_NOT_CONFIGURED");
+        await ai.assertToken(token);
+        let body;
+        try {
+          body = await readBody(request, 4096);
+        } catch (error) {
+          if (error instanceof Problem && error.code === "INVALID_REQUEST" && (error.status === 400 || error.status === 413))
+            throw new Problem("请求内容或请求标识不正确", 400, "INVALID_REQUEST");
+          throw error;
+        }
+        if (typeof body.requestId === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(body.requestId)) requestId = body.requestId;
+        return json({ ok: true, requestId, ...(await ai.parse(token, body.requestId, body.text, client)) });
+      }
 
       // ---- community: auth, submissions, admin, campaigns ----
       if (path === "/api/auth/request-code" && method === "POST") {
@@ -562,9 +579,15 @@ export function application({ db, catalog, campuses = [], campaigns = [], commun
       }
       throw new Problem("接口不存在", 404, "NOT_FOUND");
     } catch (e) {
-      if (e instanceof Problem || e instanceof CommunityProblem)
-        return json({ error: e.message, code: e.code }, e.status ?? 400);
-      return json({ error: "服务暂时忙，请稍后重试", code: "SERVER_ERROR" }, 500);
+      const known = e instanceof Problem || e instanceof CommunityProblem;
+      const payload = known
+        ? { error: e.message, code: e.code }
+        : { error: "服务暂时忙，请稍后重试", code: "SERVER_ERROR" };
+      if (requestId) payload.requestId = requestId;
+      const headers = known && e.status === 429 && e.retryAfter !== undefined
+        ? { "retry-after": String(e.retryAfter) }
+        : {};
+      return json(payload, known ? e.status ?? 400 : 500, headers);
     }
   };
 }

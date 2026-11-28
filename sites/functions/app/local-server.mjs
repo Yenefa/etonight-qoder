@@ -8,6 +8,8 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFakeDatabase } from "./fake-db.mjs";
 import { application } from "./routes.mjs";
+import { createAiProvider } from "./ai-provider.mjs";
+import { createAiService } from "./ai-service.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const root = join(here, "../../..");
@@ -33,7 +35,32 @@ const catalog = JSON.parse(await readFile(catalogPath, "utf8"));
 const campus = await readFile(campusPath, "utf8").then(JSON.parse).catch(() => null);
 const campuses = await readFile(campusesPath, "utf8").then(JSON.parse).catch(() => []);
 const campaigns = await readFile(campaignsPath, "utf8").then(JSON.parse).catch(() => []);
-const handler = application({ db: createFakeDatabase(), catalog, campuses, campaigns });
+const env = process.env;
+const db = createFakeDatabase();
+const aiLog = (event, metadata = {}) => console.error(JSON.stringify({ scope: "ai", event, ...metadata }));
+const aiQuota = (name, fallback) => {
+  const value = env[name];
+  if (value === undefined || value === null || value === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) throw new TypeError("Invalid AI quota configuration");
+  return parsed;
+};
+let ai = null;
+try {
+  const provider = createAiProvider(env);
+  ai = createAiService({
+    db,
+    provider,
+    log: aiLog,
+    dailyLimit: aiQuota("AI_DAILY_LIMIT", 10),
+    globalDailyLimit: aiQuota("AI_GLOBAL_DAILY_LIMIT", 1000),
+    ipPerMinute: aiQuota("AI_IP_PER_MINUTE", 5),
+  });
+} catch {
+  ai = null;
+  console.error("AI configuration unavailable; continuing without AI");
+}
+const handler = application({ db, catalog, campuses, campaigns, ai });
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
