@@ -22,7 +22,7 @@
     "test:e2e": "playwright test",
     "test:ingredients": "playwright test tests/ingredients.spec.ts tests/ingredients-engine.spec.ts",
     "test:ai": "node --experimental-strip-types --test src/features/ingredients/ai-contract.test.ts",
-    "test:ai:sites": "node --test sites/functions/app/ai-provider.test.mjs",
+    "test:ai:sites": "node --test sites/functions/app/ai-provider.test.mjs sites/functions/app/ai-service.test.mjs",
     "test:sites": "node --test sites/functions/app/local.test.mjs",
     "verify:community": "node sites/verify/community-live.mjs",
     "serve:sites": "node sites/functions/app/local-server.mjs 8787",

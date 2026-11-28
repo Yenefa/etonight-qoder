@@ -233,6 +233,43 @@ class AiServiceTests(unittest.TestCase):
         self.assert_problem("AI_NOT_CONFIGURED", self.parse)
         self.assertEqual(self.rows("ai_parse_requests"), [])
         self.assertEqual(self.rows("ai_usage_daily"), [])
+        self.assertEqual(self.provider.calls, 0)
+
+    def test_invalid_request_boundaries_make_no_provider_call_and_persist_nothing(self):
+        invalid = [
+            ("blank text", REQUEST_ID, " \t\n "),
+            ("201 code points", REQUEST_ID, "🍅" * 201),
+            ("15-character requestId", "a" * 15, "番茄"),
+            ("129-character requestId", "a" * 129, "番茄"),
+            ("requestId ending in newline", REQUEST_ID + "\n", "番茄"),
+            *((f"requestId containing {char}", REQUEST_ID[:-1] + char, "番茄") for char in "+/="),
+        ]
+        for name, request_id, text in invalid:
+            with self.subTest(boundary=name):
+                self.assert_problem("INVALID_REQUEST", lambda: self.parse(request_id=request_id, text=text))
+                self.assertEqual(self.provider.calls, 0)
+                self.assertEqual(self.rows("ai_parse_requests"), [])
+                self.assertEqual(self.rows("ai_usage_daily"), [])
+
+    def test_valid_codepoint_and_request_id_boundaries_reach_provider(self):
+        for name, request_id, text in [
+            ("1 code point and 16-character requestId", "a" * 16, "🍅"),
+            ("200 code points and 128-character requestId", "a" * 128, "🍅" * 200),
+        ]:
+            with self.subTest(boundary=name):
+                before = self.provider.calls
+                result = self.parse(request_id=request_id, text=text)
+                self.assertEqual(result["requestId"], request_id)
+                self.assertEqual(self.provider.calls, before + 1)
+                self.assertEqual(self.provider.texts[-1], text)
+
+    def test_ai_disabled_blocks_new_and_cached_parses_without_provider_calls(self):
+        self.parse()
+        before = (self.rows("ai_parse_requests"), self.rows("ai_usage_daily"))
+        self.provider.enabled = False
+        self.assert_problem("AI_DISABLED", self.parse)
+        self.assertEqual(self.provider.calls, 1)
+        self.assertEqual((self.rows("ai_parse_requests"), self.rows("ai_usage_daily")), before)
 
     def test_lease_takeover_and_expired_cache(self):
         entered, release = threading.Event(), threading.Event()
@@ -282,11 +319,23 @@ class AiServiceTests(unittest.TestCase):
         self.parse(text="番茄鸡蛋 test-secret")
         with closing(sqlite3.connect(self.db)) as db:
             serialized = json.dumps([row for table in ("ai_parse_requests", "ai_usage_daily") for row in db.execute(f"SELECT * FROM {table}")], default=str)
-        for value in ["番茄鸡蛋", "test-secret", TOKEN, "127.0.0.1"]:
+        for value in ["番茄鸡蛋", "test-secret", TOKEN, "127.0.0.1", "prompt"]:
             self.assertNotIn(value, serialized)
         self.assertRegex(self.rows("ai_parse_requests")[0][0], r"^[a-f0-9]{64}$")
         self.assertRegex(self.rows("ai_parse_requests")[0][2], r"^[a-f0-9]{64}$")
         self.assertNotIn("番茄", json.dumps(self.logs, ensure_ascii=False))
+
+    def test_provider_error_log_and_sqlite_never_expose_request_data_or_secrets(self):
+        self.provider.failure = RuntimeError(" ".join([
+            "raw-provider-body-secret", "番茄鸡蛋 private-request", TOKEN, "127.0.0.1",
+            "https://url-user:url-password@provider.example/v1",
+        ]))
+        error = self.assert_problem("AI_PROVIDER_ERROR", lambda: self.parse(text="番茄鸡蛋 private-request"))
+        surfaces = [str(error), repr(error), json.dumps(self.logs), json.dumps(self.rows("ai_parse_requests")), json.dumps(self.rows("ai_usage_daily"))]
+        for value in ["private-request", "raw-provider-body-secret", "url-user", "url-password", TOKEN, "127.0.0.1"]:
+            for surface in surfaces:
+                self.assertNotIn(value, surface)
+        self.assertEqual(json.loads(self.rows("ai_parse_requests")[0][4]), {"errorCode": "AI_PROVIDER_ERROR"})
 
     def test_cleanup_removes_expired_rows(self):
         self.parse()
@@ -378,7 +427,11 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(seen["url"], "https://provider.example/v1/chat/completions")
         self.assertEqual(seen["timeout"], 8)
         self.assertEqual(seen["headers"]["Authorization"], "Bearer test-secret")
+        self.assertEqual(set(seen["body"]), {"model", "temperature", "max_tokens", "response_format", "messages"})
         self.assertEqual(seen["body"]["messages"][1], {"role": "user", "content": json.dumps({"text": "番茄"}, ensure_ascii=False, separators=(",", ":"))})
+        self.assertEqual(json.loads(seen["body"]["messages"][1]["content"]), {"text": "番茄"})
+        for page_data in [TOKEN, "127.0.0.1", "device-token", "page-state"]:
+            self.assertNotIn(page_data, json.dumps(seen["body"]))
         self.assertEqual(seen["body"]["temperature"], 0)
         self.assertEqual(result["usage"], {"totalTokens": 42})
         for url in ["http://provider.example/v1", "https://key@provider.example/v1", "https://provider.example/v1?x=1", "ftp://provider.example", "not a URL"]:
@@ -441,6 +494,52 @@ class HttpAiTests(unittest.TestCase):
             self.assertEqual((status, data["code"]), (401, "INVALID_TOKEN"))
         status, data, _ = self.request(raw=b"{broken", headers={"x-device-token": TOKEN})
         self.assertEqual((status, data["code"]), (400, "INVALID_REQUEST"))
+        self.assertEqual(self.provider.calls, 0)
+        with closing(sqlite3.connect(self.ai.database)) as db:
+            for table in ("ai_parse_requests", "ai_usage_daily"):
+                self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+
+    def test_invalid_request_boundaries_http_make_no_provider_call_and_persist_nothing(self):
+        invalid = [
+            (REQUEST_ID, " \t\n "), (REQUEST_ID, "🍅" * 201),
+            ("a" * 15, "番茄"), ("a" * 129, "番茄"), (REQUEST_ID + "\n", "番茄"),
+            *((REQUEST_ID[:-1] + char, "番茄") for char in "+/="),
+        ]
+        for request_id, text in invalid:
+            with self.subTest(request_id=request_id, code_points=len(text)):
+                status, data, _ = self.request({"requestId": request_id, "text": text}, headers={"x-device-token": TOKEN})
+                self.assertEqual((status, data["code"]), (400, "INVALID_REQUEST"))
+                self.assertEqual(self.provider.calls, 0)
+                with closing(sqlite3.connect(self.ai.database)) as db:
+                    for table in ("ai_parse_requests", "ai_usage_daily"):
+                        self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+
+    def test_valid_codepoint_and_request_id_boundaries_http_reach_provider(self):
+        for request_id, text in [("a" * 16, "🍅"), ("a" * 128, "🍅" * 200)]:
+            with self.subTest(code_points=len(text), request_id_length=len(request_id)):
+                before = self.provider.calls
+                status, data, _ = self.request({"requestId": request_id, "text": text}, headers={"x-device-token": TOKEN})
+                self.assertEqual(status, 200)
+                self.assertEqual(data["requestId"], request_id)
+                self.assertEqual(set(data["preferences"]), set(OUTPUT))
+                self.assertEqual(self.provider.calls, before + 1)
+                self.assertEqual(self.provider.texts[-1], text)
+                self.assertNotIn(text, json.dumps(data, ensure_ascii=False))
+
+    def test_global_ai_disabled_blocks_cached_http_response_and_provider(self):
+        payload = {"requestId": REQUEST_ID, "text": "番茄鸡蛋"}
+        self.assertEqual(self.request(payload, headers={"x-device-token": TOKEN})[0], 200)
+        calls = []
+
+        def unexpected_provider_call(*args, **kwargs):
+            calls.append((args, kwargs))
+            self.fail("disabled provider must not be called")
+
+        self.ai.provider = AiProvider({**ProviderTests.env, "AI_ENABLED": "0"}, unexpected_provider_call)
+        status, data, _ = self.request(payload, headers={"x-device-token": TOKEN})
+        self.assertEqual((status, data["code"]), (503, "AI_DISABLED"))
+        self.assertEqual(calls, [])
+        self.assertEqual(self.provider.calls, 1)
 
     def test_validation_errors_and_retry_after(self):
         headers = {"x-device-token": TOKEN}
@@ -484,14 +583,22 @@ class HttpAiTests(unittest.TestCase):
         self.assertEqual((response.status, second["code"]), (400, "INVALID_REQUEST"))
         self.assertNotIn("requestId", second)
 
-    def test_provider_failure_http_refunds(self):
-        self.provider.failure = RuntimeError("secret")
-        status, data, _ = self.request({"requestId": REQUEST_ID, "text": "番茄"}, headers={"x-device-token": TOKEN})
+    def test_provider_failure_http_refunds_and_never_leaks_secrets(self):
+        secrets = ["raw-provider-body-secret", "private-request", "url-user", "url-password", TOKEN, "127.0.0.1"]
+        self.provider.failure = RuntimeError(" ".join(secrets + ["https://url-user:url-password@provider.example/v1"]))
+        logs = []
+        handler = self.server.RequestHandlerClass
+        with patch.object(handler, "log_message", lambda *args: logs.append(args)):
+            status, data, _ = self.request({"requestId": REQUEST_ID, "text": "番茄 private-request"}, headers={"x-device-token": TOKEN})
         self.assertEqual((status, data["code"]), (502, "AI_PROVIDER_ERROR"))
-        self.assertNotIn("secret", json.dumps(data))
-        self.assertNotIn("secret", self.server.RequestHandlerClass.log_message.__doc__ or "")
         with closing(sqlite3.connect(Path(self.tmp.name) / "ai.sqlite")) as db:
+            surfaces = [json.dumps(data, ensure_ascii=False), json.dumps(logs, ensure_ascii=False, default=str),
+                        json.dumps(db.execute("SELECT * FROM ai_parse_requests").fetchall(), ensure_ascii=False),
+                        json.dumps(db.execute("SELECT * FROM ai_usage_daily").fetchall(), ensure_ascii=False)]
             self.assertEqual([row[0] for row in db.execute("SELECT used FROM ai_usage_daily")], [0, 0])
+        for secret in secrets:
+            for surface in surfaces:
+                self.assertNotIn(secret, surface)
 
     def test_disabled_and_unconfigured_http_codes(self):
         self.ai.provider.enabled = False

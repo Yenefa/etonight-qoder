@@ -8,6 +8,7 @@ import { Problem } from "./routes.mjs";
 const token = "a".repeat(64);
 const requestId = "01JAZ8M6V8Q2W7E9N4R5T6Y8H0";
 const output = { ingredientIds: ["tomato", "egg"], avoidIngredientIds: ["beef"], staple: "any", flavor: "light" };
+const envSecret = "test-secret";
 const vectors = JSON.parse(readFileSync(new URL("../../../tests/fixtures/ai-contract-vectors.json", import.meta.url), "utf8"));
 const PREFERENCE_KEYS = ["ingredientIds", "avoidIngredientIds", "staple", "flavor"];
 const providerResult = (modelOutput) => {
@@ -347,19 +348,99 @@ test("cleanup deletes expired parse rows and usage older than 30 days", async ()
   assert.deepEqual(db.tables.ai_usage_daily, []);
 });
 
-test("every shared contract vector yields the expected code and preferences", async () => {
-  for (const vector of vectors) {
-    const { service } = setup({
+for (const vector of vectors) {
+  test(`AI service vector: ${vector.name}`, async () => {
+    const { service, db } = setup({
       service: { dailyLimit: 100, globalDailyLimit: 100 },
       provider: { parse: async () => providerResult(vector.modelOutput) },
     });
     const promise = service.parse(token, vector.request.requestId, vector.request.text, "127.0.0.1");
     if (vector.expectedCode) {
       await rejects(promise, vector.expectedCode);
+      assert.deepEqual(db.tables.ai_parse_requests[0].response, { errorCode: vector.expectedCode });
     } else {
       const result = await promise;
       assert.deepEqual(result.preferences, vector.expectedPreferences, vector.name);
       assert.deepEqual(result.unsupported, vector.expectedUnsupported, vector.name);
+      assert.deepEqual(db.tables.ai_parse_requests[0].response, {
+        preferences: vector.expectedPreferences,
+        unsupported: vector.expectedUnsupported,
+      });
     }
+  });
+}
+
+test("invalid request boundaries make no provider call and persist no rows", async () => {
+  const invalid = [
+    ["blank text", requestId, " \t\n "],
+    ["201 code points", requestId, "🍅".repeat(201)],
+    ["15-character requestId", "a".repeat(15), "番茄"],
+    ["129-character requestId", "a".repeat(129), "番茄"],
+    ["requestId ending in newline", requestId + "\n", "番茄"],
+    ...["+", "/", "="].map((char) => [`requestId containing ${char}`, requestId.slice(0, -1) + char, "番茄"]),
+  ];
+  for (const [name, id, text] of invalid) {
+    await test(name, async () => {
+      const { service, calls, db } = setup();
+      await rejects(service.parse(token, id, text, "127.0.0.1"), "INVALID_REQUEST");
+      assert.equal(calls(), 0);
+      assert.deepEqual(db.tables.ai_parse_requests, []);
+      assert.deepEqual(db.tables.ai_usage_daily, []);
+    });
   }
+});
+
+test("valid 1/200 code-point and 16/128 requestId boundaries reach the provider", async () => {
+  const valid = [
+    ["1 code point and 16-character requestId", "a".repeat(16), "🍅"],
+    ["200 code points and 128-character requestId", "a".repeat(128), "🍅".repeat(200)],
+  ];
+  for (const [name, id, text] of valid) {
+    await test(name, async () => {
+      const seen = [];
+      const { service, db } = setup({ provider: { parse: async (value) => { seen.push(value); return providerResult({ ...output, unsupported: [] }); } } });
+      const result = await service.parse(token, id, text, "127.0.0.1");
+      assert.deepEqual(seen, [text]);
+      assert.equal(result.requestId, id);
+      assert.equal(db.tables.ai_parse_requests.length, 1);
+    });
+  }
+});
+
+test("AI_DISABLED blocks new and cached parses without reads, writes or provider calls", async () => {
+  const provider = {
+    configured: true,
+    enabled: true,
+    parse: async () => providerResult({ ...output, unsupported: [] }),
+  };
+  const { service, db } = setup({ provider });
+  await service.parse(token, requestId, "番茄", "127.0.0.1");
+  const before = JSON.stringify(db.tables);
+  const reads = [];
+  const guardedDb = {
+    tables: db.tables,
+    from(table) {
+      reads.push(table);
+      return db.from(table);
+    },
+  };
+  // Reuse the durable cache through a new service instance with the global switch off.
+  const disabled = setup({ db: guardedDb, provider: { ...provider, enabled: false } }).service;
+  await rejects(disabled.parse(token, requestId, "番茄", "127.0.0.1"), "AI_DISABLED");
+  assert.deepEqual(reads, []);
+  assert.equal(JSON.stringify(db.tables), before);
+});
+
+test("provider, error, log and fake Postgres storage never expose raw request data or secrets", async () => {
+  const rawText = "番茄鸡蛋 private-request";
+  const providerFailure = new Error([
+    envSecret, rawText, token, "127.0.0.1", "https://url-user:url-password@provider.example/v1", "raw-provider-body-secret",
+  ].join(" "));
+  const { service, db, logs } = setup({ provider: { parse: async () => { throw providerFailure; } } });
+  const error = await rejects(service.parse(token, requestId, rawText, "127.0.0.1"), "AI_PROVIDER_ERROR");
+  const surfaces = [error.message, JSON.stringify(error), JSON.stringify(logs), JSON.stringify(db.tables)];
+  for (const secret of ["private-request", "url-user", "url-password", "raw-provider-body-secret", token, "127.0.0.1"]) {
+    for (const surface of surfaces) assert.equal(surface.includes(secret), false, secret);
+  }
+  assert.deepEqual(db.tables.ai_parse_requests[0].response, { errorCode: "AI_PROVIDER_ERROR" });
 });

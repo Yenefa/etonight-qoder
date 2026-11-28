@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { application, createRoomService, Problem } from "./routes.mjs";
 import { createFakeDatabase } from "./fake-db.mjs";
+import { createAiProvider } from "./ai-provider.mjs";
+import { createAiService } from "./ai-service.mjs";
 
 const catalog = JSON.parse(readFileSync(new URL("../../../tests/fixtures/catalog.demo.json", import.meta.url), "utf8"));
 const token = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -193,9 +195,9 @@ test("V13 room theme is validated and shared without changing the deck", async (
 const aiToken = "a".repeat(64);
 const aiBody = JSON.stringify({ requestId: "01JAZ8M6V8Q2W7E9N4R5T6Y8H0", text: "番茄鸡蛋" });
 
-function aiApp(ai) {
+function aiApp(ai, db = createFakeDatabase()) {
   return application({
-    db: createFakeDatabase(), catalog: [], campuses: [], campaigns: [],
+    db, catalog: [], campuses: [], campaigns: [],
     ai: ai ?? {
       assertToken(token) { if (token !== "a".repeat(64)) throw new Problem("设备凭证无效，请刷新后重试", 401, "INVALID_TOKEN"); },
       assertRateLimit() {},
@@ -204,10 +206,134 @@ function aiApp(ai) {
   });
 }
 
-test("AI route authenticates before parsing the body", async () => {
-  const response = await aiApp()(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", { method: "POST", body: "not-json" }), "127.0.0.1");
+test("AI route authenticates before reading or parsing the body", async () => {
+  let bodyReads = 0;
+  let parses = 0;
+  const ai = {
+    assertToken() { throw new Problem("设备凭证无效，请刷新后重试", 401, "INVALID_TOKEN"); },
+    assertRateLimit() {},
+    async parse() { parses++; },
+  };
+  const request = new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", { method: "POST", body: "not-json" });
+  request.text = async () => { bodyReads++; return "not-json"; };
+  const response = await aiApp(ai)(request, "127.0.0.1");
   assert.equal(response.status, 401);
   assert.equal((await response.json()).code, "INVALID_TOKEN");
+  assert.equal(bodyReads, 0);
+  assert.equal(parses, 0);
+});
+
+test("AI invalid request boundaries return 400 without provider calls or persisted rows", async () => {
+  const cases = [
+    ["blank text", "01JAZ8M6V8Q2W7E9N4R5T6Y8H0", " \t\n "],
+    ["201 code points", "01JAZ8M6V8Q2W7E9N4R5T6Y8H0", "🍅".repeat(201)],
+    ["15-character requestId", "a".repeat(15), "番茄"],
+    ["129-character requestId", "a".repeat(129), "番茄"],
+    ["requestId ending in newline", "01JAZ8M6V8Q2W7E9N4R5T6Y8H0\n", "番茄"],
+    ...["+", "/", "="].map((char) => [`requestId containing ${char}`, "01JAZ8M6V8Q2W7E9N4R5T6Y8H0".slice(0, -1) + char, "番茄"]),
+  ];
+  for (const [name, id, text] of cases) {
+    await test(name, async () => {
+      let providerCalls = 0;
+      const db = createFakeDatabase();
+      const ai = createAiService({ db, provider: { configured: true, enabled: true, parse: async () => { providerCalls++; } } });
+      const response = await aiApp(ai, db)(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", {
+        method: "POST", headers: { "x-device-token": aiToken, "content-type": "application/json" },
+        body: JSON.stringify({ requestId: id, text }),
+      }), "127.0.0.1");
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).code, "INVALID_REQUEST");
+      assert.equal(providerCalls, 0);
+      assert.deepEqual(db.tables.ai_parse_requests, []);
+      assert.deepEqual(db.tables.ai_usage_daily, []);
+    });
+  }
+});
+
+test("AI valid codepoint and requestId boundaries pass HTTP validation", async () => {
+  for (const [id, text] of [["a".repeat(16), "🍅"], ["a".repeat(128), "🍅".repeat(200)]]) {
+    let providerText;
+    const db = createFakeDatabase();
+    const ai = createAiService({ db, provider: {
+      configured: true, enabled: true,
+      parse: async (value) => {
+        providerText = value;
+        return { preferences: { ingredientIds: ["tomato"], avoidIngredientIds: [], staple: "any", flavor: "any" }, unsupported: [], usage: {} };
+      },
+    } });
+    const response = await aiApp(ai, db)(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", {
+      method: "POST", headers: { "x-device-token": aiToken, "content-type": "application/json" },
+      body: JSON.stringify({ requestId: id, text }),
+    }), "127.0.0.1");
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.requestId, id);
+    assert.deepEqual(Object.keys(data.preferences).sort(), ["avoidIngredientIds", "flavor", "ingredientIds", "staple"]);
+    assert.equal(providerText, text);
+    assert.equal(db.tables.ai_parse_requests.length, 1);
+  }
+});
+
+test("global AI_ENABLED=0 blocks new and cached HTTP parses with AI_DISABLED", async () => {
+  const db = createFakeDatabase();
+  let fetches = 0;
+  const enabledProvider = createAiProvider({ AI_ENABLED: "1", AI_API_KEY: "test-secret", AI_BASE_URL: "https://provider.example/v1", AI_MODEL: "test-model" }, async () => {
+    fetches++;
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ ingredientIds: ["tomato"], avoidIngredientIds: [], staple: "any", flavor: "any", unsupported: [] }) } }] }));
+  });
+  const enabled = createAiService({ db, provider: enabledProvider });
+  const app = aiApp(enabled, db);
+  const send = () => app(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", {
+    method: "POST", headers: { "x-device-token": aiToken, "content-type": "application/json" }, body: aiBody,
+  }), "127.0.0.1");
+  assert.equal((await send()).status, 200);
+  const before = JSON.stringify(db.tables);
+  const disabledProvider = createAiProvider({ AI_ENABLED: "0", AI_API_KEY: "test-secret", AI_BASE_URL: "https://provider.example/v1", AI_MODEL: "test-model" }, async () => { fetches++; });
+  const disabled = createAiService({ db, provider: disabledProvider });
+  const response = await aiApp(disabled, db)(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", {
+    method: "POST", headers: { "x-device-token": aiToken, "content-type": "application/json" }, body: aiBody,
+  }), "127.0.0.1");
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, "AI_DISABLED");
+  assert.equal(fetches, 1);
+  assert.equal(JSON.stringify(db.tables), before);
+});
+
+test("provider request and HTTP errors expose only text and safe codes, never secrets or raw rows", async () => {
+  const db = createFakeDatabase();
+  const logs = [];
+  const secrets = ["private-request", "url-user", "url-password", "raw-provider-body-secret", aiToken, "127.0.0.1"];
+  let requestBody;
+  let fail = false;
+  const provider = createAiProvider({
+    AI_ENABLED: "1", AI_API_KEY: "test-secret", AI_BASE_URL: "https://provider.example/v1", AI_MODEL: "test-model",
+  }, async (url, init) => {
+    requestBody = JSON.parse(init.body);
+    if (fail) return new Response("raw-provider-body-secret url-user url-password", { status: 500 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ ingredientIds: ["tomato"], avoidIngredientIds: [], staple: "any", flavor: "any", unsupported: [] }) } }] }));
+  });
+  const ai = createAiService({ db, provider, log: (...args) => logs.push(args) });
+  const app = aiApp(ai, db);
+  const send = (requestId) => app(new Request("http://localhost/functions/v1/app/api/ai/preferences/parse", {
+    method: "POST", headers: { "x-device-token": aiToken, "content-type": "application/json" },
+    body: JSON.stringify({ requestId, text: "番茄 private-request" }),
+  }), "127.0.0.1");
+  assert.equal((await send("01JAZ8M6V8Q2W7E9N4R5T6Y8H0")).status, 200);
+  assert.deepEqual(Object.keys(requestBody).sort(), ["max_tokens", "messages", "model", "response_format", "temperature"]);
+  assert.deepEqual(requestBody.messages[1], { role: "user", content: JSON.stringify({ text: "番茄 private-request" }) });
+  assert.deepEqual(JSON.parse(requestBody.messages[1].content), { text: "番茄 private-request" });
+  for (const secret of secrets.slice(1)) assert.equal(JSON.stringify(requestBody).includes(secret), false, secret);
+  fail = true;
+  const response = await send("01JAZ8M6V8Q2W7E9N4R5T6Y8H1");
+  assert.equal(response.status, 502);
+  const data = await response.json();
+  assert.equal(data.code, "AI_PROVIDER_ERROR");
+  for (const secret of secrets) {
+    assert.equal(JSON.stringify(data).includes(secret), false, secret);
+    assert.equal(JSON.stringify(logs).includes(secret), false, secret);
+    assert.equal(JSON.stringify(db.tables).includes(secret), false, secret);
+  }
+  assert.deepEqual(db.tables.ai_parse_requests[1].response, { errorCode: "AI_PROVIDER_ERROR" });
 });
 
 test("AI route returns the service response and request id", async () => {
