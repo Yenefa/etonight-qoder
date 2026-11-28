@@ -258,6 +258,59 @@
     return gaps;
   }
 
+  function filteredVendors() {
+    const keyword = $("v-search").value.trim().toLowerCase();
+    const campusId = $("v-campus-filter").value;
+    const healthCheck = HEALTH_CHECKS[vendors.health] || HEALTH_CHECKS.all;
+    return vendors.rows.filter((item) => {
+      if (!healthCheck.test(item)) return false;
+      if (campusId && !(item.campusIds || []).includes(campusId)) return false;
+      if (!keyword) return true;
+      return [item.name, item.id, item.region, item.category].join(" ").toLowerCase().includes(keyword);
+    });
+  }
+
+  function csvCell(value) {
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    const raw = String(value ?? "");
+    const safe = /^\s*[=+@-]/.test(raw) ? `'${raw}` : raw;
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  }
+
+  function exportVendors() {
+    const rows = filteredVendors();
+    if (!rows.length) {
+      notice($("v-notice"), "当前筛选没有可导出的商家。", "dev");
+      return;
+    }
+    const header = ["商家ID", "校区", "名称", "区域", "分类", "价格", "价格上限", "营业时间", "纬度", "经度", "核实状态", "待补字段"];
+    const lines = rows.map((item) => [
+      item.id,
+      (item.campusIds || []).map(campusName).join("、"),
+      item.name,
+      item.region,
+      item.category,
+      hasPrice(item) ? item.price : "",
+      item.price_max ?? "",
+      item.hours || "",
+      item.latitude ?? "",
+      item.longitude ?? "",
+      item.verification_status || "",
+      gapsOf(item).join("|"),
+    ].map(csvCell).join(","));
+    const blob = new Blob(["\uFEFF", header.join(","), "\r\n", lines.join("\r\n"), "\r\n"], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const slug = vendors.health.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+    link.href = url;
+    link.download = `vendors-${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    notice($("v-notice"), `已导出 ${rows.length} 家当前筛选结果。`, "ok");
+  }
+
   function fillCampusFilter() {
     const select = $("v-campus-filter");
     const current = select.value;
@@ -298,6 +351,7 @@
   async function loadVendors() {
     if (IS_SITES) {
       $("v-new").classList.add("hidden");
+      $("v-export").classList.add("hidden");
       $("v-table").innerHTML = "";
       $("v-summary").textContent = "";
       $("v-health-chips").innerHTML = "";
@@ -318,15 +372,7 @@
   }
 
   function renderVendors() {
-    const keyword = $("v-search").value.trim().toLowerCase();
-    const campusId = $("v-campus-filter").value;
-    const healthCheck = HEALTH_CHECKS[vendors.health] || HEALTH_CHECKS.all;
-    const rows = vendors.rows.filter((item) => {
-      if (!healthCheck.test(item)) return false;
-      if (campusId && !(item.campusIds || []).includes(campusId)) return false;
-      if (!keyword) return true;
-      return [item.name, item.id, item.region, item.category].join(" ").toLowerCase().includes(keyword);
-    });
+    const rows = filteredVendors();
     const table = $("v-table");
     if (!rows.length) {
       table.innerHTML = '<tbody><tr><td class="muted">没有匹配的商家。</td></tr></tbody>';
@@ -512,6 +558,7 @@
   $("reset-campaign").addEventListener("click", resetCampaignForm);
 
   $("v-new").addEventListener("click", () => openEditor(null));
+  $("v-export").addEventListener("click", exportVendors);
   $("v-refresh").addEventListener("click", () => {
     loadVendors().catch((error) => notice($("v-notice"), error.message));
   });

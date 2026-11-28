@@ -6,7 +6,7 @@
 - 发布：`published: true`、`committed: true`。
 - 真实站点验收通过：双人闭环、隐私、满房、乱序/改票/旧轮次拒绝、真实交集与单次抽取、双方同结果、重开、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果。
 - 复现：`SITE_URL=https://tonight-eats-c1xtkz8121y.qoder.zone node sites/verify/live.mjs`。
-- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地 67/67 浏览器测试 + 公网产物前缀核验覆盖）。
+- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地 70/70 浏览器测试 + 公网产物前缀核验覆盖）。
 - 2026-11-17 增量：房间主题 `theme jsonb`、目录导入校验、`/catalog.json` 与 `/campus.json` 同源返回；发布前需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql` 并重新打包函数。
 - 2026-11-18 增量：社区后端已移植上线（`sites/functions/app/community.mjs`），迁移 `migrations/2026-11-18-community.sql` 已应用。`/community.html`、`/admin.html` 均 200；未配置邮件/口令时返回 503 而非 500。
 - 2026-11-25 增量：公网 health 56 条，`live.mjs` 20/20；页面互链改为 `.html`（Sites 没有 `/community`、`/admin` 无扩展名重写）；社区 OTP/后台仍待 Secrets，Storage 与真机待验收。**配置步骤与验收清单见 [`docs/社区生产配置清单.md`](社区生产配置清单.md)。**
@@ -68,11 +68,11 @@
 npm run test:sites                                  # V1–V13：13/13 通过
 npm run data:check
 npm run build
-E2E_BACKEND=sites npx playwright test               # 65/67 通过（社区 2 项仅本地 Python）
+E2E_BACKEND=sites npx playwright test               # 65/70 通过（社区 2 项 + 后台导出 3 项本地专属跳过）
 ```
 
 - V1–V13 覆盖：筛选发牌、空候选、非法筛选、乱序/未知卡、同票幂等与改票拒绝、真实交集单次抽取、空交集、重开双确认与旧轮次、目录冻结、对方票面不外泄、并发抢座、过期、房间主题校验与共享。
-- 67 项浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种食材/50 道菜谱、菜谱分享/收藏再做/商家关联/饭局主题、营业时间/距离/导航诚实矩阵、动态筛选、多校区切换/校区冻结、活动横幅、分类轨道；社区 2 项仅对本地 Python 后端运行。
+- 70 项浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种食材/50 道菜谱、菜谱分享/收藏再做/商家关联/饭局主题、营业时间/距离/导航诚实矩阵、动态筛选、多校区切换/校区冻结、活动横幅、分类轨道、后台数据体检 CSV 导出；社区 2 项与后台导出 3 项仅对本地 Python 后端运行。
 - `scripts/test-server.mjs` 使用 `tests/fixtures/` 的固定目录；若需要验证真实 `VITE_BACKEND=sites` 前缀，先 `VITE_BACKEND=sites npm run build`，再跑同一套测试。
 
 ## 云端步骤（MCP 恢复后执行）

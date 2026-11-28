@@ -1,6 +1,6 @@
 # 仓库 Issues 路线图（2026-11-25 复核）
 
-> **2026-11-25 更新：#9 发布阻塞已关闭，社区后端已移植到 Sites；#11 继续跟踪生产 Secrets/Storage/真机验收。** 最新基线：67/67 浏览器（Python）、65/67 Sites（社区 2 项仅本地）、30 项 Python、13 项 Sites 向量、11 项数据测试；公网 health 56 条、`/community.html` 与 `/admin.html` 200、`live.mjs` 20/20。剩余：Resend Key/发件域、`ADMIN_PASSCODE`、Storage 与真机拍照。
+> **2026-11-25 更新：#9 发布阻塞已关闭，社区后端已移植到 Sites；#11 继续跟踪生产 Secrets/Storage/真机验收。** 最新基线：70/70 浏览器（Python）、65/70 Sites（社区 2 项 + 后台导出 3 项本地专属跳过）、30 项 Python、13 项 Sites 向量、11 项数据测试；公网 health 56 条、`/community.html` 与 `/admin.html` 200、`live.mjs` 20/20。剩余：Resend Key/发件域、`ADMIN_PASSCODE`、Storage 与真机拍照。
 
 ## 1. 现状与总判断
 
