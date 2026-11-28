@@ -289,7 +289,7 @@ git commit -m "feat(ai): add Sites OpenAI-compatible provider adapter"
 
 **Interfaces:**
 - Consumes: `db` Qoder SDK client, `createAiProvider()`, `Problem`-compatible errors.
-- Produces: `createAiService({ db, provider, now, log })` returning `{ assertToken(token), assertRateLimit(ip), parse(token, requestId, text, ip), cleanup() }`.
+- Produces: `createAiService({ db, provider, now, log, dailyLimit = 10, globalDailyLimit = 1000, ipPerMinute = 5 })` returning `{ assertToken(token), assertRateLimit(ip), parse(token, requestId, text, ip), cleanup() }`.
 
 - [ ] **Step 1: Write failing service tests**
 
@@ -301,7 +301,7 @@ import { createFakeDatabase } from "./fake-db.mjs";
 
 const token = "a".repeat(64);
 const requestId = "01JAZ8M6V8Q2W7E9N4R5T6Y8H0";
-const output = { ingredientIds: ["tomato", "egg"], avoidIngredientIds: ["beef"], staple: "any", flavor: "light", unsupported: [] };
+const output = { ingredientIds: ["tomato", "egg"], avoidIngredientIds: ["beef"], staple: "any", flavor: "light" };
 
 function setup(overrides = {}) {
   const db = createFakeDatabase();
