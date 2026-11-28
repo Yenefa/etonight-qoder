@@ -36,7 +36,8 @@
 - 服务端只抽取一次的共同结果；庆祝动画；无交集处理；双方确认重开；主动结束。
 - SQLite 持久化、重新打开 / 刷新恢复、断网提示、重复提交幂等、并发入房保护、24 小时有效期。
 - 原生安卓壳、打包内置图片与前端资源、安卓返回键处理、外部地图入口。
-- **食材合成增强**：14 种食材 + 50 道菜谱、当季灵感、菜谱分享深链、收藏「再做这道」；结果可关联已核实商家（`servesRecipeIds`），没有时降级为高德搜索。
+- **食材合成增强**：14 种手动餐盘食材 + 50 道菜谱、当季灵感、菜谱分享深链、收藏「再做这道」；结果可关联已核实商家（`servesRecipeIds`），没有时降级为高德搜索。
+- **AI 自然语言偏好（站长补贴、默认关闭）**：在食材页输入一句话，服务端严格解析为想吃/忌口/主食/口味，先预览、用户确认后才替换餐盘并调用既有本地合成；AI 不生成菜谱、不推荐商家、不写房间或社区。支持 16 个食材 ID（手动网格 14 个 + `rice`/`noodles`），仅需求文本发送给模型供应商，Key 只存在服务端 Secret。详见 [`docs/AI自然语言偏好.md`](docs/AI自然语言偏好.md)。
 - **双人饭局主题**：首推菜可设为房间主题，双方在大厅/结果页看到「今晚主题」；主题不改变牌组筛选，也不包含食材或票面。
 - **真实数据工作流**：`vendors.csv` + `campus.json` → 导入校验 → 目录同步；支持门店/校门摊位/食堂档口、营业时段、价格区间、坐标来源、照片授权与核实记录。本地后台「数据体检」可按缺口、校区和关键字筛选并导出 UTF-8 CSV；导出只读，不改数据。
 - **安全批量补数（仅本地）**：在后台「商家数据」导出当前筛选清单，用 Excel/WPS 补填价格、价格上限或营业时间，再「导入补数 CSV」。服务端先预览逐字段差异，确认后整批走原有 CSV 导入/同步门禁；空白保持原值，商家 ID 不可改，旧清单或非法值会整批拒绝。Sites 线上后台隐藏导入与写入入口。
@@ -48,7 +49,7 @@
 - **社区共建（#3–#8、#10、#11）**：邮箱 OTP（本地开发模式显示验证码）、门店/摊位提交、1–3 张照片、+50 贡献积分、同校同名拒绝 / 500 米近似标记、后台口令登录、提交审核/撤销/合并、活动 CRUD、审计日志。本地路由为 `/community` 与 `/admin`；Sites 静态页为 `/community.html` 与 `/admin.html`（生产没有无扩展名重写，请使用 `.html`）。
 - **社区部署状态**：Python 本地与 Sites 云函数代码均已移植并上线；`/community.html`、`/admin.html` 200，`live.mjs` 20/20。`RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE` 未配置时 OTP/后台返回 503；Sites Storage 签名直传已实现，仍需启用 Storage 与真机验收。配置清单见 `docs/社区生产配置清单.md`。
 
-本版仍没有注册账号、广告、付费、AI 推荐、评论、众包、排行榜或三人房间。食材合成是本地规则引擎，不调用 AI、不联网、不写入食材或忌口数据。
+本版仍没有注册账号、广告、付费、AI 菜谱/商家推荐、评论、众包、排行榜或三人房间。食材合成结果始终由本地规则引擎生成：手动合成不联网；只有主动使用「AI 自然语言偏好」并点击「解析需求」时，才把该句需求发送给服务端配置的模型供应商。解析失败或 AI 关闭不影响手动合成，原始输入不写入本机存储、数据库或日志。
 
 ## 双人滑卡视觉与动效
 
@@ -71,7 +72,19 @@ v0.1.1 保留了按参考图恢复的大照片斜卡、照片叠卡、红灰贴�
 - 首推菜可「用这道菜开双人饭局」：主题随房间同步给双方，牌组仍是符合筛选的商家，不把本地菜谱塞进投票。
 - 餐盘、主食、口味与忌口存在本机，返回首页再进来仍在；结果不缓存，需要重新合成。
 - 动效沿用滑卡那套手感：食材从按钮飞进餐盘，合成时餐盘先聚拢，结果按首推→备选依次入场，收藏时心形回弹。`prefers-reduced-motion` 下全部取消，功能不变（`docs/食材合成动效.md`）。
-- 全部在浏览器本地完成：不联网、不上传食材、不创建饭局，也不会改动双人牌组。只有明确点击「用这道菜开双人饭局」时才走既有建房接口。规则、数据与排序都在 `src/features/ingredients/`（`docs/食材合成.md`）。
+- 手动合成全部在浏览器本地完成：不联网、不上传食材、不创建饭局，也不会改动双人牌组。只有明确点击「用这道菜开双人饭局」时才走既有建房接口。规则、数据与排序都在 `src/features/ingredients/`（`docs/食材合成.md`）。
+
+## AI 自然语言偏好（可选）
+
+入口在食材页，默认关闭。用户输入 1–200 字需求后，服务端只把规范化文本和固定字段约束发送给 OpenAI 兼容 Provider；返回内容经严格枚举/Schema 校验后显示预览。用户点击「应用到此餐盘」后，前端替换餐盘并调用一次原有 `composeDishes()`，菜谱仍由本地规则生成。取消、编辑文本或解析失败都不会改动当前餐盘。
+
+- 支持 16 个食材 ID、忌口、`any | rice | noodles` 主食与 `any | filling | light | quick` 口味；预算、烹饪时长和未知食材只显示「暂不支持」，不会扩展筛选条件。
+- 隐私：不发送邮箱、GPS、设备凭证、商家目录、房间或社区数据；不保存原始输入、模型原文或 Provider 响应。数据库只存设备/请求哈希、校验后的偏好和安全错误码。
+- 费用与开关：站长补贴，用户无需 Key。`AI_ENABLED` 仅当值为 `1` 时开启；异常时设为 `0` 即可停止新请求，无需回滚前端。
+- 服务端环境变量：`AI_ENABLED`、`AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`、`AI_DAILY_LIMIT`、`AI_GLOBAL_DAILY_LIMIT`、`AI_IP_PER_MINUTE`、`AI_TIMEOUT_MS`、`AI_MAX_TOKENS`。默认限额为 10 次/设备/日、1000 次/全站/日、5 次/IP/分钟、8000 ms、300 tokens。
+- `AI_API_KEY` 及所有 Secret 值必须由用户在 Sites Settings 中亲自输入；不得写入聊天、README、文档、日志、前端或数据库。生产 Base URL 只允许 HTTPS，Python 本地开发允许显式 loopback HTTP。
+
+完整用户流程、接口、错误码、幂等/退款、迁移、清理、live smoke 与故障排查见 [`docs/AI自然语言偏好.md`](docs/AI自然语言偏好.md)。真实 Provider 和生产上线检查尚未执行。
 
 ## 关于真实资料与导航
 
@@ -141,10 +154,12 @@ Windows 最后一行使用 `gradlew.bat assembleDebug`。构建出的是 debug A
 ## 验证
 
 ```bash
-npm test               # 39 项服务端/HTTP/社区/工作台测试，自动选择 Python
+npm test               # 76 项 Python 服务端/HTTP/社区/工作台测试（含 AI 37 项），自动选择 Python
+npm run test:ai        # 23 项共享 TS 契约测试
+npm run test:ai:sites  # 65 项 Sites Provider + service 测试
 npm run test:data      # 11 项 CSV/导入/校区校验测试
 npm run test:workbench # 6 项工作台补数/整批校验/回滚测试
-npm run test:sites     # V1–V13 后端无关向量，13/13
+npm run test:sites     # 29 项 Sites 路由/本地等价性测试（含 AI）
 npm run data:check     # CSV、图片、campus、生成目录
 npm run build
 ```
@@ -154,8 +169,10 @@ npm run build
 ```bash
 npx playwright install chromium
 npm run build
-npm run test:e2e          # 78 项（社区 2 项 + 后台写入/导出 10 项仅 Python 后端）
-npm run test:ingredients  # 只跑食材合成：17 项引擎规则 + 18 项页面流程
+npm run test:e2e          # 全量浏览器回归（含 AI 19 项；社区/后台本地专属项在 Sites 跳过）
+npm run test:ai           # 仅共享契约，不调用真实 Provider
+npx playwright test tests/ai-preferences.spec.ts  # AI 页面流程 19 项
+npm run test:ingredients  # 食材合成回归 35 项（引擎 + 页面）
 ```
 
 Sites 云函数后端的本地等价性验证（不需要云端资源）：
@@ -163,12 +180,12 @@ Sites 云函数后端的本地等价性验证（不需要云端资源）：
 ```bash
 npm run test:sites
 npm run build
-E2E_BACKEND=sites npx playwright test   # 66/78（社区 2 项 + 后台写入/导出 10 项跳过），自动启动内存库 shim
+E2E_BACKEND=sites npx playwright test   # 社区 2 项 + 后台写入/导出 10 项本地专属跳过，自动启动内存库 shim
 ```
 
 若要验证生产前缀，先 `VITE_BACKEND=sites npm run build` 再跑同一套测试；公网接口与并发/隐私用 `SITE_URL=... node sites/verify/live.mjs`，社区生产就绪检查用 `SITE_URL=... npm run verify:community`（默认不发信、不写数据）。配置与人工双机闭环见 `docs/社区生产配置清单.md`。
 
-测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。39 项服务端测试覆盖并发加入、社区 OTP/审核/积分、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离与房间主题，以及本地工作台补数。78 项浏览器测试包括：双人闭环（刷新恢复、重开确认、手势、第三人拒绝、收藏、离线错误、防连点、减少动态效果、四种宽度）、17 项食材合成引擎规则、18 项食材页面流程（含 14 种食材/当季灵感、深链、分享、收藏再做、商家关联、饭局主题）、14 项营业时间/距离/导航/动态筛选、5 项真实数据图鉴/摊位/食堂/未核实/筛选 UI。5 项多校区/活动横幅流程（切校过滤与记忆、横幅进入任务与关闭、校区/活动 API、房间校区冻结与 CAMPUS_LOCKED、接口失败降级）、1 项分类轨道（拖拽/箭头/滚轮不误触）、2 项社区闭环（邮箱登录/照片提交/后台审核/积分、判重与活动 CRUD）、3 项后台数据体检导出（筛选一致、组合筛选、CSV 安全转义）、8 项安全批量补数（真实预览/应用、旧清单、Sites 隐藏、CSV 边界、竞态、提交后警告、同页连续批次）。Python 后端 77/78（Sites 专属隐藏用例跳过）；Sites shim 66/78（社区 2 项 + 后台写入/导出 10 项本地专属跳过）。
+测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。76 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 37 项 AI 契约/服务/HTTP 测试。浏览器回归包括双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区、后台导出/补数，以及 19 项 AI 预览/确认/取消/竞态/错误/无障碍流程。AI 与食材组合浏览器测试在最终额外 parser 回归前为 53/53；AI 单独 19/19，食材回归 35/35。Sites shim 会跳过社区 2 项与后台写入/导出 10 项本地专属用例。
 
 完整验证边界与未验收项见 `docs/验收记录.md`。仓库的 Verify 工作流会执行数据校验、服务端测试、数据测试和前端构建；Build Android APK 工作流可以手动触发生成 APK。
 
@@ -179,11 +196,11 @@ E2E_BACKEND=sites npx playwright test   # 66/78（社区 2 项 + 后台写入/�
 - 并发不变量用「唯一约束 + 单行条件写（CAS）」复刻：建房预创建双座、加入对空座做 CAS、结果 `WHERE result IS NULL` 只写一次、以 choices 行数为权威计数做顺序锁。
 - 不删除 Python 参考后端：本地开发与现有测试继续走 `server/main.py`。
 - 人工真源是 `data/vendors.csv` + `data/campus.json` + `data/campuses.json` + `data/campaigns.json`；导入生成 `data/restaurants.json`，构建时同步到 `public/catalog.json`、`public/campus.json`、`public/campuses.json`、`public/campaigns.json` 与 Sites 的 `catalog.mjs` / `campuses.mjs` / `campaigns.mjs`。
-- 已有库需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql`（`theme jsonb`），新库直接使用 `schema.sql`；`catalog.mjs` 变更后必须重新打包函数。
-- 部署步骤、部署后必须执行的并发/隐私验证、已知风险与回退方案见 `docs/部署-Sites.md`。
+- 已有库需要按顺序应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql`、`2026-11-18-community.sql` 与 `2026-11-28-ai-preferences.sql`，新库直接使用 `schema.sql`；`catalog.mjs` 或 AI 模块变更后必须重新打包函数。AI 生产迁移与 Secret 配置尚未执行，`AI_ENABLED` 应保持 `0`。
+- 部署步骤、AI 开关/消费上限/live smoke、部署后必须执行的并发/隐私验证、已知风险与回退方案见 `docs/部署-Sites.md`；AI 用户与运维契约见 `docs/AI自然语言偏好.md`。
 - **已上线（2026-11-17）**：公开地址 https://tonight-eats-c1xtkz8121y.qoder.zone ，访问模式 public。真实站点上用 HTTP 验收通过：创建/加入/发牌、对方票面不可见、第三人满房、乱序拒绝、真实交集与单次抽取、双方同结果、同票幂等与改票拒绝、双方重开、旧轮次拒绝、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果（18 + 6 项，见 `sites/verify/live.mjs`；本轮另加 2 项房间主题检查，部署新版本后一并跑）。
 - 网页版隐藏「连接设置 / 选餐服务地址」入口（安卓壳保留）；加入只靠二维码、邀请链接或 6 位房间码，打开邀请链接会自动弹出加入面板并预填房号。
-- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，因此公网 UI 由本地 77/78 浏览器测试（Sites 66/78） + 公网产物前缀核验共同覆盖，未做公网无头浏览器自动化；建议人工在手机浏览器点一遍闭环。
+- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，因此公网 UI 由本地浏览器回归（含 AI 19 项）与公网产物前缀核验共同覆盖，未做公网无头浏览器自动化；建议人工在手机浏览器点一遍闭环。
 - **2026-11-25 复核**：公网 health 56 条，`/community.html`、`/admin.html` 200，`live.mjs` 20/20；社区 OTP/后台仍待 `RESEND_*` 与 `ADMIN_PASSCODE` Secrets，Storage 与真机拍照待验收（#4/#6/#11）。
 
 ## 工程结构
@@ -191,17 +208,20 @@ E2E_BACKEND=sites npx playwright test   # 66/78（社区 2 项 + 后台写入/�
 ```text
 src/                  React 页面、滑卡、状态恢复与样式
   App.tsx             首页 / 等待 / 滑卡 / 结果与弹层
-  features/ingredients/  食材合成：compose.ts 本地规则引擎、recipes.ts 14 食材/50 菜谱
+  features/ingredients/  食材合成：compose.ts 本地规则引擎、recipes.ts 14 手动食材/50 菜谱
+    ai-contract.ts / AiPreferenceComposer.tsx / ai-client.ts  AI 偏好契约与确认式交互
   features/places/    营业时间、距离、导航诚实矩阵、动态筛选 facets
   features/catalog/   商家类型/营业状态/核实/照片来源徽标
   api.ts              设备凭证、请求与服务地址
   types.ts            餐饮、校区、筛选、房间与主题类型
 server/
   core.py             SQLite 事务、房间状态机、独立投票、交集与主题
+  ai.py               AI 偏好 Python 等价实现：Provider、额度、幂等、缓存与清理
   main.py             HTTP API、目录/校区内存路由与静态资源
-  tests/              服务端及 HTTP 集成测试（20）
+  tests/              服务端、AI 与 HTTP 集成测试
 sites/functions/app/  Sites 云函数后端：index.ts、routes.mjs、schema.sql、catalog/campuses/campaigns、本地 shim
-  migrations/         已有库增量迁移（房间主题）
+  ai-contract.mjs / ai-provider.mjs / ai-service.mjs  AI 契约、Provider、额度/幂等
+  migrations/         已有库增量迁移（房间主题、社区、AI 偏好）
 data/vendors.csv      人工编辑的商家主数据（真实数据入口）
 data/campus.json      默认校区 id/名称/城市/中心/边界/区域/类型/反馈入口
 data/campuses.json    多校区列表与各校 catalogIds

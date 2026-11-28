@@ -6,7 +6,8 @@
 - 发布：`published: true`、`committed: true`。
 - 真实站点验收通过：双人闭环、隐私、满房、乱序/改票/旧轮次拒绝、真实交集与单次抽取、双方同结果、重开、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果。
 - 复现：`SITE_URL=https://tonight-eats-c1xtkz8121y.qoder.zone node sites/verify/live.mjs`。
-- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地 70/70 浏览器测试 + 公网产物前缀核验覆盖）。
+- 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地浏览器回归 + 公网产物前缀核验覆盖）。
+- 2026-11-29 AI 增量：代码与本地自动化完成，但**生产 AI 未上线**。`2026-11-28-ai-preferences.sql` 未应用、Function 包未发布、AI Secrets 未配置、真实 Provider/公网 smoke/账单上限验证均为 **NOT RUN**；保持 `AI_ENABLED=0`。不得把既有主站已上线理解为 AI 生产就绪。
 - 2026-11-17 增量：房间主题 `theme jsonb`、目录导入校验、`/catalog.json` 与 `/campus.json` 同源返回；发布前需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql` 并重新打包函数。
 - 2026-11-18 增量：社区后端已移植上线（`sites/functions/app/community.mjs`），迁移 `migrations/2026-11-18-community.sql` 已应用。`/community.html`、`/admin.html` 均 200；未配置邮件/口令时返回 503 而非 500。
 - 2026-11-25 增量：公网 health 56 条，`live.mjs` 20/20；页面互链改为 `.html`（Sites 没有 `/community`、`/admin` 无扩展名重写）；社区 OTP/后台仍待 Secrets，Storage 与真机待验收。**配置步骤与验收清单见 [`docs/社区生产配置清单.md`](社区生产配置清单.md)。**
@@ -29,6 +30,120 @@
 
 **生产前置条件**：Sites Settings 必须配置 `RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`；Storage 必须已启用并注入 `_qoder/storage.mjs`；`COMMUNITY_DEV_OTP` 必须为空。未配置时的表现：`/auth/request-code` 返回 503 `EMAIL_NOT_CONFIGURED`，`/admin/login` 返回 503 `ADMIN_NOT_CONFIGURED`，`/uploads` 返回 503 `STORAGE_NOT_CONFIGURED`。完整步骤见 [`社区生产配置清单.md`](社区生产配置清单.md)。
 
+## AI 自然语言偏好（Sites，默认关闭）
+
+AI 只把用户文本解析为食材、忌口、主食和口味；用户预览确认后，仍由前端本地规则引擎合成菜谱。它不推荐商家、不生成菜谱、不写房间/社区。完整契约、16 个食材 ID、错误码、退款和故障排查见 [`AI自然语言偏好.md`](AI自然语言偏好.md)。
+
+### 迁移与 Function 重建
+
+1. 保持 `AI_ENABLED=0`。
+2. 已有数据库应用 `sites/functions/app/migrations/2026-11-28-ai-preferences.sql`，新增 `app.ai_usage_daily`、`app.ai_parse_requests` 与过期时间索引；新库 `schema.sql` 已包含相同定义。该迁移不改现有业务数据。
+3. 重新打包并发布 Function：
+
+   ```bash
+   node scripts/build-site-function.mjs
+   ```
+
+   确认 `sites/build/app/` 含 `ai-contract.mjs`、`ai-provider.mjs`、`ai-service.mjs`；仅复制源码而不重建包会导致线上缺模块。
+4. 前端执行 `VITE_BACKEND=sites npm run build`，确认请求前缀为 `/functions/v1/app/api`。
+5. 按 Sites 正常发布流程发布 Function 包。**本仓库未执行生产迁移或发布。**
+
+### Secrets、限额与消费上限
+
+以下环境变量均由**用户在 Sites Settings 中亲自输入**，不得发到聊天或写入文档、日志、前端、数据库：
+
+| 名称 | 默认/要求 |
+| --- | --- |
+| `AI_ENABLED` | 仅 `1` 开启；真实 smoke 前保持 `0` |
+| `AI_API_KEY` | 必填；只存在服务端 Secret |
+| `AI_BASE_URL` | 必填；OpenAI 兼容 Base URL，通常含 `/v1`；生产只允许 HTTPS |
+| `AI_MODEL` | 必填；模型名 |
+| `AI_DAILY_LIMIT` | 可选，默认 `10`（每设备/日） |
+| `AI_GLOBAL_DAILY_LIMIT` | 可选，默认 `1000`（全站/日） |
+| `AI_IP_PER_MINUTE` | 可选，默认 `5` |
+| `AI_TIMEOUT_MS` | 可选，默认 `8000` |
+| `AI_MAX_TOKENS` | 可选，默认 `300` |
+
+Base URL 不得包含查询串、片段或用户信息。额度按 Asia/Shanghai 自然日；应用额度不能替代供应商账单保护。操作者必须在 Provider Dashboard 设置真实消费硬上限与告警，并记录验证结果；当前**未验证**。
+
+### 手动 live smoke（NOT RUN）
+
+只有迁移、Function 重建、Secrets 和供应商消费上限全部完成后才执行。以下步骤会真实调用 Provider 并产生费用，不是已执行证据。不要输出或保存 `AI_API_KEY`。
+
+先在 Git Bash 生成一次性匿名设备凭证和新 `requestId`（凭证只在内存，不打印）：
+
+```bash
+export SITE_URL="https://<你的Sites域名>"
+export SMOKE_TOKEN="$(node --input-type=module -e 'import {randomBytes} from "node:crypto"; process.stdout.write(randomBytes(32).toString("hex"))')"
+export SMOKE_REQUEST_ID="$(node --input-type=module -e 'import {randomBytes} from "node:crypto"; process.stdout.write(randomBytes(16).toString("hex"))')"
+export SMOKE_SUBJECT_HASH="$(node --input-type=module -e 'import {createHash} from "node:crypto"; process.stdout.write(createHash("sha256").update(process.env.SMOKE_TOKEN).digest("hex"))')"
+printf 'requestId=%s\nsubjectHash=%s\n' "$SMOKE_REQUEST_ID" "$SMOKE_SUBJECT_HASH"
+```
+
+在数据库记录开始前设备与全站计数（无行视为 0）：
+
+```sql
+SELECT
+  COALESCE((SELECT used FROM app.ai_usage_daily
+    WHERE subject_hash = '<SMOKE_SUBJECT_HASH>'
+      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS device_before,
+  COALESCE((SELECT used FROM app.ai_usage_daily
+    WHERE subject_hash = '__global__'
+      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS global_before;
+```
+
+由用户临时设 `AI_ENABLED=1`，发送新请求，然后**使用同一 requestId 和同一文本重试**：
+
+```bash
+node --input-type=module <<'NODE'
+const base = process.env.SITE_URL.replace(/\/$/, "");
+const requestId = process.env.SMOKE_REQUEST_ID;
+const payload = { requestId, text: "想吃番茄鸡蛋，清淡一点，不要牛肉" };
+const headers = {
+  "content-type": "application/json",
+  "x-device-token": process.env.SMOKE_TOKEN,
+  "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+  "origin": base,
+  "referer": `${base}/`,
+};
+const url = `${base}/functions/v1/app/api/ai/preferences/parse`;
+const first = await fetch(url, { method: "POST", headers, body: JSON.stringify(payload) });
+const firstBody = await first.json();
+const second = await fetch(url, { method: "POST", headers, body: JSON.stringify(payload) });
+const secondBody = await second.json();
+console.log(JSON.stringify({ first: { status: first.status, body: firstBody }, retrySameId: { status: second.status, body: secondBody } }, null, 2));
+if (first.status !== 200 || second.status !== 200) process.exitCode = 1;
+if (firstBody.requestId !== requestId || secondBody.requestId !== requestId) process.exitCode = 1;
+if (JSON.stringify(firstBody.preferences) !== JSON.stringify(secondBody.preferences)) process.exitCode = 1;
+NODE
+```
+
+预期两次均 HTTP 200，偏好相同，第二次不重复扣额度。再次查询并把 `<device_before>` / `<global_before>` 换成实测基线：
+
+```sql
+SELECT
+  COALESCE((SELECT used FROM app.ai_usage_daily
+    WHERE subject_hash = '<SMOKE_SUBJECT_HASH>'
+      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS device_after,
+  COALESCE((SELECT used FROM app.ai_usage_daily
+    WHERE subject_hash = '__global__'
+      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS global_after,
+  <device_before> + 1 AS expected_device_after,
+  <global_before> + 1 AS expected_global_after;
+```
+
+必须恰好各增加 1；有其他并发流量时需隔离或做差分复核。完成后清理临时变量：
+
+```bash
+unset SMOKE_TOKEN SMOKE_REQUEST_ID SMOKE_SUBJECT_HASH
+```
+
+### 回退与数据保留
+
+- 一键熔断：在 Sites Settings 设 `AI_ENABLED=0`，新请求返回 `503 AI_DISABLED`；**无需回滚前端**，手动食材合成继续可用。已开始的 Provider 调用可能完成。
+- 请求缓存保留 24 小时，额度行保留 30 天；`cleanup()` 已实现，但当前没有自动调度，需运维显式调用或另设定时任务。
+- 停用不需要删表。若彻底移除 AI 数据，由数据库管理员在停用后单独删除 `app.ai_parse_requests` 与 `app.ai_usage_daily`，不要触碰房间、社区或目录表。
+
 ## 集成过程中修正的三点（重要）
 
 1. **凭证头**：网关会改写平台 `Authorization`，匿名设备凭证改用 `x-device-token`（仅在 `VITE_BACKEND=sites` 构建发送；Python 后端仍读 `Authorization`，函数两端都接受）。
@@ -42,7 +157,8 @@
 | 前端（静态） | `dist/`（`VITE_BACKEND=sites` 构建） |
 | Edge Function 入口 | `sites/functions/app/index.ts`（`Deno.serve`） |
 | 业务状态机（后端无关） | `sites/functions/app/routes.mjs` |
-| 迁移 DDL | `sites/functions/app/schema.sql`（新库）；已有库增量：`sites/functions/app/migrations/2026-11-17-room-theme.sql` |
+| AI 偏好模块 | `sites/functions/app/ai-contract.mjs`、`ai-provider.mjs`、`ai-service.mjs` |
+| 迁移 DDL | `sites/functions/app/schema.sql`（新库）；已有库增量：`migrations/2026-11-17-room-theme.sql`、`2026-11-18-community.sql`、`2026-11-28-ai-preferences.sql` |
 | 构建期数据副本 | `catalog.mjs`、`campuses.mjs`、`campaigns.mjs`（由 `scripts/sync-catalog.mjs` 生成，勿手改） |
 | 本地内存库 | `sites/functions/app/fake-db.mjs` |
 | 本地 shim | `sites/functions/app/local-server.mjs` |
@@ -65,14 +181,16 @@
 ## 本地 parity 证据（已跑通）
 
 ```bash
-npm run test:sites                                  # V1–V13：13/13 通过
+npm run test:ai        # 23/23 共享 TS 契约
+npm run test:ai:sites  # 65/65 Sites Provider + service
+npm run test:sites     # 29/29 Sites 路由/本地等价性（含 AI）
 npm run data:check
 npm run build
-E2E_BACKEND=sites npx playwright test               # 66/78 通过（社区 2 项 + 后台写入/导出 10 项本地专属跳过）
+E2E_BACKEND=sites npx playwright test               # 社区 2 项 + 后台写入/导出 10 项本地专属跳过
 ```
 
 - V1–V13 覆盖：筛选发牌、空候选、非法筛选、乱序/未知卡、同票幂等与改票拒绝、真实交集单次抽取、空交集、重开双确认与旧轮次、目录冻结、对方票面不外泄、并发抢座、过期、房间主题校验与共享。
-- 78 项浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种食材/50 道菜谱、菜谱分享/收藏再做/商家关联/饭局主题、营业时间/距离/导航诚实矩阵、动态筛选、多校区切换/校区冻结、活动横幅、分类轨道、后台数据体检 CSV 导出与安全批量补数；社区 2 项与后台写入/导出 10 项仅对本地 Python 后端运行。
+- 浏览器测试包含双人闭环、离线/延迟/防连点、减动效、四种宽度、食材引擎与页面流程、14 种手动食材/50 道菜谱、AI 19 项预览/确认/竞态/错误流程、营业时间/距离/导航诚实矩阵、动态筛选、多校区切换/校区冻结、活动横幅、分类轨道、后台数据体检 CSV 导出与安全批量补数；社区 2 项与后台写入/导出 10 项仅对本地 Python 后端运行。
 - `scripts/test-server.mjs` 使用 `tests/fixtures/` 的固定目录；本地 Python 后台写入测试使用 `WORKBENCH_ROOT` 指向临时仓库副本，不修改真实 `data/vendors.csv`。若需要验证真实 `VITE_BACKEND=sites` 前缀，先 `VITE_BACKEND=sites npm run build`，再跑同一套测试。
 - 商家 CSV 导入、批量补数和写入工作台仅属于本机 Python 服务；Sites 构建隐藏这些入口，线上不提供批量补数 API。
 
@@ -80,12 +198,12 @@ E2E_BACKEND=sites npx playwright test               # 66/78 通过（社区 2 �
 
 1. `ensure_backend`：`capabilities: ["database","functions"]`，`databaseAccessModel: "function_backend"`，稳定 `requestId`。
 2. `get_site(include:["backend"])` 确认访问模型与分配状态；`get_database_schema` 取 `schemaRef`。
-3. `create_database_migration`：新库提交 `schema.sql`；已有库按顺序提交 `migrations/2026-11-17-room-theme.sql`（`ALTER TABLE app.rooms ADD COLUMN theme jsonb;`）与 `migrations/2026-11-18-community.sql`。`accessPolicies: []`（function_backend 固定私有策略），检查规范化 SQL。
-4. `apply_database_migration`（`confirm:true`，携带 `planRef`），随后 `get_database_schema` 验证 `theme` 列与社区 10 张表/索引。
-5. 先 `npm run data:import && npm run sync-catalog`，再 `node scripts/build-site-function.mjs` 打包 Function：`index.ts` + `routes.mjs` + `community.mjs` + `catalog.mjs` + `campuses.mjs` + `campaigns.mjs`（**不含** `_qoder/`、`schema.sql`、`migrations/`、`local*`、`fake-db.mjs`）。这些模块是内置数据，数据更新后必须重新打包。
+3. `create_database_migration`：新库提交 `schema.sql`；已有库按顺序提交 `migrations/2026-11-17-room-theme.sql`、`migrations/2026-11-18-community.sql` 与 `migrations/2026-11-28-ai-preferences.sql`。`accessPolicies: []`（function_backend 固定私有策略），检查规范化 SQL。
+4. `apply_database_migration`（`confirm:true`，携带 `planRef`），随后 `get_database_schema` 验证 `theme` 列、社区表/索引，以及 `ai_usage_daily`、`ai_parse_requests` 和过期时间索引。**AI 生产迁移当前 NOT RUN。**
+5. 先 `npm run data:import && npm run sync-catalog`，再 `node scripts/build-site-function.mjs` 打包 Function：`index.ts` + `routes.mjs` + `community.mjs` + `ai-contract.mjs` + `ai-provider.mjs` + `ai-service.mjs` + `catalog.mjs` + `campuses.mjs` + `campaigns.mjs`（**不含** `_qoder/`、`schema.sql`、`migrations/`、`local*`、`fake-db.mjs`）。数据或 AI 模块更新后必须重新打包。
 6. 前端 `VITE_BACKEND=sites npm run build`，`prepare_site`（`databaseAccess: "read_write"` + 已验证 `schemaRef` 与 projectId），`publish_site`，验证 `published: true`。
-7. 配置 Secrets：`RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`；确认 Storage 已启用并注入 `_qoder/storage.mjs`。**不要**设置 `COMMUNITY_DEV_OTP=1`。
-8. 发布后跑 `SITE_URL=... node sites/verify/live.mjs` 与 `SITE_URL=... npm run verify:community`（社区脚本默认不发信、不写数据；提供 `ADMIN_PASSCODE` 才会验证后台登录）；至少人工用两台手机点一遍 OTP → 上传 → 提交 → 审核 → 积分闭环，以及主题创建/加入、门店导航与摊位「位置以现场为准」。
+7. 配置 Secrets：`RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`；AI 的 `AI_ENABLED`、`AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL` 与可选 `AI_DAILY_LIMIT`、`AI_GLOBAL_DAILY_LIMIT`、`AI_IP_PER_MINUTE`、`AI_TIMEOUT_MS`、`AI_MAX_TOKENS`。所有值由用户在 Sites Settings 输入；未准备好真实 smoke 前保持 `AI_ENABLED=0`。确认 Storage 已启用并注入 `_qoder/storage.mjs`。**不要**设置 `COMMUNITY_DEV_OTP=1`。
+8. 在 Provider Dashboard 设置并验证消费硬上限。发布后跑 `SITE_URL=... node sites/verify/live.mjs` 与 `SITE_URL=... npm run verify:community`；至少人工用两台手机点一遍 OTP → 上传 → 提交 → 审核 → 积分闭环，以及主题创建/加入、门店导航与摊位「位置以现场为准」。AI 按本文「手动 live smoke」另做真实 Provider smoke；当前均 NOT RUN。
 
 ## 部署后必须验证（不可跳过）
 
