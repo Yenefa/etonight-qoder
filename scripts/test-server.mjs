@@ -16,6 +16,7 @@ if (!existsSync(resolve(root, "dist/index.html"))) {
 }
 const env = {
   ...process.env,
+  AI_ENABLED: "0",
   PORT: "8787",
   CATALOG_PATH: resolve(root, "tests/fixtures/catalog.demo.json"),
   CAMPUS_PATH: resolve(root, "tests/fixtures/campus.demo.json"),

@@ -17,10 +17,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
+    from .ai import AiService
     from .community import CommunityService
     from .core import Problem, RoomService
     from .workbench import Workbench
 except ImportError:
+    from ai import AiService
     from community import CommunityService
     from core import Problem, RoomService
     from workbench import Workbench
@@ -31,7 +33,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 static=ROOT / "dist", campus=None, campuses=None, campaigns=None,
                 community: CommunityService | None = None,
-                workbench: Workbench | None = None):
+                workbench: Workbench | None = None,
+                ai: AiService | None = None):
     limits = defaultdict(deque)
     limit_lock = threading.Lock()
     service.campus_doc = campus
@@ -100,6 +103,13 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             auth = self.headers.get("Authorization", "")
             return auth.removeprefix("Bearer ") if auth.startswith("Bearer ") else ""
 
+        def device_token(self):
+            direct = self.headers.get("x-device-token", "")
+            if direct:
+                return direct
+            auth = self.headers.get("Authorization", "")
+            return auth.removeprefix("Bearer ") if auth.startswith("Bearer ") else ""
+
         def cookie(self, name):
             for part in self.headers.get("Cookie", "").split(";"):
                 key, _, value = part.strip().partition("=")
@@ -148,7 +158,7 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             self.send_response(204)
             self.cors()
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Device-Token")
             self.send_header("Access-Control-Max-Age", "600")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -256,6 +266,21 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
         def do_POST(self):
             def post():
                 path = urlsplit(self.path).path
+                if path == "/api/ai/preferences/parse":
+                    if ai is None:
+                        raise Problem("AI 偏好解析暂未开启", 503, "AI_DISABLED")
+                    ai.assert_token(self.device_token())
+                    try:
+                        body = self.body(4096)
+                    except Problem:
+                        raise Problem("请求内容或请求标识不正确", 400, "INVALID_REQUEST") from None
+                    # Echo only a validated URL-safe identifier from this request.
+                    request_id = body.get("requestId")
+                    if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,128}", request_id):
+                        self.request_id = request_id
+                    result = ai.parse(self.device_token(), request_id, body.get("text"), self.client_address[0])
+                    self.reply({"ok": True, "requestId": result["requestId"], **result})
+                    return
                 if path == "/api/admin/vendors/backfill":
                     if workbench is None:
                         raise Problem("商家工作台未启用", 503, "WORKBENCH_DISABLED")
@@ -406,7 +431,15 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             try:
                 fn()
             except Problem as e:
-                self.reply({"error": str(e), "code": e.code}, e.status)
+                payload = {"error": str(e), "code": e.code}
+                request_id = getattr(self, "request_id", None)
+                if request_id:
+                    payload["requestId"] = request_id
+                headers = {}
+                retry_after = getattr(e, "retryAfter", None)
+                if retry_after is not None:
+                    headers["Retry-After"] = str(retry_after)
+                self.reply(payload, e.status, headers)
             except (BrokenPipeError, ConnectionResetError):
                 pass
             except Exception:
@@ -446,6 +479,7 @@ def main():
     )
     service = RoomService(args.db, catalog + community.community_vendors(), campuses)
     service.cleanup()
+    ai = AiService(args.db, env=os.environ)
 
     def reload_catalog():
         fresh = json.loads(catalog_path.read_text(encoding="utf-8"))
@@ -465,7 +499,7 @@ def main():
     workbench = Workbench(workbench_root, workbench_root / "data" / "restaurants.json", reload=reload_catalog)
     server = make_server(service, args.host, args.port, campus=campus,
                          campuses=campuses, campaigns=campaigns, community=community,
-                         workbench=workbench)
+                         workbench=workbench, ai=ai)
     print(f"今晚吃啥已启动：http://localhost:{args.port}", flush=True)
     addresses = {info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
     for address in sorted(addresses):
