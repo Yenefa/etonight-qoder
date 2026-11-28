@@ -115,6 +115,28 @@ test("device and global daily limits are enforced and provider failure refunds",
   assert.deepEqual(failing.db.tables.ai_parse_requests[0].response, { errorCode: "AI_PROVIDER_ERROR" });
 });
 
+test("fresh and cached device daily-limit errors include seconds until Shanghai midnight", async () => {
+  const { service, db, calls } = setup({ service: { dailyLimit: 2 } });
+  db.tables.ai_usage_daily.push({ subject_hash: (await service.assertToken(token)), usage_date: "2026-11-28", used: 2, updated_at: new Date().toISOString() });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const error = await rejects(service.parse(token, requestId, "番茄", "127.0.0.1"), "AI_DAILY_LIMIT");
+    assert.equal(error.retryAfter, 43200);
+    assert.equal(error["Retry-After"], "43200");
+  }
+  assert.equal(calls(), 0);
+  assert.equal(db.tables.ai_usage_daily.length, 1);
+});
+
+test("fresh global daily-limit error includes seconds until Shanghai midnight", async () => {
+  const { service, db, calls } = setup({ service: { globalDailyLimit: 3 } });
+  db.tables.ai_usage_daily.push({ subject_hash: "__global__", usage_date: "2026-11-28", used: 3, updated_at: new Date().toISOString() });
+  const error = await rejects(service.parse(token, requestId, "番茄", "127.0.0.1"), "AI_DAILY_LIMIT");
+  assert.equal(error.retryAfter, 43200);
+  assert.equal(error["Retry-After"], "43200");
+  assert.equal(calls(), 0);
+  assert.equal(db.tables.ai_usage_daily.find((row) => row.subject_hash !== "__global__").used, 0);
+});
+
 test("failed provider retry with a new requestId succeeds after refund", async () => {
   let fail = true;
   const { service, db } = setup({ provider: { parse: async () => {
@@ -214,8 +236,9 @@ test("failed global claim compensates the device claim", async () => {
   assert.equal(db.tables.ai_usage_daily.find((r) => r.subject_hash !== "__global__").used, 0);
 });
 
-test("global claim database failure compensates the device claim", async () => {
+test("global claim database failure preserves unconfirmed global usage and compensates only the device", async () => {
   const raw = createFakeDatabase();
+  raw.tables.ai_usage_daily.push({ subject_hash: "__global__", usage_date: "2026-11-28", used: 1, updated_at: new Date().toISOString() });
   const db = {
     tables: raw.tables,
     from(table) {
@@ -233,6 +256,7 @@ test("global claim database failure compensates the device claim", async () => {
   const { service, calls } = setup({ db });
   await rejects(service.parse(token, requestId, "番茄", "127.0.0.1"), "AI_PROVIDER_ERROR");
   assert.equal(calls(), 0);
+  assert.equal(db.tables.ai_usage_daily.find((row) => row.subject_hash === "__global__").used, 1);
   assert.equal(db.tables.ai_usage_daily.find((row) => row.subject_hash !== "__global__").used, 0);
 });
 
@@ -267,10 +291,16 @@ test("IP fixed-window limit includes Retry-After and resets", async () => {
 });
 
 test("parse applies IP limiting and quota uses Asia/Shanghai dates", async () => {
-  const { service, advance, db } = setup({ service: { ipPerMinute: 1 } });
+  const { service, advance, db, calls } = setup({ service: { ipPerMinute: 1 } });
   await service.parse(token, requestId, "番茄", "127.0.0.1");
+  const usage = () => db.tables.ai_usage_daily.map((row) => row.used);
+  assert.deepEqual(usage(), [1, 1]);
+  const limited = await rejects(service.parse(token, "01JAZ8M6V8Q2W7E9N4R5T6Y8H2", "牛肉", "127.0.0.1"), "AI_RATE_LIMITED");
+  assert.equal(limited.retryAfter, 60);
+  assert.equal(calls(), 1);
+  assert.deepEqual(usage(), [1, 1]);
   advance(MINUTE);
-  advance(16 * 60 * MINUTE + 60_000);
+  advance(16 * 60 * MINUTE);
   await service.parse(token, "01JAZ8M6V8Q2W7E9N4R5T6Y8H1", "鸡蛋", "127.0.0.1");
   const dates = db.tables.ai_usage_daily.filter((r) => r.subject_hash !== "__global__").map((r) => r.usage_date);
   assert.deepEqual(dates.sort(), ["2026-11-28", "2026-11-29"]);

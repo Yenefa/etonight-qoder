@@ -7,6 +7,7 @@ import { Problem } from "./routes.mjs";
 const LEASE_MS = 2 * 60_000;
 const CACHE_MS = 24 * 60 * 60_000;
 const RETENTION_MS = 30 * 24 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
 const GLOBAL_SUBJECT = "__global__";
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{40,128}$/;
 const PREFERENCE_KEYS = ["ingredientIds", "avoidIngredientIds", "staple", "flavor"];
@@ -30,6 +31,9 @@ const sha256 = async (text) => [...new Uint8Array(await crypto.subtle.digest("SH
 const shanghaiDate = (ms) => new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(new Date(ms));
+const secondsUntilShanghaiMidnight = (ms) => Math.ceil(
+  (Date.parse(`${shanghaiDate(ms)}T00:00:00+08:00`) + DAY_MS - ms) / 1000,
+);
 
 class AiServiceProblem extends Problem {
   constructor(code, retryAfter) {
@@ -151,7 +155,10 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
       if (existing.request_hash !== requestHash) throw new AiServiceProblem("AI_REQUEST_CONFLICT");
       if (Date.parse(existing.expires_at) > ms) {
         if (existing.status === "complete") return { acquired: false, existing };
-        if (existing.status === "failed") throw new AiServiceProblem(ERRORS[existing.response?.errorCode] ? existing.response.errorCode : "AI_PROVIDER_ERROR");
+        if (existing.status === "failed") {
+          const code = ERRORS[existing.response?.errorCode] ? existing.response.errorCode : "AI_PROVIDER_ERROR";
+          throw new AiServiceProblem(code, code === "AI_DAILY_LIMIT" ? secondsUntilShanghaiMidnight(ms) : undefined);
+        }
         if (existing.status === "processing") throw new AiServiceProblem("AI_REQUEST_IN_PROGRESS");
         throw new AiServiceProblem("AI_PROVIDER_ERROR");
       }
@@ -240,7 +247,7 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
     } catch {
       throw new AiServiceProblem("INVALID_REQUEST");
     }
-    assertRateLimit(ip);
+    await assertRateLimit(ip);
     const ms = clock();
     const date = shanghaiDate(ms);
     const requestHash = await sha256(request.text.normalize("NFC"));
@@ -256,7 +263,7 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
       }
       const deviceClaimed = await claim(subjectHash, date, dailyLimit, ms);
       if (!deviceClaimed) {
-        const error = new AiServiceProblem("AI_DAILY_LIMIT");
+        const error = new AiServiceProblem("AI_DAILY_LIMIT", secondsUntilShanghaiMidnight(ms));
         await failRequest(context, error);
         throw error;
       }
@@ -264,15 +271,15 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
       try {
         globalClaimed = await claim(GLOBAL_SUBJECT, date, globalDailyLimit, ms);
       } catch (error) {
-        // The global write may have had an unknown outcome. Compensate both
-        // counters rather than leaking the already-confirmed device claim.
+        // The global write may have had an unknown outcome. Refund only the
+        // confirmed device claim; a speculative global refund could delete
+        // another request's usage. An ambiguous write may leak one count.
         await refund(subjectHash, date, ms);
-        await refund(GLOBAL_SUBJECT, date, ms);
         throw error;
       }
       if (!globalClaimed) {
         await refund(subjectHash, date, ms);
-        const error = new AiServiceProblem("AI_DAILY_LIMIT");
+        const error = new AiServiceProblem("AI_DAILY_LIMIT", secondsUntilShanghaiMidnight(ms));
         await failRequest(context, error);
         throw error;
       }
@@ -328,6 +335,11 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
       };
     } catch (error) {
       const sanitized = error instanceof AiServiceProblem ? error : stableError(error);
+      if (sanitized.code === "AI_DAILY_LIMIT") {
+        const retryAfter = secondsUntilShanghaiMidnight(ms);
+        sanitized.retryAfter = retryAfter;
+        sanitized["Retry-After"] = String(retryAfter);
+      }
       if (claimed && !NON_REFUNDABLE.has(sanitized.code)) {
         await refund(subjectHash, date, ms);
         await refund(GLOBAL_SUBJECT, date, ms);
