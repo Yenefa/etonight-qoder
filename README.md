@@ -79,10 +79,10 @@ v0.1.1 保留了按参考图恢复的大照片斜卡、照片叠卡、红灰贴�
 入口在食材页，默认关闭。用户输入 1–200 字需求后，服务端只把规范化文本和固定字段约束发送给 OpenAI 兼容 Provider；返回内容经严格枚举/Schema 校验后显示预览。用户点击「应用到此餐盘」后，前端替换餐盘并调用一次原有 `composeDishes()`，菜谱仍由本地规则生成。取消、编辑文本或解析失败都不会改动当前餐盘。
 
 - 支持 16 个食材 ID、忌口、`any | rice | noodles` 主食与 `any | filling | light | quick` 口味；预算、烹饪时长和未知食材只显示「暂不支持」，不会扩展筛选条件。
-- 隐私：不发送邮箱、GPS、设备凭证、商家目录、房间或社区数据；不保存原始输入、模型原文或 Provider 响应。数据库只存设备/请求哈希、校验后的偏好和安全错误码。
+- 隐私：不发送邮箱、GPS、设备凭证、商家目录、房间或社区数据；不保存原始输入、模型原文或 Provider 响应。数据库只存设备/请求哈希、请求 ID、校验后的偏好、安全错误码，以及配额计数、日期和时间戳。
 - 费用与开关：站长补贴，用户无需 Key。`AI_ENABLED` 仅当值为 `1` 时开启；异常时设为 `0` 即可停止新请求，无需回滚前端。
 - 服务端环境变量：`AI_ENABLED`、`AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`、`AI_DAILY_LIMIT`、`AI_GLOBAL_DAILY_LIMIT`、`AI_IP_PER_MINUTE`、`AI_TIMEOUT_MS`、`AI_MAX_TOKENS`。默认限额为 10 次/设备/日、1000 次/全站/日、5 次/IP/分钟、8000 ms、300 tokens。
-- `AI_API_KEY` 及所有 Secret 值必须由用户在 Sites Settings 中亲自输入；不得写入聊天、README、文档、日志、前端或数据库。生产 Base URL 只允许 HTTPS，Python 本地开发允许显式 loopback HTTP。
+- `AI_API_KEY` 及所有 Secret 值必须由用户在 Sites Settings 中亲自输入；不得写入聊天、README、文档、日志、前端或数据库。非 loopback Base URL 只允许 HTTPS；Sites 和 Python 实现均允许显式 loopback HTTP，生产部署仍应使用 HTTPS。
 
 完整用户流程、接口、错误码、幂等/退款、迁移、清理、live smoke 与故障排查见 [`docs/AI自然语言偏好.md`](docs/AI自然语言偏好.md)。真实 Provider 和生产上线检查尚未执行。
 

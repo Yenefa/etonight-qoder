@@ -56,7 +56,7 @@ AI 只把用户文本解析为食材、忌口、主食和口味；用户预览�
 | --- | --- |
 | `AI_ENABLED` | 仅 `1` 开启；真实 smoke 前保持 `0` |
 | `AI_API_KEY` | 必填；只存在服务端 Secret |
-| `AI_BASE_URL` | 必填；OpenAI 兼容 Base URL，通常含 `/v1`；生产只允许 HTTPS |
+| `AI_BASE_URL` | 必填；OpenAI 兼容 Base URL，通常含 `/v1`；非 loopback 只允许 HTTPS |
 | `AI_MODEL` | 必填；模型名 |
 | `AI_DAILY_LIMIT` | 可选，默认 `10`（每设备/日） |
 | `AI_GLOBAL_DAILY_LIMIT` | 可选，默认 `1000`（全站/日） |
@@ -64,7 +64,7 @@ AI 只把用户文本解析为食材、忌口、主食和口味；用户预览�
 | `AI_TIMEOUT_MS` | 可选，默认 `8000` |
 | `AI_MAX_TOKENS` | 可选，默认 `300` |
 
-Base URL 不得包含查询串、片段或用户信息。额度按 Asia/Shanghai 自然日；应用额度不能替代供应商账单保护。操作者必须在 Provider Dashboard 设置真实消费硬上限与告警，并记录验证结果；当前**未验证**。
+Base URL 不得包含查询串、片段或用户信息。Sites 与 Python 实现均允许显式 loopback HTTP（`localhost`、`127.0.0.1`、`[::1]`）用于本地开发或本机网关；非 loopback 地址必须使用 HTTPS，生产仍应使用 HTTPS。额度按 Asia/Shanghai 自然日；应用额度不能替代供应商账单保护。操作者必须在 Provider Dashboard 设置真实消费硬上限与告警，并记录验证结果；当前**未验证**。
 
 ### 手动 live smoke（NOT RUN）
 

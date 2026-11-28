@@ -254,7 +254,7 @@ Python `AiService` 默认不写业务日志；异常缓存/退款使用同一安
 | `AI_TIMEOUT_MS` | 否 | 默认 `8000` |
 | `AI_MAX_TOKENS` | 否 | 默认 `300` |
 
-`AI_BASE_URL` 只允许 HTTPS，且不得包含查询串、片段或用户信息。唯一例外是本地 Python 开发可显式使用 `http://localhost`、`http://127.0.0.1` 或 `http://[::1]`；生产不得依赖该例外。前端请求默认 9 秒中止，`AI_TIMEOUT_MS` 通常应低于该值。
+`AI_BASE_URL` 的非 loopback 地址只允许 HTTPS，且不得包含查询串、片段或用户信息。Sites 与 Python 实现均允许显式 loopback HTTP（`http://localhost`、`http://127.0.0.1` 或 `http://[::1]`），用于本地开发或本机网关；这不代表生产应使用明文 HTTP，生产仍应使用 HTTPS。前端请求默认 9 秒中止，`AI_TIMEOUT_MS` 通常应低于该值。
 
 **秘密值只能由用户在 Sites Settings 的 Secrets 中亲自输入。** 不得把 `AI_API_KEY` 或任何 Secret 值发到聊天、写入本文/README/日志/前端/数据库，也不得粘贴到命令行历史。供应商后台必须设置真实消费硬上限与告警；应用额度不能替代账单保护。
 
