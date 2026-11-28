@@ -1,11 +1,13 @@
 // In-memory stand-in for the Qoder Sites managed-database SDK, implementing only
 // the subset routes.mjs relies on. It enforces the same unique constraints so the
 // state machine's CAS logic can be exercised locally without cloud credentials.
-const TABLES = ["rooms", "seats", "choices"];
+const TABLES = ["rooms", "seats", "choices", "ai_usage_daily", "ai_parse_requests"];
 const UNIQUE = {
   rooms: [["code"], ["creation_key"]],
   seats: [["room", "seat"], ["room", "occupant_hash"]],
   choices: [["room", "round", "seat", "restaurant"]],
+  ai_usage_daily: [["subject_hash", "usage_date"]],
+  ai_parse_requests: [["subject_hash", "request_id"]],
 };
 const clone = (v) => (v === undefined ? v : structuredClone(v));
 
@@ -36,6 +38,8 @@ class Query {
   eq(k, v) { this.filters.push([k, "eq", v]); return this; }
   is(k, v) { this.filters.push([k, "is", v]); return this; }
   lt(k, v) { this.filters.push([k, "lt", v]); return this; }
+  lte(k, v) { this.filters.push([k, "lte", v]); return this; }
+  gt(k, v) { this.filters.push([k, "gt", v]); return this; }
   limit(n) { this.max = n; return this; }
   insert(obj) { this.mode = "insert"; this.payload = obj; return this; }
   insertIfAbsent(obj, { onConflict }) {
@@ -50,6 +54,8 @@ class Query {
     return this.filters.every(([k, op, v]) => {
       if (op === "is") return v === null ? row[k] === null || row[k] === undefined : row[k] === v;
       if (op === "lt") return row[k] < v;
+      if (op === "lte") return row[k] <= v;
+      if (op === "gt") return row[k] > v;
       return v === null ? false : row[k] === v;
     });
   }
