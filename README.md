@@ -189,7 +189,7 @@ Windows 最后一行使用 `gradlew.bat assembleDebug`。构建出的是 debug A
 ## 验证
 
 ```bash
-npm test               # 76 项 Python 服务端/HTTP/社区/工作台测试（含 AI 37 项），自动选择 Python
+npm test               # 86 项 Python 服务端/HTTP/社区/工作台测试（含 AI 37 项、饭搭子社区 10 项），自动选择 Python
 npm run test:ai        # 23 项共享 TS 契约测试
 npm run test:ai:sites  # 65 项 Sites Provider + service 测试
 npm run test:data      # 11 项 CSV/导入/校区校验测试
@@ -204,7 +204,7 @@ npm run build
 ```bash
 npx playwright install chromium
 npm run build
-npm run test:e2e          # 全量浏览器回归（含 AI 19 项；社区/后台本地专属项在 Sites 跳过）
+npm run test:e2e          # 102 项（101 通过 + 1 个 Sites-only 跳过；含 AI/社区/饭搭子）
 npm run test:ai           # 仅共享契约，不调用真实 Provider
 npx playwright test tests/ai-preferences.spec.ts  # AI 页面流程 19 项
 npm run test:ingredients  # 食材合成回归 35 项（引擎 + 页面）
@@ -215,12 +215,12 @@ Sites 云函数后端的本地等价性验证（不需要云端资源）：
 ```bash
 npm run test:sites
 npm run build
-E2E_BACKEND=sites npx playwright test   # 社区 2 项 + 后台写入/导出 10 项本地专属跳过，自动启动内存库 shim
+E2E_BACKEND=sites npx playwright test   # 86 通过 / 16 跳过（社区/饭搭子 6 项 + 后台本地专属 10 项）
 ```
 
 若要验证生产前缀，先 `VITE_BACKEND=sites npm run build` 再跑同一套测试；公网接口与并发/隐私用 `SITE_URL=... node sites/verify/live.mjs`，社区生产就绪检查用 `SITE_URL=... npm run verify:community`（默认不发信、不写数据）。配置与人工双机闭环见 `docs/社区生产配置清单.md`。
 
-测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。76 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 37 项 AI 契约/服务/HTTP 测试。浏览器回归包括双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区、后台导出/补数，以及 19 项 AI 预览/确认/取消/竞态/错误/无障碍流程。AI 与食材组合浏览器测试在最终额外 parser 回归前为 53/53；AI 单独 19/19，食材回归 35/35。Sites shim 会跳过社区 2 项与后台写入/导出 10 项本地专属用例。
+测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。86 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、饭搭子帖子/评论/建议/举报/申诉/关注、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 37 项 AI 契约/服务/HTTP 测试。浏览器回归 102 项：101 通过 + 1 个 Sites-only 用例跳过；覆盖双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区共建、饭搭子、后台导出/补数、19 项 AI 流程，以及导航/壳宽 2 项一致性。Sites shim 86 通过 / 16 跳过（社区/饭搭子 6 项 + 后台本地专属 10 项）。
 
 完整验证边界与未验收项见 `docs/验收记录.md`。仓库的 Verify 工作流会执行数据校验、服务端测试、数据测试和前端构建；Build Android APK 工作流可以手动触发生成 APK。
 
