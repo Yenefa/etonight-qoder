@@ -649,6 +649,14 @@ test("AI_DISABLED blocks new and cached parses without reads, writes or provider
   assert.equal(JSON.stringify(db.tables), before);
 });
 
+test("provider HTTP failures log only the sanitized upstream status", async () => {
+  const failure = Object.assign(new Error("raw-provider-body-secret"), { code: "AI_PROVIDER_ERROR", upstreamStatus: 401 });
+  const { service, logs } = setup({ provider: { parse: async () => { throw failure; } } });
+  await rejects(service.parse(token, requestId, "番茄", "127.0.0.1"), "AI_PROVIDER_ERROR");
+  assert.deepEqual(logs, [["ai_provider_http_error", { upstreamStatus: 401 }]]);
+  assert.doesNotMatch(JSON.stringify(logs), /raw-provider-body-secret|番茄|127\.0\.0\.1/);
+});
+
 test("provider, error, log and fake Postgres storage never expose raw request data or secrets", async () => {
   const rawText = "番茄鸡蛋 private-request";
   const providerFailure = new Error([

@@ -216,6 +216,7 @@ test("provider maps non-2xx and network failures without exposing response bodie
     const provider = createAiProvider(env, async () => new Response("test-secret upstream details", { status }));
     await assert.rejects(provider.parse("番茄"), (error) => {
       assert.equal(error.code, "AI_PROVIDER_ERROR");
+      assert.equal(error.upstreamStatus, status);
       assert.equal(String(error).includes("test-secret"), false);
       assert.equal(String(error).includes("upstream details"), false);
       return true;

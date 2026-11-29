@@ -27,11 +27,12 @@ unsupported is an array containing only: ${AI_UNSUPPORTED_CODES.join(", ")}. Use
 Do not include summary, dishes, or any other fields. Use empty arrays for no preferences.`;
 
 export class AiProviderError extends Error {
-  constructor(code, message, status = 502) {
+  constructor(code, message, status = 502, upstreamStatus = null) {
     super(`${code}: ${message}`);
     this.name = "AiProviderError";
     this.code = code;
     this.status = status;
+    this.upstreamStatus = upstreamStatus;
   }
 }
 
@@ -158,7 +159,7 @@ export function createAiProvider(env = {}, fetchImpl = globalThis.fetch) {
 
       if (!response.ok) {
         // Do not read or expose the provider response body: it may echo secrets.
-        throw new AiProviderError("AI_PROVIDER_ERROR", "AI provider returned a non-success status");
+        throw new AiProviderError("AI_PROVIDER_ERROR", "AI provider returned a non-success status", 502, response.status);
       }
 
       let body;

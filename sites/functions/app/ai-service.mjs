@@ -325,6 +325,9 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
         if (validated.ingredientIds.length === 0 && validated.avoidIngredientIds.length === 0
           && validated.staple === "any" && validated.flavor === "any") throw new AiServiceProblem("AI_NO_PREFERENCES");
       } catch (error) {
+        if (error?.code === "AI_PROVIDER_ERROR" && Number.isInteger(error.upstreamStatus)) {
+          safeLog("ai_provider_http_error", { upstreamStatus: error.upstreamStatus });
+        }
         const sanitized = stableError(error);
         if (sanitized.code === "AI_PROVIDER_ERROR" || sanitized.code === "AI_TIMEOUT") {
           await refund(subjectHash, deviceClaimDate, deviceClaimMs);
