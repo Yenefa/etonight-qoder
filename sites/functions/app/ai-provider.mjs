@@ -79,6 +79,25 @@ function invalidResponse() {
   return new AiProviderError("AI_INVALID_RESPONSE", "model output does not match the preference schema");
 }
 
+function safeUpstreamDiagnostic(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_.:/\[\]-]{1,64}$/.test(value) ? value : null;
+}
+
+async function providerHttpError(response) {
+  const error = new AiProviderError("AI_PROVIDER_ERROR", "AI provider returned a non-success status", 502, response.status);
+  try {
+    const body = await response.json();
+    const details = body?.error;
+    for (const [source, target] of [["type", "upstreamType"], ["param", "upstreamParam"], ["code", "upstreamCode"]]) {
+      const value = safeUpstreamDiagnostic(details?.[source]);
+      if (value) error[target] = value;
+    }
+  } catch {
+    // Provider error bodies are optional and never logged raw.
+  }
+  return error;
+}
+
 function parseModelOutput(envelope) {
   if (!envelope || !Array.isArray(envelope.choices) || envelope.choices.length === 0) throw invalidResponse();
   const content = envelope.choices[0]?.message?.content;
@@ -158,8 +177,7 @@ export function createAiProvider(env = {}, fetchImpl = globalThis.fetch) {
       }
 
       if (!response.ok) {
-        // Do not read or expose the provider response body: it may echo secrets.
-        throw new AiProviderError("AI_PROVIDER_ERROR", "AI provider returned a non-success status", 502, response.status);
+        throw await providerHttpError(response);
       }
 
       let body;

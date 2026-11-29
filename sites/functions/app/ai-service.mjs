@@ -326,7 +326,11 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
           && validated.staple === "any" && validated.flavor === "any") throw new AiServiceProblem("AI_NO_PREFERENCES");
       } catch (error) {
         if (error?.code === "AI_PROVIDER_ERROR" && Number.isInteger(error.upstreamStatus)) {
-          safeLog("ai_provider_http_error", { upstreamStatus: error.upstreamStatus });
+          const metadata = { upstreamStatus: error.upstreamStatus };
+          for (const key of ["upstreamType", "upstreamParam", "upstreamCode"]) {
+            if (typeof error[key] === "string" && /^[A-Za-z0-9_.:/\[\]-]{1,64}$/.test(error[key])) metadata[key] = error[key];
+          }
+          safeLog("ai_provider_http_error", metadata);
         }
         const sanitized = stableError(error);
         if (sanitized.code === "AI_PROVIDER_ERROR" || sanitized.code === "AI_TIMEOUT") {

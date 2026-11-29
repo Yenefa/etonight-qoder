@@ -211,6 +211,21 @@ test("provider maps timeout and invalid output without leaking secrets", async (
   await rejectsWithCode(invalid.parse("番茄"), "AI_INVALID_RESPONSE");
 });
 
+test("provider extracts only allowlisted upstream error diagnostics", async () => {
+  const provider = createAiProvider(env, async () => new Response(JSON.stringify({
+    error: { message: "raw-provider-body-secret", type: "invalid_request_error", param: "model", code: "model_not_found" },
+  }), { status: 400, headers: { "content-type": "application/json" } }));
+  await assert.rejects(provider.parse("番茄"), (error) => {
+    assert.equal(error.code, "AI_PROVIDER_ERROR");
+    assert.equal(error.upstreamStatus, 400);
+    assert.equal(error.upstreamType, "invalid_request_error");
+    assert.equal(error.upstreamParam, "model");
+    assert.equal(error.upstreamCode, "model_not_found");
+    assert.equal(String(error).includes("raw-provider-body-secret"), false);
+    return true;
+  });
+});
+
 test("provider maps non-2xx and network failures without exposing response bodies", async () => {
   for (const status of [401, 429, 500]) {
     const provider = createAiProvider(env, async () => new Response("test-secret upstream details", { status }));

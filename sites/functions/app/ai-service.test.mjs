@@ -649,11 +649,15 @@ test("AI_DISABLED blocks new and cached parses without reads, writes or provider
   assert.equal(JSON.stringify(db.tables), before);
 });
 
-test("provider HTTP failures log only the sanitized upstream status", async () => {
-  const failure = Object.assign(new Error("raw-provider-body-secret"), { code: "AI_PROVIDER_ERROR", upstreamStatus: 401 });
+test("provider HTTP failures log only allowlisted upstream diagnostics", async () => {
+  const failure = Object.assign(new Error("raw-provider-body-secret"), {
+    code: "AI_PROVIDER_ERROR", upstreamStatus: 400, upstreamType: "invalid_request_error", upstreamParam: "model", upstreamCode: "model_not_found",
+  });
   const { service, logs } = setup({ provider: { parse: async () => { throw failure; } } });
   await rejects(service.parse(token, requestId, "番茄", "127.0.0.1"), "AI_PROVIDER_ERROR");
-  assert.deepEqual(logs, [["ai_provider_http_error", { upstreamStatus: 401 }]]);
+  assert.deepEqual(logs, [["ai_provider_http_error", {
+    upstreamStatus: 400, upstreamType: "invalid_request_error", upstreamParam: "model", upstreamCode: "model_not_found",
+  }]]);
   assert.doesNotMatch(JSON.stringify(logs), /raw-provider-body-secret|番茄|127\.0\.0\.1/);
 });
 
