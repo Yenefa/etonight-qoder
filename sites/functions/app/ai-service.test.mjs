@@ -21,7 +21,7 @@ const DAY = 86_400_000;
 
 function setup(overrides = {}) {
   const db = overrides.db ?? createFakeDatabase();
-  let clock = Date.parse("2026-11-28T04:00:00Z");
+  let clock = overrides.start ?? Date.parse("2026-11-28T04:00:00Z");
   let calls = 0;
   const provider = {
     configured: true,
@@ -187,10 +187,221 @@ test("cached response recomputes remaining without another provider call", async
   assert.equal(calls(), 2);
 });
 
-test("active processing is rejected and expired processing lease can be taken over", async () => {
+test("concurrent duplicate waits for the active request and reuses its result", async () => {
+  let release;
+  let providerCalls = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { service, db } = setup({ provider: { parse: async () => {
+    providerCalls++;
+    await gate;
+    return { preferences: output, unsupported: [], usage: {} };
+  } } });
+  const first = service.parse(token, requestId, "番茄", "127.0.0.1");
+  await until(() => db.tables.ai_usage_daily.length === 2);
+  const duplicate = service.parse(token, requestId, "番茄", "127.0.0.1");
+  setTimeout(release, 150);
+  const [firstResult, duplicateResult] = await Promise.all([first, duplicate]);
+  assert.deepEqual(duplicateResult, firstResult);
+  assert.equal(providerCalls, 1);
+  assert.equal(db.tables.ai_parse_requests[0].status, "complete");
+  assert.equal(db.tables.ai_usage_daily.find((row) => row.subject_hash === "__global__").used, 1);
+});
+
+test("concurrent duplicate replays a failed result without another provider call", async () => {
+  let release;
+  let providerCalls = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { service, db } = setup({ provider: { parse: async () => {
+    providerCalls++;
+    await gate;
+    return { preferences: { ingredientIds: [], avoidIngredientIds: [], staple: "any", flavor: "any" }, unsupported: [], usage: {} };
+  } } });
+  const first = service.parse(token, requestId, "番茄", "127.0.0.1");
+  await until(() => db.tables.ai_usage_daily.length === 2);
+  const duplicate = service.parse(token, requestId, "番茄", "127.0.0.1");
+  const outcomes = Promise.allSettled([first, duplicate]);
+  setTimeout(release, 50);
+  const results = await outcomes;
+  assert.ok(results.every((result) => result.status === "rejected" && result.reason.code === "AI_NO_PREFERENCES"));
+  assert.equal(providerCalls, 1);
+  assert.ok(db.tables.ai_usage_daily.every((row) => row.used === 1));
+});
+
+test("duplicate is rejected after the configured join window", async () => {
+  let release;
+  let providerCalls = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { service } = setup({ now: () => Date.now(), service: { joinWindowMs: 30 }, provider: { parse: async () => {
+    providerCalls++;
+    await gate;
+    return { preferences: output, unsupported: [], usage: {} };
+  } } });
+  const first = service.parse(token, requestId, "番茄", "127.0.0.1");
+  await until(() => providerCalls === 1);
+  const started = Date.now();
+  await rejects(service.parse(token, requestId, "番茄", "127.0.0.1"), "AI_REQUEST_IN_PROGRESS");
+  assert.ok(Date.now() - started >= 20);
+  release();
+  await first;
+  assert.equal(providerCalls, 1);
+});
+
+test("concurrent duplicate uses the new Shanghai quota date after midnight", async () => {
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
-  const { service, db, advance } = setup({ provider: { parse: async () => { await gate; return { preferences: output, unsupported: [], usage: {} }; } } });
+  const { service, db, advance } = setup({
+    start: Date.parse("2026-11-28T15:59:59Z"),
+    service: { dailyLimit: 1 },
+    provider: { parse: async () => { await gate; return { preferences: output, unsupported: [], usage: {} }; } },
+  });
+  const first = service.parse(token, requestId, "番茄", "127.0.0.1");
+  await until(() => db.tables.ai_usage_daily.length === 2);
+  const duplicate = service.parse(token, requestId, "番茄", "127.0.0.1");
+  setTimeout(() => { advance(1_000); release(); }, 50);
+  const [firstResult, duplicateResult] = await Promise.all([first, duplicate]);
+  assert.equal(firstResult.usage.remaining, 1);
+  assert.equal(duplicateResult.usage.remaining, 1);
+  assert.deepEqual(db.tables.ai_usage_daily.map((row) => row.usage_date), ["2026-11-28", "2026-11-28"]);
+});
+
+test("expired lease takeover after midnight claims the new Shanghai quota date", async () => {
+  let releaseFirst;
+  let releaseSecond;
+  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const secondGate = new Promise((resolve) => { releaseSecond = resolve; });
+  let providerCalls = 0;
+  const { service, db, advance } = setup({
+    start: Date.parse("2026-11-28T15:59:59Z"),
+    service: { dailyLimit: 1, joinWindowMs: 1_000 },
+    provider: { parse: async () => {
+      providerCalls++;
+      await (providerCalls === 1 ? firstGate : secondGate);
+      return { preferences: output, unsupported: [], usage: {} };
+    } },
+  });
+  const first = service.parse(token, requestId, "番茄", "127.0.0.1");
+  await until(() => db.tables.ai_usage_daily.length === 2);
+  const duplicate = service.parse(token, requestId, "番茄", "127.0.0.1");
+  setTimeout(() => advance(2 * MINUTE + 1), 20);
+  setTimeout(() => { releaseFirst(); releaseSecond(); }, 150);
+  const [firstResult, duplicateResult] = await Promise.all([first, duplicate]);
+  assert.equal(firstResult.usage.remaining, 0);
+  assert.equal(duplicateResult.usage.remaining, 0);
+  assert.equal(providerCalls, 2);
+  assert.deepEqual(
+    db.tables.ai_usage_daily.map((row) => [row.usage_date, row.used]),
+    [["2026-11-28", 1], ["2026-11-28", 1], ["2026-11-29", 1], ["2026-11-29", 1]],
+  );
+  assert.equal(db.tables.ai_parse_requests[0].status, "complete");
+});
+
+test("midnight between device and global claims uses each claim's current date", async () => {
+  let clock = Date.parse("2026-11-28T15:59:59Z");
+  const raw = createFakeDatabase();
+  raw.tables.ai_usage_daily.push({ subject_hash: "__global__", usage_date: "2026-11-28", used: 3, updated_at: new Date(clock).toISOString() });
+  const db = {
+    tables: raw.tables,
+    from(table) {
+      const query = raw.from(table);
+      if (table === "ai_usage_daily") {
+        const exec = query.exec.bind(query);
+        query.exec = () => {
+          const result = exec();
+          const deviceUpdate = query.mode === "update" && query.filters.some(([key, , value]) => key === "subject_hash" && value !== "__global__");
+          if (deviceUpdate) clock = Date.parse("2026-11-28T16:00:01Z");
+          return result;
+        };
+      }
+      return query;
+    },
+  };
+  const { service, calls } = setup({ db, now: () => clock, service: { globalDailyLimit: 3 } });
+  const result = await service.parse(token, requestId, "番茄", "127.0.0.1");
+  assert.equal(result.usage.remaining, 2);
+  assert.equal(calls(), 1);
+  assert.deepEqual(
+    db.tables.ai_usage_daily.map((row) => [row.subject_hash === "__global__" ? "global" : "device", row.usage_date, row.used]),
+    [["global", "2026-11-28", 3], ["device", "2026-11-28", 1], ["global", "2026-11-29", 1]],
+  );
+});
+
+test("multiple waiters reuse a takeover result and the stale owner cannot overwrite it", async () => {
+  let releaseFirst;
+  let releaseTakeover;
+  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const takeoverGate = new Promise((resolve) => { releaseTakeover = resolve; });
+  const takeoverOutput = { ...output, ingredientIds: ["potato"] };
+  let providerCalls = 0;
+  const { service, db } = setup({ now: () => Date.now(), service: { joinWindowMs: 500 }, provider: { parse: async () => {
+    providerCalls++;
+    await (providerCalls === 1 ? firstGate : takeoverGate);
+    return { preferences: providerCalls === 1 ? output : takeoverOutput, unsupported: [], usage: {} };
+  } } });
+  const first = service.parse(token, requestId, "番茄", "127.0.0.1");
+  await until(() => db.tables.ai_usage_daily.length === 2);
+  db.tables.ai_parse_requests[0].expires_at = new Date(Date.parse(db.tables.ai_parse_requests[0].created_at) + 50).toISOString();
+  const second = service.parse(token, requestId, "番茄", "127.0.0.1");
+  const third = service.parse(token, requestId, "番茄", "127.0.0.1");
+  const outcomes = Promise.allSettled([first, second, third]);
+  setTimeout(releaseTakeover, 150);
+  setTimeout(releaseFirst, 250);
+  const results = await outcomes;
+  assert.ok(results.every((result) => result.status === "fulfilled"));
+  assert.equal(providerCalls, 2);
+  assert.deepEqual(results[1].value.preferences, takeoverOutput);
+  assert.deepEqual(results[2].value.preferences, takeoverOutput);
+  assert.deepEqual(db.tables.ai_parse_requests[0].response.preferences, takeoverOutput);
+});
+
+test("a lease is taken over at the exact expiry boundary", async () => {
+  let releaseFirst;
+  let releaseTakeover;
+  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const takeoverGate = new Promise((resolve) => { releaseTakeover = resolve; });
+  let providerCalls = 0;
+  const { service, db, advance } = setup({ service: { joinWindowMs: 0 }, provider: { parse: async () => {
+    providerCalls++;
+    await (providerCalls === 1 ? firstGate : takeoverGate);
+    return { preferences: output, unsupported: [], usage: {} };
+  } } });
+  const first = service.parse(token, requestId, "番茄", "127.0.0.1");
+  await until(() => db.tables.ai_usage_daily.length === 2);
+  advance(2 * MINUTE);
+  const takeover = service.parse(token, requestId, "番茄", "127.0.0.1");
+  const outcomes = Promise.allSettled([first, takeover]);
+  setTimeout(() => { releaseFirst(); releaseTakeover(); }, 100);
+  const results = await outcomes;
+  assert.ok(results.every((result) => result.status === "fulfilled"));
+  assert.equal(providerCalls, 2);
+  assert.equal(db.tables.ai_parse_requests[0].status, "complete");
+});
+
+test("lease expiry during the join window is taken over with the current clock", async () => {
+  let release;
+  let providerCalls = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { service, db, advance } = setup({ service: { joinWindowMs: 1_000 }, provider: { parse: async () => {
+    providerCalls++;
+    await gate;
+    return { preferences: output, unsupported: [], usage: {} };
+  } } });
+  const first = service.parse(token, requestId, "番茄", "127.0.0.1");
+  await until(() => db.tables.ai_usage_daily.length === 2);
+  const duplicate = service.parse(token, requestId, "番茄", "127.0.0.1");
+  setTimeout(() => advance(2 * MINUTE + 1), 20);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(providerCalls, 2);
+  assert.equal(db.tables.ai_parse_requests.length, 1);
+  assert.equal(Date.parse(db.tables.ai_parse_requests[0].expires_at), Date.parse("2026-11-28T04:04:00.001Z"));
+  release();
+  await Promise.all([first, duplicate]);
+  assert.equal(db.tables.ai_parse_requests[0].status, "complete");
+});
+
+test("active processing is rejected after the join window and expired lease can be taken over", async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { service, db, advance } = setup({ service: { joinWindowMs: 0 }, provider: { parse: async () => { await gate; return { preferences: output, unsupported: [], usage: {} }; } } });
   const first = service.parse(token, requestId, "番茄", "127.0.0.1");
   await until(() => db.tables.ai_usage_daily.length === 2);
   await rejects(service.parse(token, requestId, "番茄", "127.0.0.1"), "AI_REQUEST_IN_PROGRESS");

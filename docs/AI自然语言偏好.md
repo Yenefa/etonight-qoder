@@ -167,7 +167,7 @@ Provider 端点固定为 `${AI_BASE_URL}/chat/completions`，请求使用 `tempe
 | 503 | `AI_NOT_CONFIGURED` | Key、Base URL、模型名缺失或配置不安全 |
 | 504 | `AI_TIMEOUT` | Provider 调用超时 |
 
-`AI_RATE_LIMITED` 与 `AI_DAILY_LIMIT` 附带 `Retry-After` 秒数；每日额度按 Asia/Shanghai 次日零点恢复。前端还有本地 `NETWORK` 状态，用于浏览器无法连接服务，不是后端返回的错误码。未预期的后端异常会被平台映射为通用 `SERVER_ERROR`，不会泄漏供应商正文或密钥。
+`AI_RATE_LIMITED` 与 `AI_DAILY_LIMIT` 附带 `Retry-After` 秒数；每日额度按 Asia/Shanghai 次日零点恢复。Sites 并发投递同一请求时，后到的调用最多等待 12 秒复用首个结果；仍未结束才返回 `AI_REQUEST_IN_PROGRESS`。前端还有本地 `NETWORK` 状态，用于浏览器无法连接服务，不是后端返回的错误码。未预期的后端异常会被平台映射为通用 `SERVER_ERROR`，不会泄漏供应商正文或密钥。
 
 ## 6. 额度、退款与幂等
 
@@ -191,7 +191,7 @@ Provider 端点固定为 `${AI_BASE_URL}/chat/completions`，请求使用 `tempe
   - `complete`：返回缓存偏好，不调用模型、不重复扣设备/全站额度；`remaining` 按当前日期重新计算。
   - `failed`：重放已脱敏错误码，不调用模型、不重复扣额度。
 - 相同 `requestId` + 不同文本：`409 AI_REQUEST_CONFLICT`。
-- 仍在 `processing`：`409 AI_REQUEST_IN_PROGRESS`。
+- 仍在 `processing`：后到的相同请求最多等待 12 秒复用结果；超时仍未结束才返回 `409 AI_REQUEST_IN_PROGRESS`。
 - 24 小时后同一 ID 可视为新请求，重新领取额度。
 - IP 限流在幂等检查之前执行，因此缓存重试仍消耗一次 IP 频率窗口。
 
@@ -254,7 +254,7 @@ Python `AiService` 默认不写业务日志；异常缓存/退款使用同一安
 | `AI_TIMEOUT_MS` | 否 | 默认 `8000` |
 | `AI_MAX_TOKENS` | 否 | 默认 `300` |
 
-`AI_BASE_URL` 的非 loopback 地址只允许 HTTPS，且不得包含查询串、片段或用户信息。Sites 与 Python 实现均允许显式 loopback HTTP（`http://localhost`、`http://127.0.0.1` 或 `http://[::1]`），用于本地开发或本机网关；这不代表生产应使用明文 HTTP，生产仍应使用 HTTPS。前端请求默认 9 秒中止，`AI_TIMEOUT_MS` 通常应低于该值。
+`AI_BASE_URL` 的非 loopback 地址只允许 HTTPS，且不得包含查询串、片段或用户信息。Sites 与 Python 实现均允许显式 loopback HTTP（`http://localhost`、`http://127.0.0.1` 或 `http://[::1]`），用于本地开发或本机网关；这不代表生产应使用明文 HTTP，生产仍应使用 HTTPS。普通前端请求默认 9 秒中止；AI 请求使用 25 秒上限，覆盖 12 秒并发等待、默认 8 秒 Provider 超时与 5 秒余量。若调大 `AI_TIMEOUT_MS`，应同步评估前端超时预算。
 
 **秘密值只能由用户在 Sites Settings 的 Secrets 中亲自输入。** 不得把 `AI_API_KEY` 或任何 Secret 值发到聊天、写入本文/README/日志/前端/数据库，也不得粘贴到命令行历史。供应商后台必须设置真实消费硬上限与告警；应用额度不能替代账单保护。
 
@@ -407,7 +407,7 @@ python server/main.py
 | `AI_RATE_LIMITED` | 遵守 `Retry-After`，降低频率；检查多实例下 IP 限流仅为近似值 |
 | `AI_DAILY_LIMIT` | 检查设备与 `__global__` 当日计数；按 `Retry-After` 等上海零点，或由运维评估调整限额 |
 | `AI_PROVIDER_ERROR` | 检查供应商状态、网络、Key 权限、模型名、Base URL 与消费上限；错误响应不应包含供应商正文 |
-| `AI_TIMEOUT` | 检查供应商延迟与 `AI_TIMEOUT_MS`；前端 9 秒中止可能早于过大的服务端超时；不要自动立即重试 |
+| `AI_TIMEOUT` | 检查供应商延迟与 `AI_TIMEOUT_MS`；AI 前端请求上限为 25 秒，覆盖默认并发等待与 Provider 超时预算；不要自动立即重试 |
 | `AI_INVALID_RESPONSE` | 检查模型是否支持 JSON object 输出、是否遵循固定 Schema；不把原始模型正文写日志，可仅记录安全错误码 |
 | `AI_NO_PREFERENCES` | 输入未形成四类可执行偏好；请用户补充食材/忌口/主食/口味，或继续手动选择 |
 | 预览不出现/仍为旧结果 | 检查浏览器网络与响应信封；修改文本应清除旧预览；不要绕过前端校验 |

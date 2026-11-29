@@ -132,6 +132,26 @@ test("preview requires confirmation before changing the plate", async ({ page })
   expect(requests).toHaveLength(1);
 });
 
+test("AI request survives the joined takeover timeout budget", async ({ page }) => {
+  await page.clock.install();
+  let release!: () => void;
+  let markSeen!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const seen = new Promise<void>((resolve) => { markSeen = resolve; });
+  await page.route("**/api/ai/preferences/parse", async (route) => {
+    markSeen();
+    await gate;
+    const body = route.request().postDataJSON() as AiParseRequest;
+    await route.fulfill({ json: { ...success, requestId: body.requestId } });
+  });
+  await openIngredients(page);
+  await parsePrompt(page);
+  await seen;
+  await page.clock.fastForward(20_000);
+  release();
+  await expect(page.getByRole("region", { name: "偏好预览" }).getByText(success.summary, { exact: true })).toBeVisible();
+});
+
 test("applies valid staple ingredient ids without breaking plate rendering", async ({ page }) => {
   const body: AiParseResponse = {
     ok: true,

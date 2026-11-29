@@ -5,6 +5,7 @@ import { buildAiSummary, validateAiModelOutput, validateAiParseRequest } from ".
 import { Problem } from "./routes.mjs";
 
 const LEASE_MS = 2 * 60_000;
+const JOIN_WINDOW_MS = 12_000;
 const CACHE_MS = 24 * 60 * 60_000;
 const RETENTION_MS = 30 * 24 * 60 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
@@ -55,7 +56,7 @@ function exactKeys(value, keys) {
     && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 }
 
-export function createAiService({ db, provider, now = () => Date.now(), log = () => {}, dailyLimit = 10, globalDailyLimit = 1000, ipPerMinute = 5 }) {
+export function createAiService({ db, provider, now = () => Date.now(), log = () => {}, dailyLimit = 10, globalDailyLimit = 1000, ipPerMinute = 5, joinWindowMs = JOIN_WINDOW_MS }) {
   for (const limit of [dailyLimit, globalDailyLimit, ipPerMinute]) {
     if (!Number.isSafeInteger(limit) || limit < 1) throw new TypeError("AI limits must be positive safe integers");
   }
@@ -149,28 +150,46 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
     if (inserted?.error) throw new AiServiceProblem("AI_PROVIDER_ERROR");
     if ((inserted?.data ?? []).length > 0) return { acquired: true, leaseExpires };
 
+    const joinDeadline = ms + joinWindowMs;
     for (let attempt = 0; attempt < 3; attempt++) {
-      const existing = await readRequest(subjectHash, requestId);
+      let existing = await readRequest(subjectHash, requestId);
       if (!existing) continue;
       if (existing.request_hash !== requestHash) throw new AiServiceProblem("AI_REQUEST_CONFLICT");
-      if (Date.parse(existing.expires_at) > ms) {
+      if (existing.status === "processing" && joinWindowMs > 0) {
+        while (clock() < joinDeadline) {
+          await new Promise((resolve) => setTimeout(resolve, Math.min(100, joinDeadline - clock())));
+          const latest = await readRequest(subjectHash, requestId);
+          if (!latest) break;
+          if (latest.request_hash !== requestHash) throw new AiServiceProblem("AI_REQUEST_CONFLICT");
+          if (latest.status === "complete") return { acquired: false, existing: latest };
+          if (latest.status === "failed") {
+            const code = ERRORS[latest.response?.errorCode] ? latest.response.errorCode : "AI_PROVIDER_ERROR";
+            throw new AiServiceProblem(code, code === "AI_DAILY_LIMIT" ? secondsUntilShanghaiMidnight(clock()) : undefined);
+          }
+          existing = latest;
+          if (existing.status !== "processing" || Date.parse(existing.expires_at) <= clock()) break;
+        }
+      }
+      if (Date.parse(existing.expires_at) > clock()) {
         if (existing.status === "complete") return { acquired: false, existing };
         if (existing.status === "failed") {
           const code = ERRORS[existing.response?.errorCode] ? existing.response.errorCode : "AI_PROVIDER_ERROR";
-          throw new AiServiceProblem(code, code === "AI_DAILY_LIMIT" ? secondsUntilShanghaiMidnight(ms) : undefined);
+          throw new AiServiceProblem(code, code === "AI_DAILY_LIMIT" ? secondsUntilShanghaiMidnight(clock()) : undefined);
         }
         if (existing.status === "processing") throw new AiServiceProblem("AI_REQUEST_IN_PROGRESS");
         throw new AiServiceProblem("AI_PROVIDER_ERROR");
       }
+      const takeoverMs = clock();
+      const takeoverLeaseExpires = new Date(takeoverMs + LEASE_MS).toISOString();
       const taken = rows(await requestKey(subjectHash, requestId).eq("status", existing.status)
-        .lt("expires_at", new Date(ms).toISOString()).update({
+        .lte("expires_at", new Date(takeoverMs).toISOString()).update({
           request_hash: requestHash,
           status: "processing",
           response: null,
-          created_at: new Date(ms).toISOString(),
-          expires_at: leaseExpires,
+          created_at: new Date(takeoverMs).toISOString(),
+          expires_at: takeoverLeaseExpires,
         }).select("request_id"));
-      if (taken.length > 0) return { acquired: true, leaseExpires };
+      if (taken.length > 0) return { acquired: true, leaseExpires: takeoverLeaseExpires };
     }
     throw new AiServiceProblem("AI_REQUEST_IN_PROGRESS");
   }
@@ -249,37 +268,45 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
     }
     await assertRateLimit(ip);
     const ms = clock();
-    const date = shanghaiDate(ms);
     const requestHash = await sha256(request.text.normalize("NFC"));
     const leaseExpires = new Date(ms + LEASE_MS).toISOString();
     const context = { subjectHash, requestId, leaseExpires };
     let claimed = false;
+    let deviceClaimDate;
+    let deviceClaimMs;
+    let globalClaimDate;
+    let globalClaimMs;
 
     try {
       const acquired = await acquire(subjectHash, requestId, requestHash, ms, leaseExpires);
+      context.leaseExpires = acquired.leaseExpires;
       if (!acquired.acquired) {
-        if (acquired.existing.status === "complete") return await cachedResult(acquired.existing, subjectHash, date);
+        if (acquired.existing.status === "complete") return await cachedResult(acquired.existing, subjectHash, shanghaiDate(clock()));
         throw new AiServiceProblem("AI_PROVIDER_ERROR");
       }
-      const deviceClaimed = await claim(subjectHash, date, dailyLimit, ms);
+      deviceClaimMs = clock();
+      deviceClaimDate = shanghaiDate(deviceClaimMs);
+      const deviceClaimed = await claim(subjectHash, deviceClaimDate, dailyLimit, deviceClaimMs);
       if (!deviceClaimed) {
-        const error = new AiServiceProblem("AI_DAILY_LIMIT", secondsUntilShanghaiMidnight(ms));
+        const error = new AiServiceProblem("AI_DAILY_LIMIT", secondsUntilShanghaiMidnight(deviceClaimMs));
         await failRequest(context, error);
         throw error;
       }
       let globalClaimed;
       try {
-        globalClaimed = await claim(GLOBAL_SUBJECT, date, globalDailyLimit, ms);
+        globalClaimMs = clock();
+        globalClaimDate = shanghaiDate(globalClaimMs);
+        globalClaimed = await claim(GLOBAL_SUBJECT, globalClaimDate, globalDailyLimit, globalClaimMs);
       } catch (error) {
         // The global write may have had an unknown outcome. Refund only the
         // confirmed device claim; a speculative global refund could delete
         // another request's usage. An ambiguous write may leak one count.
-        await refund(subjectHash, date, ms);
+        await refund(subjectHash, deviceClaimDate, deviceClaimMs);
         throw error;
       }
       if (!globalClaimed) {
-        await refund(subjectHash, date, ms);
-        const error = new AiServiceProblem("AI_DAILY_LIMIT", secondsUntilShanghaiMidnight(ms));
+        await refund(subjectHash, deviceClaimDate, deviceClaimMs);
+        const error = new AiServiceProblem("AI_DAILY_LIMIT", secondsUntilShanghaiMidnight(globalClaimMs));
         await failRequest(context, error);
         throw error;
       }
@@ -300,8 +327,8 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
       } catch (error) {
         const sanitized = stableError(error);
         if (sanitized.code === "AI_PROVIDER_ERROR" || sanitized.code === "AI_TIMEOUT") {
-          await refund(subjectHash, date, ms);
-          await refund(GLOBAL_SUBJECT, date, ms);
+          await refund(subjectHash, deviceClaimDate, deviceClaimMs);
+          await refund(GLOBAL_SUBJECT, globalClaimDate, globalClaimMs);
           claimed = false;
         }
         await failRequest(context, sanitized);
@@ -321,7 +348,7 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
         unsupported: validated.unsupported,
       };
       try {
-        const written = await finalize(subjectHash, requestId, leaseExpires, "complete", response, clock());
+        const written = await finalize(subjectHash, requestId, context.leaseExpires, "complete", response, clock());
         if (written.length === 0) throw new Error("cache write missed");
       } catch {
         safeLog("ai_cache_write_failed", { subjectHash, requestId, status: "complete" });
@@ -336,13 +363,13 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
     } catch (error) {
       const sanitized = error instanceof AiServiceProblem ? error : stableError(error);
       if (sanitized.code === "AI_DAILY_LIMIT") {
-        const retryAfter = secondsUntilShanghaiMidnight(ms);
+        const retryAfter = secondsUntilShanghaiMidnight(clock());
         sanitized.retryAfter = retryAfter;
         sanitized["Retry-After"] = String(retryAfter);
       }
       if (claimed && !NON_REFUNDABLE.has(sanitized.code)) {
-        await refund(subjectHash, date, ms);
-        await refund(GLOBAL_SUBJECT, date, ms);
+        await refund(subjectHash, deviceClaimDate, deviceClaimMs);
+        await refund(GLOBAL_SUBJECT, globalClaimDate, globalClaimMs);
       }
       if (sanitized.code !== "AI_REQUEST_CONFLICT" && sanitized.code !== "AI_REQUEST_IN_PROGRESS") await failRequest(context, sanitized);
       throw sanitized;

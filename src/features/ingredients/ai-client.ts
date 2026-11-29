@@ -25,6 +25,6 @@ export async function parseAiPreferences(
   signal?: AbortSignal,
 ): Promise<AiParseResponse> {
   const payload = validateAiParseRequest({ requestId, text });
-  const response = await request<unknown>("/api/ai/preferences/parse", payload, signal);
+  const response = await request<unknown>("/api/ai/preferences/parse", payload, signal, undefined, 25_000);
   return validateAiParseResponse(response, payload.requestId);
 }

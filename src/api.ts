@@ -75,6 +75,7 @@ export async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
   endpoint = getEndpoint(),
+  timeoutMs = 9000,
 ): Promise<T> {
   if (native && !endpoint)
     throw new ApiError(
@@ -85,7 +86,7 @@ export async function request<T>(
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(abort, 9000);
+  const timer = setTimeout(abort, timeoutMs);
   try {
     const response = await fetch(`${endpoint}${apiPath(path)}`, {
       method: body === undefined ? "GET" : "POST",
