@@ -42,7 +42,7 @@ CREATE INDEX choices_room_round_idx ON app.choices (room, round);
 
 CREATE TABLE app.ai_usage_daily (
   subject_hash text NOT NULL,
-  usage_date date NOT NULL,
+  usage_date text NOT NULL,
   used integer NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL,
   PRIMARY KEY (subject_hash, usage_date)

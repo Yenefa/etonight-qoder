@@ -7,7 +7,7 @@
 - 真实站点验收通过：双人闭环、隐私、满房、乱序/改票/旧轮次拒绝、真实交集与单次抽取、双方同结果、重开、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果。
 - 复现：`SITE_URL=https://tonight-eats-c1xtkz8121y.qoder.zone node sites/verify/live.mjs`。
 - 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地浏览器回归 + 公网产物前缀核验覆盖）。
-- 2026-11-29 AI 增量：代码与本地自动化完成，但**生产 AI 未上线**。`2026-11-28-ai-preferences.sql` 未应用、Function 包未发布、AI Secrets 未配置、真实 Provider/公网 smoke/账单上限验证均为 **NOT RUN**；保持 `AI_ENABLED=0`。不得把既有主站已上线理解为 AI 生产就绪。
+- 2026-11-29 AI 增量：AI 迁移已应用并刷新 schema（`usage_date` 按平台限制使用 ISO 日期文本），但**生产 AI 未启用**。最新 Function 与 AI Secrets 待发布配置；真实 Provider/公网 smoke/账单上限验证均为 **NOT RUN**。保持 `AI_ENABLED=0`，不得把既有主站已上线理解为 AI 生产就绪。
 - 2026-11-17 增量：房间主题 `theme jsonb`、目录导入校验、`/catalog.json` 与 `/campus.json` 同源返回；发布前需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql` 并重新打包函数。
 - 2026-11-18 增量：社区后端已移植上线（`sites/functions/app/community.mjs`），迁移 `migrations/2026-11-18-community.sql` 已应用。`/community.html`、`/admin.html` 均 200；未配置邮件/口令时返回 503 而非 500。
 - 2026-11-25 增量：公网 health 56 条，`live.mjs` 20/20；页面互链改为 `.html`（Sites 没有 `/community`、`/admin` 无扩展名重写）；社区 OTP/后台仍待 Secrets，Storage 与真机待验收。**配置步骤与验收清单见 [`docs/社区生产配置清单.md`](社区生产配置清单.md)。**
@@ -46,7 +46,7 @@ AI 只把用户文本解析为食材、忌口、主食和口味；用户预览�
 
    确认 `sites/build/app/` 含 `ai-contract.mjs`、`ai-provider.mjs`、`ai-service.mjs`；仅复制源码而不重建包会导致线上缺模块。
 4. 前端执行 `VITE_BACKEND=sites npm run build`，确认请求前缀为 `/functions/v1/app/api`。
-5. 按 Sites 正常发布流程发布 Function 包。**本仓库未执行生产迁移或发布。**
+5. 按 Sites 正常发布流程发布 Function 包。生产迁移已应用；最新 Function 发布与 AI 启用仍待完成。
 
 ### Secrets、限额与消费上限
 
@@ -86,10 +86,10 @@ printf 'requestId=%s\nsubjectHash=%s\n' "$SMOKE_REQUEST_ID" "$SMOKE_SUBJECT_HASH
 SELECT
   COALESCE((SELECT used FROM app.ai_usage_daily
     WHERE subject_hash = '<SMOKE_SUBJECT_HASH>'
-      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS device_before,
+      AND usage_date = to_char(now() AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')), 0) AS device_before,
   COALESCE((SELECT used FROM app.ai_usage_daily
     WHERE subject_hash = '__global__'
-      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS global_before;
+      AND usage_date = to_char(now() AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')), 0) AS global_before;
 ```
 
 由用户临时设 `AI_ENABLED=1`，发送新请求，然后**使用同一 requestId 和同一文本重试**：
@@ -124,10 +124,10 @@ NODE
 SELECT
   COALESCE((SELECT used FROM app.ai_usage_daily
     WHERE subject_hash = '<SMOKE_SUBJECT_HASH>'
-      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS device_after,
+      AND usage_date = to_char(now() AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')), 0) AS device_after,
   COALESCE((SELECT used FROM app.ai_usage_daily
     WHERE subject_hash = '__global__'
-      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS global_after,
+      AND usage_date = to_char(now() AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')), 0) AS global_after,
   <device_before> + 1 AS expected_device_after,
   <global_before> + 1 AS expected_global_after;
 ```

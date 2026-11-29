@@ -261,7 +261,7 @@ Python `AiService` 默认不写业务日志；异常缓存/退款使用同一安
 ## 9. Sites 迁移、打包与开关
 
 1. 保持 `AI_ENABLED=0`。
-2. 对已有数据库应用 `sites/functions/app/migrations/2026-11-28-ai-preferences.sql`。新库的 `schema.sql` 已包含同样两张表；迁移为增量建表，不改现有房间、社区或商家数据。
+2. 对已有数据库应用 `sites/functions/app/migrations/2026-11-28-ai-preferences.sql`。生产环境已于 2026-11-29 应用该迁移；新库的 `schema.sql` 已包含同样两张表。平台不支持 `date` 类型，`usage_date` 使用 ISO `YYYY-MM-DD` 文本；迁移为增量建表，不改现有房间、社区或商家数据。
 3. 重新打包 Function：
 
    ```bash
@@ -300,10 +300,10 @@ printf 'requestId=%s\nsubjectHash=%s\n' "$SMOKE_REQUEST_ID" "$SMOKE_SUBJECT_HASH
 SELECT
   COALESCE((SELECT used FROM app.ai_usage_daily
     WHERE subject_hash = '<SMOKE_SUBJECT_HASH>'
-      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS device_before,
+      AND usage_date = to_char(now() AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')), 0) AS device_before,
   COALESCE((SELECT used FROM app.ai_usage_daily
     WHERE subject_hash = '__global__'
-      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS global_before;
+      AND usage_date = to_char(now() AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')), 0) AS global_before;
 ```
 
 ### 10.2 发送新请求，再原 ID 重试
@@ -348,10 +348,10 @@ NODE
 SELECT
   COALESCE((SELECT used FROM app.ai_usage_daily
     WHERE subject_hash = '<SMOKE_SUBJECT_HASH>'
-      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS device_after,
+      AND usage_date = to_char(now() AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')), 0) AS device_after,
   COALESCE((SELECT used FROM app.ai_usage_daily
     WHERE subject_hash = '__global__'
-      AND usage_date = (now() AT TIME ZONE 'Asia/Shanghai')::date), 0) AS global_after,
+      AND usage_date = to_char(now() AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')), 0) AS global_after,
   <device_before> + 1 AS expected_device_after,
   <global_before> + 1 AS expected_global_after;
 ```
