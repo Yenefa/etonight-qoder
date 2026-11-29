@@ -146,7 +146,7 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
       response: null,
       created_at: new Date(ms).toISOString(),
       expires_at: leaseExpires,
-    }, { onConflict: "subject_hash,request_id" });
+    }, { onConflict: "subject_hash,request_id" }).select("request_id");
     if (inserted?.error) throw new AiServiceProblem("AI_PROVIDER_ERROR");
     if ((inserted?.data ?? []).length > 0) return { acquired: true, leaseExpires };
 

@@ -79,6 +79,13 @@ async function rejects(promise, code) {
   assert.fail(`expected ${code}`);
 }
 
+test("a successful insert without select is not mistaken for an active duplicate", async () => {
+  const { service, calls } = setup({ now: () => Date.now(), service: { joinWindowMs: 30 } });
+  const result = await service.parse(token, requestId, "番茄", "127.0.0.1");
+  assert.equal(result.requestId, requestId);
+  assert.equal(calls(), 1);
+});
+
 test("same request id and normalized text calls provider once and returns cache", async () => {
   const { service, calls } = setup({ service: { dailyLimit: 1 } });
   const first = await service.parse(token, requestId, "番茄鸡蛋", "127.0.0.1");

@@ -75,7 +75,7 @@ class Query {
         return { data: [] };
       }
       rows.push(row);
-      return { data: [clone(row)] };
+      return { data: this.doSelect ? [clone(row)] : [] };
     }
     if (this.mode === "update") {
       const updated = [];
