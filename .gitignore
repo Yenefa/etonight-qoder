@@ -22,3 +22,5 @@ data/candidates/
 /deliverables/
 data/uploads/
 data/uploads-test/
+data/uploads-ui*/
+demo-data/

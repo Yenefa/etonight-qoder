@@ -46,10 +46,45 @@
 - **多校区切换**：`data/campuses.json` 配置多个学校（各自区域/类型/`catalogIds` 目录切片）；左上角学校选择器可切换，选择记在本地；双人房在创建时冻结所选学校的目录切片，邀请链接允许跨校加入。
 - **真实夜市摊位**：小吃街共 32 家进入目录（东侧 17 摊 + 西侧 15 家），含实拍、授权与位置说明；目前均未录入坐标，导航保持关闭。
 - **首页活动横幅**：`data/campaigns.json` 配置活动（标题/副标题/图/CTA/内链或外链/学校/时间窗/优先级/开关）；只读接口 `GET /api/campaigns?campus=<id>` 按学校与时间过滤、按优先级取最高一条；横幅可关闭并记忆。改配置即可换活动，无需改代码。
-- **社区共建（#3–#8、#10、#11）**：邮箱 OTP（本地开发模式显示验证码）、门店/摊位提交、1–3 张照片、+50 贡献积分、同校同名拒绝 / 500 米近似标记、后台口令登录、提交审核/撤销/合并、活动 CRUD、审计日志。本地路由为 `/community` 与 `/admin`；Sites 静态页为 `/community.html` 与 `/admin.html`（生产没有无扩展名重写，请使用 `.html`）。
+- **饭搭子社区（本地 MVP）**：新增 `/community` 信息流、帖子详情、商家/同学发布器、我的社区、社区公约与 `/admin/community` 管理台。支持商家优惠/新品/店铺日常、同学晒图/求推荐/给建议、评论与商家回复、建议状态、想吃/有用、关注、举报、分级审核、申诉与审计。商家不能删评；推荐流商家内容 ≤30%；优惠必须写清价格、原价、有效期、限量、用法，发布后改价需新建帖子。
+- **社区共建（#3–#8、#10、#11）**：邮箱 OTP（本地开发模式显示验证码）、门店/摊位提交、1–3 张照片、+50 贡献积分、同校同名拒绝 / 500 米近似标记、后台口令登录、提交审核/撤销/合并、活动 CRUD、审计日志。本地路由：共建页 `/contribute`、原后台 `/admin`；饭搭子 feed 为 `/community`、管理台 `/admin/community`。Sites 静态页为 `/community.html` 与 `/admin.html`（生产没有无扩展名重写，请使用 `.html`）。
 - **社区部署状态**：Python 本地与 Sites 云函数代码均已移植并上线；`/community.html`、`/admin.html` 200，`live.mjs` 20/20。`RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE` 未配置时 OTP/后台返回 503；Sites Storage 签名直传已实现，仍需启用 Storage 与真机验收。配置清单见 `docs/社区生产配置清单.md`。
 
-本版仍没有注册账号、广告、付费、AI 菜谱/商家推荐、评论、众包、排行榜或三人房间。食材合成结果始终由本地规则引擎生成：手动合成不联网；只有主动使用「AI 自然语言偏好」并点击「解析需求」时，才把该句需求发送给服务端配置的模型供应商。解析失败或 AI 关闭不影响手动合成，原始输入不写入本机存储、数据库或日志。
+本版仍没有注册账号、广告、付费、AI 菜谱/商家推荐、众包、排行榜或三人房间；社区评论已支持。食材合成结果始终由本地规则引擎生成：手动合成不联网；只有主动使用「AI 自然语言偏好」并点击「解析需求」时，才把该句需求发送给服务端配置的模型供应商。解析失败或 AI 关闭不影响手动合成，原始输入不写入本机存储、数据库或日志。
+
+## 饭搭子社区（本地）
+
+本地服务启动后：
+
+- `/community`：信息流（推荐 / 商家动态 / 同学说 / 关注）、帖子详情、发布器、我的社区、社区公约。
+- `/admin/community`：审核队列、举报、商家认证、用户与处罚、申诉、审计。
+- `/contribute`：原来的“一起补全真实店铺”共建页；`/admin` 是原共建后台。
+- 设计稿与效果图：`docs/design/community-design.html`、`docs/design/shots/`；方案见 `docs/社区功能设计方案.md`。
+- 本地实现截图：`docs/screenshots/community-feed.png`、`community-detail.png`、`community-composer.png`、`community-admin.png`。
+
+演示账号（`DEV_OTP=1` 时用邮箱获取验证码即可登录）：
+
+| 身份 | 邮箱 | 用途 |
+| --- | --- | --- |
+| 商家 | `demo-offer@demo.local` | 发优惠/新品/店铺日常，首帖进审核队列 |
+| 商家 | `demo-new@demo.local` | 新品与待审优惠 |
+| 商家 | `demo-canteen@demo.local` | 回复“出半份”建议、更新建议状态 |
+| 同学 | `seed-jiao@demo.local` | 已发布的蒸饺晒图 |
+| 同学 | `seed-ban@demo.local` | 已发布的半份建议 |
+
+管理台口令由 `ADMIN_PASSCODE` 指定（未设置时启动打印临时口令）。社区数据在 `data/community.sqlite`，照片在 `data/uploads/`；均不入库。
+
+已实现的管理边界：
+
+- 商家认证后才能发优惠/新品；新商家前 3 条内容先审后发。
+- 优惠字段不全不能提交；发布后改价需新建帖子；过期自动下架。
+- 商家只能回复/举报，不能删除用户评论；不能给自家内容投票。
+- 举报分级 P0–P3；P0/P1 先隐藏待审；驳回恢复，删除留申诉入口。
+- 作者可对处理提交申诉；管理员用另一条记录复核；全部写审计。
+- 管理员可对用户警告、禁言 7 天、封禁或解除限制；禁言/封禁会阻止发帖、评论、回复、投票和关注，封禁同时隐藏其已发布内容，解除后恢复；举报与申诉始终可用。
+- 推荐流商家内容 ≤30%；不做付费排名；食品安全走私密举报通道。
+
+本地 MVP 的边界：没有真实邮件/Storage 签名直传；Sites 云函数版社区尚未移植；评论暂不支持图片；优惠核销为“到店出示本帖”，没有一次性口令；未做真机拍照验收。
 
 ## 双人滑卡视觉与动效
 
@@ -154,7 +189,7 @@ Windows 最后一行使用 `gradlew.bat assembleDebug`。构建出的是 debug A
 ## 验证
 
 ```bash
-npm test               # 76 项 Python 服务端/HTTP/社区/工作台测试（含 AI 37 项），自动选择 Python
+npm test               # 86 项 Python 服务端/HTTP/社区/工作台测试（含 AI 37 项、饭搭子社区 10 项），自动选择 Python
 npm run test:ai        # 23 项共享 TS 契约测试
 npm run test:ai:sites  # 65 项 Sites Provider + service 测试
 npm run test:data      # 11 项 CSV/导入/校区校验测试
@@ -169,7 +204,7 @@ npm run build
 ```bash
 npx playwright install chromium
 npm run build
-npm run test:e2e          # 全量浏览器回归（含 AI 19 项；社区/后台本地专属项在 Sites 跳过）
+npm run test:e2e          # 102 项（101 通过 + 1 个 Sites-only 跳过；含 AI/社区/饭搭子）
 npm run test:ai           # 仅共享契约，不调用真实 Provider
 npx playwright test tests/ai-preferences.spec.ts  # AI 页面流程 19 项
 npm run test:ingredients  # 食材合成回归 35 项（引擎 + 页面）
@@ -180,12 +215,12 @@ Sites 云函数后端的本地等价性验证（不需要云端资源）：
 ```bash
 npm run test:sites
 npm run build
-E2E_BACKEND=sites npx playwright test   # 社区 2 项 + 后台写入/导出 10 项本地专属跳过，自动启动内存库 shim
+E2E_BACKEND=sites npx playwright test   # 86 通过 / 16 跳过（社区/饭搭子 6 项 + 后台本地专属 10 项）
 ```
 
 若要验证生产前缀，先 `VITE_BACKEND=sites npm run build` 再跑同一套测试；公网接口与并发/隐私用 `SITE_URL=... node sites/verify/live.mjs`，社区生产就绪检查用 `SITE_URL=... npm run verify:community`（默认不发信、不写数据）。配置与人工双机闭环见 `docs/社区生产配置清单.md`。
 
-测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。76 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 37 项 AI 契约/服务/HTTP 测试。浏览器回归包括双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区、后台导出/补数，以及 19 项 AI 预览/确认/取消/竞态/错误/无障碍流程。AI 与食材组合浏览器测试在最终额外 parser 回归前为 53/53；AI 单独 19/19，食材回归 35/35。Sites shim 会跳过社区 2 项与后台写入/导出 10 项本地专属用例。
+测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。86 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、饭搭子帖子/评论/建议/举报/申诉/关注、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 37 项 AI 契约/服务/HTTP 测试。浏览器回归 102 项：101 通过 + 1 个 Sites-only 用例跳过；覆盖双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区共建、饭搭子、后台导出/补数、19 项 AI 流程，以及导航/壳宽 2 项一致性。Sites shim 86 通过 / 16 跳过（社区/饭搭子 6 项 + 后台本地专属 10 项）。
 
 完整验证边界与未验收项见 `docs/验收记录.md`。仓库的 Verify 工作流会执行数据校验、服务端测试、数据测试和前端构建；Build Android APK 工作流可以手动触发生成 APK。
 

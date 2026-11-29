@@ -12,6 +12,7 @@
 - 2026-11-18 增量：社区后端已移植上线（`sites/functions/app/community.mjs`），迁移 `migrations/2026-11-18-community.sql` 已应用。`/community.html`、`/admin.html` 均 200；未配置邮件/口令时返回 503 而非 500。
 - 2026-11-25 增量：公网 health 56 条，`live.mjs` 20/20；页面互链改为 `.html`（Sites 没有 `/community`、`/admin` 无扩展名重写）；社区 OTP/后台仍待 Secrets，Storage 与真机待验收。**配置步骤与验收清单见 [`docs/社区生产配置清单.md`](社区生产配置清单.md)。**
 
+- 饭搭子社区 feed（`/community`、`/admin/community`）目前仍是本地 Python/SQLite MVP，不在本 Sites 部署范围；旧共建/Sites 社区后端见上。
 ## 社区后端（Sites）
 
 | 端点 | 说明 |
