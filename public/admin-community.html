@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#2f2521" />
+  <title>社区管理台 · 今晚吃什么</title>
+  <link rel="stylesheet" href="/admin-community.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">饭</span>
+        <div><strong>社区管理台</strong><span>郑州科技学院 · 小摊街</span></div>
+      </div>
+      <nav class="side-nav" aria-label="管理台导航">
+        <button type="button" class="active" data-tab="overview"><span>概览</span></button>
+        <button type="button" data-tab="queue"><span>审核队列</span><i id="nav-queue">0</i></button>
+        <button type="button" data-tab="reports"><span>举报中心</span><i id="nav-reports">0</i></button>
+        <button type="button" data-tab="merchants"><span>商家认证</span><i id="nav-merchants">0</i></button>
+        <button type="button" data-tab="users"><span>用户与处罚</span></button>
+        <button type="button" data-tab="appeals"><span>申诉</span><i id="nav-appeals">0</i></button>
+        <button type="button" data-tab="audit"><span>审计日志</span></button>
+      </nav>
+      <div class="side-links">
+        <a href="/admin">共建后台</a>
+        <a href="/community">打开社区</a>
+      </div>
+      <div class="side-foot">
+        <p><b>社区公约 v1.0</b><br />最后更新：2026-11-25<br />处置均写审计，作者可申诉。</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1>社区管理台</h1>
+          <p>审核队列、举报、商家认证和申诉。先看上下文，再做处置。</p>
+        </div>
+        <div class="top-actions">
+          <span id="admin-state" class="state-pill">未登录</span>
+          <button type="button" id="logout" class="btn btn-ghost hidden">退出后台</button>
+        </div>
+      </header>
+
+      <section id="login-card" class="login-card">
+        <h2>后台登录</h2>
+        <p>使用服务端启动时打印的管理员口令。登录后所有处置都会写入审计日志。</p>
+        <label class="field"><span>管理员口令</span><input id="passcode" type="password" autocomplete="current-password" placeholder="ADMIN_PASSCODE" /></label>
+        <div id="login-notice" class="notice hidden"></div>
+        <button type="button" id="login" class="btn btn-primary">进入后台</button>
+      </section>
+
+      <section id="dashboard" class="hidden">
+        <div id="tab-overview" class="tab-panel">
+          <div class="kpis">
+            <div class="kpi warn"><span>待审核</span><strong id="kpi-pending">0</strong><small>条</small></div>
+            <div class="kpi"><span>待处理举报</span><strong id="kpi-reports">0</strong><small>条</small></div>
+            <div class="kpi"><span>认证商家</span><strong id="kpi-merchants">0</strong><small>家</small></div>
+            <div class="kpi"><span>已发布内容</span><strong id="kpi-posts">0</strong><small>条</small></div>
+          </div>
+          <div class="overview-grid">
+            <section class="panel">
+              <div class="panel-head"><h2>今天先做什么</h2><span>按优先级</span></div>
+              <div class="quick-list">
+                <button type="button" data-tab-jump="queue"><b>审核待发内容</b><span>新商家首帖、价格异常、敏感词会进入这里。</span></button>
+                <button type="button" data-tab-jump="reports"><b>处理举报</b><span>P0 食品安全 1 小时内响应；P1 4 小时。</span></button>
+                <button type="button" data-tab-jump="merchants"><b>看商家认证</b><span>认证商家才能发优惠、新品和出摊通知。</span></button>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>社区健康</h2><span id="overview-updated"></span></div>
+              <div class="health-lines">
+                <div><span>本周建议被采纳</span><b id="kpi-adopted">0</b></div>
+                <div><span>今日已处理</span><b id="kpi-actions">0</b></div>
+                <div><span>不卖排名 / 商家不可删评</span><b class="ok">规则已锁定</b></div>
+              </div>
+            </section>
+          </div>
+          <div class="overview-grid">
+            <section class="panel">
+              <div class="panel-head"><h2>处置规范</h2><span>先安全，后内容</span></div>
+              <div class="policy-list">
+                <div><b>P0 食品安全 / 人身安全</b><span>先隐藏，1 小时内联系举报人并升级校区。</span></div>
+                <div><b>P1 隐私 / 欺诈 / 骚扰</b><span>4 小时内处理，必要时删除并通知作者。</span></div>
+                <div><b>P2 虚假优惠 / 广告 / 盗图</b><span>24 小时内要求修改或删除，商家记分。</span></div>
+                <div><b>P3 一般分歧</b><span>48 小时内查看，通常保留并加提示。</span></div>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>三条不妥协</h2><span>规则层</span></div>
+              <div class="policy-list">
+                <div><b>不卖排名</b><span>推荐流商家内容不超过 30%，没有付费置顶。</span></div>
+                <div><b>不删真实差评</b><span>商家只有回复和举报两种动作。</span></div>
+                <div><b>不公开举报人</b><span>举报人信息只对平台管理员可见并脱敏。</span></div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div id="tab-queue" class="tab-panel hidden">
+          <div class="panel">
+            <div class="panel-head"><h2>审核队列</h2><span id="queue-count">0 条</span></div>
+            <div class="filters">
+              <button type="button" class="active" data-queue-status="pending">待审核</button>
+              <button type="button" data-queue-status="needs_changes">需修改</button>
+              <button type="button" data-queue-status="published">已发布</button>
+              <button type="button" data-queue-status="author_only">仅作者可见</button>
+              <button type="button" data-queue-status="removed">已移除</button>
+            </div>
+            <div id="queue-list" class="card-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-reports" class="tab-panel hidden">
+          <div class="panel">
+            <div class="panel-head"><h2>举报中心</h2><span>P0 / P1 优先</span></div>
+            <div class="filters">
+              <button type="button" class="active" data-report-status="open">待处理</button>
+              <button type="button" data-report-status="resolved">已处理</button>
+              <button type="button" data-report-status="dismissed">已驳回</button>
+            </div>
+            <div id="report-list" class="card-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-merchants" class="tab-panel hidden">
+          <div class="panel">
+            <div class="panel-head"><h2>商家认证</h2><span>人工 + 邀请码</span></div>
+            <form id="merchant-form" class="merchant-form">
+              <label class="field"><span>商家邮箱</span><input id="merchant-email" type="email" placeholder="stall13@example.com" /></label>
+              <label class="field"><span>目录店铺 ID</span><input id="merchant-vendor" placeholder="stall-13 / demo-001" /></label>
+              <label class="field"><span>展示名（可选）</span><input id="merchant-name" placeholder="默认使用店铺名" /></label>
+              <button class="btn btn-primary" type="submit">认证 / 更新</button>
+            </form>
+            <div id="merchant-notice" class="notice hidden"></div>
+            <div id="merchant-list" class="merchant-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-users" class="tab-panel hidden">
+          <div class="panel">
+            <div class="panel-head"><h2>用户与处罚</h2><span>警告 / 禁言 / 封禁</span></div>
+            <form id="user-search" class="merchant-form">
+              <label class="field"><span>搜索邮箱或昵称</span><input id="user-q" placeholder="student@example.com" /></label>
+              <button class="btn btn-secondary" type="submit">搜索</button>
+            </form>
+            <div id="user-notice" class="notice hidden"></div>
+            <div id="user-list" class="merchant-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-appeals" class="tab-panel hidden">
+          <div class="panel">
+            <div class="panel-head"><h2>申诉</h2><span>48 小时内提交</span></div>
+            <div id="appeal-list" class="card-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-audit" class="tab-panel hidden">
+          <div class="panel">
+            <div class="panel-head"><h2>审计日志</h2><span>只追加</span></div>
+            <div id="audit-list" class="audit-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/admin-community.js" defer></script>
+</body>
+</html>

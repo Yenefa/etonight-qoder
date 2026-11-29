@@ -124,6 +124,14 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             community.admin_from_token(token_value)
             return token_value
 
+        def optional_user(self):
+            if community is None or not self.token():
+                return None
+            try:
+                return community.user_from_token(self.token())
+            except Problem:
+                return None
+
         def body(self, max_bytes=8192):
             length = self.headers.get("Content-Length", "0")
             try:
@@ -187,6 +195,72 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
             elif community is not None and path == "/api/admin/audit":
                 self.admin_token()
                 self.reply({"entries": community.audit_log()})
+            elif community is not None and path == "/api/community/feed":
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply(community.feed(
+                    viewer=self.optional_user(),
+                    campus_id=(query.get("campus") or [None])[0],
+                    tab=(query.get("tab") or ["recommend"])[0],
+                    post_type=(query.get("type") or [None])[0],
+                    q=(query.get("q") or [None])[0],
+                ))
+            elif community is not None and path == "/api/community/rules":
+                self.reply({
+                    "version": "1.0",
+                    "updatedAt": "2026-11-25",
+                    "rules": [
+                        "真店真人：商家认证后才能发优惠；同学分享真实体验，不冒充、不刷评。",
+                        "说清优惠：写清价格、原价、时间、限量、使用条件；不玩“最终解释权”。",
+                        "真实体验：晒图注明“个人体验”；不盗图、不编造、不组织刷好评。",
+                        "友善表达：可以吐槽菜品，不攻击个人；不泄露隐私、不网暴。",
+                        "不刷屏：不发无关广告、二维码、站外联系方式；重复内容会折叠。",
+                        "食品安全走私密通道：有证据的投诉优先处理，不在评论区公开审判。",
+                        "处理可申诉：被处理会收到理由；48 小时内可申诉，由另一名管理员复核。",
+                    ],
+                })
+            elif community is not None and path == "/api/community/me":
+                user = community.user_from_token(self.token())
+                self.reply(community.my_community(user))
+            elif community is not None and path == "/api/community/merchant":
+                user = community.user_from_token(self.token())
+                self.reply({"merchant": community._merchant_for_user(user["id"])})
+            elif community is not None and re.fullmatch(r"/api/community/posts/[^/]+", path):
+                post_id = path.rsplit("/", 1)[-1]
+                self.reply(community.post_detail(post_id, viewer=self.optional_user()))
+            elif community is not None and path == "/api/admin/community/overview":
+                self.admin_token()
+                self.reply(community.admin_overview())
+            elif community is not None and path == "/api/admin/community/queue":
+                self.admin_token()
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply(community.admin_queue((query.get("status") or ["pending"])[0]))
+            elif community is not None and path == "/api/admin/community/posts":
+                self.admin_token()
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply(community.admin_queue((query.get("status") or ["pending"])[0]))
+            elif community is not None and path == "/api/admin/community/reports":
+                self.admin_token()
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply(community.admin_reports((query.get("status") or ["open"])[0]))
+            elif community is not None and path == "/api/admin/community/merchants":
+                self.admin_token()
+                self.reply(community.admin_merchants())
+            elif community is not None and path == "/api/admin/community/appeals":
+                self.admin_token()
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply(community.admin_appeals((query.get("status") or ["open"])[0]))
+            elif community is not None and path == "/api/admin/community/users":
+                self.admin_token()
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply(community.admin_users((query.get("q") or [None])[0]))
+            elif community is not None and path == "/api/admin/community/audit":
+                self.admin_token()
+                query = parse_qs(urlsplit(self.path).query)
+                try:
+                    limit = min(200, max(1, int((query.get("limit") or ["120"])[0])))
+                except ValueError:
+                    limit = 120
+                self.reply({"entries": community.audit_log(limit)})
             elif community is not None and path.startswith("/uploads/"):
                 self.serve_upload(path.rsplit("/", 1)[-1])
             elif path == "/api/health":
@@ -204,10 +278,14 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 self.reply(service.campuses_doc or [])
             elif path == "/campaigns.json":
                 self.reply(community.campaigns() if community else (campaigns or []))
-            elif path == "/community":
+            elif path == "/community" or path.startswith("/community/") or path == "/community-feed.html":
+                self.serve_static("/community-feed.html")
+            elif path == "/contribute":
                 self.serve_static("/community.html")
             elif path == "/admin":
                 self.serve_static("/admin.html")
+            elif path == "/admin/community":
+                self.serve_static("/admin-community.html")
             elif path == "/catalog.json":
                 # Serve the validated catalog instead of the static copy so API
                 # and browser data can never drift apart.
@@ -407,6 +485,116 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                             service.remove_catalog_vendor(merged["removedVendorId"])
                         self.reply(merged)
                     return
+                if path == "/api/community/posts":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    self.limited()
+                    user = community.user_from_token(token)
+                    self.reply(community.create_post(user, body))
+                    return
+                comment_match = re.fullmatch(r"/api/community/posts/([^/]+)/comments", path)
+                if comment_match:
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    self.limited()
+                    user = community.user_from_token(token)
+                    self.reply(community.add_comment(user, comment_match.group(1), body))
+                    return
+                reply_match = re.fullmatch(r"/api/community/comments/([^/]+)/reply", path)
+                if reply_match:
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    self.reply(community.reply_comment(user, reply_match.group(1), body.get("body")))
+                    return
+                status_match = re.fullmatch(r"/api/community/comments/([^/]+)/status", path)
+                if status_match:
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    self.reply(community.set_comment_suggestion(user, status_match.group(1), body.get("status")))
+                    return
+                post_reply_match = re.fullmatch(r"/api/community/posts/([^/]+)/reply", path)
+                if post_reply_match:
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    self.reply(community.reply_post_suggestion(user, post_reply_match.group(1), body.get("body")))
+                    return
+                post_suggestion_match = re.fullmatch(r"/api/community/posts/([^/]+)/suggestion-status", path)
+                if post_suggestion_match:
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    self.reply(community.set_post_suggestion(user, post_suggestion_match.group(1), body.get("status")))
+                    return
+                react_match = re.fullmatch(r"/api/community/(posts|comments)/([^/]+)/react", path)
+                if react_match:
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    self.reply(community.react(user, react_match.group(1)[:-1], react_match.group(2), body.get("kind")))
+                    return
+                if path == "/api/community/reports":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    self.limited()
+                    user = community.user_from_token(token)
+                    self.reply(community.report_content(user, body))
+                    return
+                if path == "/api/community/follows":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    self.reply(community.toggle_follow(user, body.get("targetType"), body.get("targetId")))
+                    return
+                if path == "/api/community/appeals":
+                    if community is None:
+                        raise Problem("社区服务未启用", 503, "COMMUNITY_DISABLED")
+                    user = community.user_from_token(token)
+                    self.reply(community.create_appeal(user, body.get("actionId"), body.get("reason")))
+                    return
+                admin_review_match = re.fullmatch(r"/api/admin/community/posts/([^/]+)/review", path)
+                if admin_review_match:
+                    self.admin_token()
+                    self.reply(community.admin_review_post(
+                        admin_review_match.group(1), body.get("action"), body.get("reason"), body.get("note")
+                    ))
+                    return
+                admin_report_match = re.fullmatch(r"/api/admin/community/reports/([^/]+)/resolve", path)
+                if admin_report_match:
+                    self.admin_token()
+                    self.reply(community.admin_resolve_report(
+                        admin_report_match.group(1), body.get("action"), body.get("note")
+                    ))
+                    return
+                if path == "/api/admin/community/merchants":
+                    self.admin_token()
+                    self.reply(community.admin_save_merchant(
+                        body.get("email"), body.get("vendorId"), body.get("name")
+                    ))
+                    return
+                admin_merchant_match = re.fullmatch(r"/api/admin/community/merchants/([^/]+)/status", path)
+                if admin_merchant_match:
+                    self.admin_token()
+                    self.reply(community.admin_set_merchant_status(
+                        admin_merchant_match.group(1), body.get("status")
+                    ))
+                    return
+                admin_appeal_match = re.fullmatch(r"/api/admin/community/appeals/([^/]+)/resolve", path)
+                if admin_appeal_match:
+                    self.admin_token()
+                    self.reply(community.admin_resolve_appeal(
+                        admin_appeal_match.group(1), body.get("outcome"), body.get("note")
+                    ))
+                    return
+                admin_user_match = re.fullmatch(r"/api/admin/community/users/([^/]+)/penalty", path)
+                if admin_user_match:
+                    self.admin_token()
+                    self.reply(community.admin_user_penalty(
+                        admin_user_match.group(1), body.get("action"), body.get("days"), body.get("reason")
+                    ))
+                    return
                 if path == "/api/rooms":
                     self.limited()
                     room = service.create(token, body.get("name", "饭搭子"), body.get("filters"), body.get("requestId"), body.get("theme"))
@@ -442,7 +630,7 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 if retry_after is not None:
                     headers["Retry-After"] = str(retry_after)
                 self.reply(payload, e.status, headers)
-            except (BrokenPipeError, ConnectionResetError):
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 pass
             except Exception:
                 import traceback
@@ -512,7 +700,7 @@ def main():
         if not address.startswith("127."):
             print(f"同一 Wi-Fi 手机访问：http://{address}:{args.port}", flush=True)
     print("安卓 App：在右上角连接设置中填写同一服务地址。Ctrl+C 停止。", flush=True)
-    print(f"共建页面：http://localhost:{args.port}/community  后台（含商家工作台）：http://localhost:{args.port}/admin", flush=True)
+    print(f"饭搭子社区：http://localhost:{args.port}/community  共建：/contribute  后台（含商家工作台）：/admin  社区管理：/admin/community", flush=True)
     if community.generated_admin_passcode:
         print(f"后台临时口令：{community.generated_admin_passcode}", flush=True)
     if community.dev_otp:

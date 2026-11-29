@@ -23,6 +23,7 @@ import {
   Link2,
   LoaderCircle,
   MapPin,
+  MessageCircle,
   Navigation,
   Radio,
   RotateCcw,
@@ -199,7 +200,10 @@ export default function App() {
   const [dismissedCampaigns, setDismissedCampaigns] = useState<string[]>(() =>
     storageRead("te-campaign-dismissed", []),
   );
-  const [tab, setTab] = useState<Tab>("home");
+  const [tab, setTab] = useState<Tab>(() => {
+    const value = new URLSearchParams(location.search).get("tab");
+    return value === "catalog" || value === "favorites" ? value : "home";
+  });
   const [initialRecipeId, setInitialRecipeId] = useState<string | null>(() => {
     const id = new URLSearchParams(location.search).get("recipe");
     return id && RECIPES.some((recipe) => recipe.id === id) ? id : null;
@@ -1070,6 +1074,7 @@ export default function App() {
                 [
                   { id: "home", icon: Home, label: "一起吃" },
                   { id: "catalog", icon: BookOpen, label: "美食图鉴" },
+                  { id: "community", icon: MessageCircle, label: "饭搭子" },
                   { id: "favorites", icon: Heart, label: "我的收藏" },
                 ] as const
               ).map((item) => (
@@ -1078,6 +1083,17 @@ export default function App() {
                   className={tab === item.id ? "active" : ""}
                   aria-current={tab === item.id ? "page" : undefined}
                   onClick={() => {
+                    if (item.id === "community") {
+                      if (native && !getEndpoint()) {
+                        setEndpointInput(getEndpoint());
+                        openModal("settings");
+                        return;
+                      }
+                      window.location.href = native
+                        ? `${getEndpoint()}/community`
+                        : "/community";
+                      return;
+                    }
                     setTab(item.id);
                     setCategory("全部");
                     window.scrollTo({ top: 0 });

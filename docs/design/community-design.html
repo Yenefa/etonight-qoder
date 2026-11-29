@@ -1,0 +1,1725 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>饭搭子社区 · 设计方案与效果预览</title>
+<style>
+  :root {
+    --cream: #fff9f2;
+    --paper: #fffdf8;
+    --ink: #3a2b29;
+    --cocoa: #2f2521;
+    --muted: #9a8b80;
+    --soft: #6d5b4c;
+    --line: #f0e4d6;
+    --line-deep: #e3d2bf;
+    --red: #f05a4a;
+    --red-dark: #d8432f;
+    --apricot: #ffbe8b;
+    --yellow: #ffd76a;
+    --sage: #87a98b;
+    --sage-deep: #4f6b44;
+    --board: #f3e7d9;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--board);
+    color: var(--ink);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(#b9a58c33 .75px, transparent .75px);
+    background-size: 18px 18px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  button, input, textarea { font: inherit; }
+  button { cursor: pointer; border: 0; }
+  img { display: block; max-width: 100%; }
+  p, h1, h2, h3, h4 { margin: 0; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .board { position: relative; z-index: 1; max-width: 1560px; margin: 0 auto; padding: 44px 40px 84px; }
+
+  /* ---------------- hero ---------------- */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(340px, .88fr);
+    gap: 54px;
+    align-items: end;
+    padding: 10px 0 46px;
+    border-bottom: 1px solid #d9c7b3;
+  }
+  .brand-row { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--red); color: #fff;
+    font-size: 21px; font-weight: 900;
+    box-shadow: 0 4px 0 #c94738;
+    transform: rotate(-6deg);
+  }
+  .brand-name { font-size: 12px; font-weight: 800; letter-spacing: .16em; }
+  .version {
+    margin-left: 2px; padding: 2px 6px;
+    border: 1px solid #cdb9a4; border-radius: 5px;
+    color: #8f7d6d; font-size: 9px; letter-spacing: .08em;
+  }
+  .hero h1 {
+    margin: 24px 0 16px;
+    font-size: clamp(46px, 5.2vw, 78px);
+    line-height: 1.12;
+    font-weight: 900;
+    letter-spacing: -3.6px;
+  }
+  .hero h1 em { font-style: normal; color: var(--red); position: relative; white-space: nowrap; }
+  .hero h1 em::after {
+    content: ""; position: absolute; left: -2%; right: -2%; bottom: 5px; height: 13px;
+    background: var(--yellow); z-index: -1; transform: rotate(-1.3deg); opacity: .9;
+  }
+  .lede { max-width: 660px; color: var(--soft); font-size: 15px; line-height: 1.85; }
+  .lede b { color: var(--ink); font-weight: 800; }
+  .hero-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .hero-tags span {
+    padding: 7px 12px; border: 1px solid #dfcdb9; border-radius: 999px;
+    background: #fffaf2; font-size: 11px; font-weight: 700;
+  }
+  .hero-tags span::before { content: "·"; color: var(--red); margin-right: 6px; font-weight: 900; }
+
+  .brief-card {
+    background: var(--paper);
+    border: 1px solid var(--line-deep);
+    border-radius: 22px;
+    padding: 20px 20px 18px;
+    box-shadow: 0 18px 42px #71462d12;
+    transform: rotate(.7deg);
+  }
+  .brief-card .mono { font-size: 9px; letter-spacing: .14em; color: #a18e7a; }
+  .brief-card h2 { margin: 8px 0 12px; font-size: 17px; letter-spacing: -.2px; }
+  .palette { display: flex; gap: 7px; margin: 2px 0 16px; }
+  .swatch { flex: 1; }
+  .swatch i { display: block; height: 46px; border-radius: 10px; border: 1px solid #0000000a; }
+  .swatch span { display: block; margin-top: 5px; font-family: var(--mono); font-size: 8px; color: #9a8b80; letter-spacing: .02em; }
+  .brief-list { display: grid; gap: 9px; }
+  .brief-list li { display: flex; gap: 9px; font-size: 11.5px; line-height: 1.6; color: var(--soft); }
+  .brief-list b { display: block; color: var(--ink); font-size: 11.5px; }
+  .brief-list .dot {
+    flex: none; width: 20px; height: 20px; border-radius: 6px;
+    display: grid; place-items: center;
+    background: #fff0e7; color: var(--red-dark);
+    font-size: 10px; font-weight: 850;
+  }
+
+  /* ---------------- section heading ---------------- */
+  .section-head {
+    display: flex; justify-content: space-between; align-items: end; gap: 30px;
+    margin: 56px 0 24px;
+  }
+  .section-head .kicker { font-family: var(--mono); font-size: 9px; letter-spacing: .18em; color: #a18e7a; }
+  .section-head h2 { margin-top: 7px; font-size: 28px; letter-spacing: -1px; font-weight: 900; }
+  .section-head p { max-width: 440px; color: var(--soft); font-size: 12px; line-height: 1.75; }
+
+  /* ---------------- screens ---------------- */
+  .screens-grid {
+    display: grid;
+    grid-template-columns: 380px 380px 380px 268px;
+    gap: 24px;
+    align-items: start;
+  }
+  .screen-block { min-width: 0; }
+  .screen-label {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+    font-size: 12px; font-weight: 800;
+  }
+  .screen-label .mono { color: #a18e7a; font-size: 9px; font-weight: 600; letter-spacing: .08em; }
+  .screen-label::after { content: ""; height: 1px; flex: 1; background: #d9c7b3; }
+  .screen-caption { margin-top: 11px; color: var(--soft); font-size: 10.5px; line-height: 1.7; }
+
+  .phone {
+    width: 380px; height: 920px; padding: 9px;
+    border-radius: 48px;
+    background: #241d19;
+    box-shadow: 0 32px 58px #3e27191f, inset 0 0 0 2px #3c302a;
+    position: relative;
+  }
+  .phone::after {
+    content: ""; position: absolute; left: 50%; bottom: 16px;
+    width: 118px; height: 4px; border-radius: 4px;
+    transform: translateX(-50%);
+    background: #1a1310; opacity: .55;
+  }
+  .phone-screen {
+    width: 100%; height: 100%;
+    border-radius: 40px;
+    background: var(--cream);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+  }
+  .status {
+    flex: none; height: 42px; padding: 8px 20px 0;
+    display: flex; align-items: center; justify-content: space-between;
+    color: var(--ink);
+  }
+  .status .time { font-size: 11px; font-weight: 800; width: 64px; }
+  .status .island { width: 88px; height: 23px; border-radius: 999px; background: #1f1a17; }
+  .status-icons { width: 64px; display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+  .signal { display: flex; align-items: flex-end; gap: 1.5px; height: 9px; }
+  .signal i { display: block; width: 2.5px; border-radius: 2px; background: currentColor; }
+  .signal i:nth-child(1) { height: 4px; }
+  .signal i:nth-child(2) { height: 6px; }
+  .signal i:nth-child(3) { height: 8px; }
+  .signal i:nth-child(4) { height: 10px; opacity: .45; }
+  .wifi { display: flex; align-items: center; }
+  .wifi svg { width: 12px; height: 10px; }
+  .battery { width: 18px; height: 9px; border: 1px solid currentColor; border-radius: 3px; position: relative; }
+  .battery::before { content: ""; position: absolute; inset: 1.5px 4px 1.5px 1.5px; border-radius: 1.5px; background: currentColor; }
+  .battery::after { content: ""; position: absolute; right: -3px; top: 2px; width: 2px; height: 3px; border-radius: 0 2px 2px 0; background: currentColor; }
+
+  .phone svg { width: 16px; height: 16px; flex: none; }
+  .icon-btn {
+    width: 31px; height: 31px; border-radius: 50%;
+    background: #fff3e6; border: 1px solid #f2e5d4;
+    display: grid; place-items: center; color: #8f7d6d;
+  }
+  .icon-btn svg { width: 15px; height: 15px; }
+
+  /* feed header */
+  .app-head {
+    flex: none; padding: 5px 20px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .campus-pill { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; }
+  .campus-pill svg { width: 14px; height: 14px; color: var(--red); }
+  .campus-pill .down { width: 11px; height: 11px; color: #b09a86; }
+  .head-actions { display: flex; align-items: center; gap: 6px; }
+  .community-title {
+    flex: none; padding: 13px 20px 0;
+    display: flex; justify-content: space-between; align-items: flex-end;
+  }
+  .community-title h2 { font-size: 28px; line-height: 1.05; letter-spacing: -1.3px; font-weight: 900; }
+  .community-title p { margin-top: 6px; color: var(--muted); font-size: 10.5px; }
+  .post-btn {
+    display: flex; align-items: center; gap: 3px;
+    background: var(--red); color: #fff;
+    border-radius: 999px; padding: 8px 12px;
+    font-size: 10.5px; font-weight: 800;
+    box-shadow: 0 3px 0 #c94738;
+  }
+  .post-btn svg { width: 13px; height: 13px; }
+  .feed-tabs {
+    flex: none; display: flex; gap: 22px;
+    padding: 17px 20px 0; border-bottom: 1px solid var(--line);
+  }
+  .feed-tabs button {
+    background: none; color: #9a8b80; padding: 0 0 11px;
+    font-size: 12px; font-weight: 650; position: relative;
+  }
+  .feed-tabs button.active { color: var(--ink); font-weight: 850; }
+  .feed-tabs button.active::after {
+    content: ""; position: absolute; left: 50%; bottom: -1px;
+    width: 20px; height: 3px; border-radius: 3px;
+    transform: translateX(-50%); background: var(--red);
+  }
+  .community-note {
+    flex: none; margin: 9px 20px 0; padding: 6px 9px;
+    border: 1px solid #f3dfb7; border-radius: 9px;
+    background: #fff6df; color: #8a6b1f;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 9.5px;
+  }
+  .community-note b { font-weight: 800; }
+  .community-note span:last-child { color: #a8894d; white-space: nowrap; }
+
+  .feed {
+    flex: 1; min-height: 0; overflow: hidden;
+    padding: 11px 14px 82px;
+    scrollbar-width: none;
+  }
+  .feed::-webkit-scrollbar { display: none; }
+
+  /* post cards */
+  .post-card {
+    position: relative;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 19px;
+    padding: 13px;
+    margin-bottom: 11px;
+    box-shadow: 0 7px 20px #8c5e2708;
+  }
+  .post-card.user { border-color: #eee0d1; }
+  .post-card.suggestion { background: #fffcf5; }
+  .post-head { display: flex; align-items: center; gap: 8px; }
+  .avatar {
+    width: 35px; height: 35px; border-radius: 50%; object-fit: cover;
+    border: 1px solid #eee1d2; background: #f6ecdd;
+  }
+  .avatar-text {
+    width: 35px; height: 35px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 14px; font-weight: 850;
+    border: 1px solid #eee1d2; background: #eef3ea; color: #4f6b44;
+    flex: none;
+  }
+  .avatar-text.sage { background: #eef3ea; color: #4f6b44; }
+  .avatar-text.butter { background: #fff2cf; color: #8a6515; }
+  .avatar-text.berry { background: #ffe8e1; color: #c94738; }
+  .avatar-text.cocoa { background: #f3e7d8; color: #7a5a2a; }
+  .post-who { min-width: 0; flex: 1; }
+  .post-name { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 850; white-space: nowrap; }
+  .seal {
+    width: 13px; height: 13px; border-radius: 50%;
+    display: inline-grid; place-items: center;
+    background: var(--sage-deep); color: #fff; flex: none;
+  }
+  .seal svg { width: 8px; height: 8px; }
+  .post-meta { margin-top: 2px; display: flex; align-items: center; gap: 5px; color: #a18e7a; font-size: 9px; white-space: nowrap; }
+  .post-meta i { width: 2px; height: 2px; border-radius: 50%; background: #cbb9a8; }
+  .type-pill {
+    margin-left: auto; flex: none;
+    border-radius: 999px; padding: 3px 7px;
+    font-size: 8.5px; font-weight: 800; letter-spacing: .02em;
+  }
+  .type-pill.offer { background: #ffe8e1; color: #c94738; }
+  .type-pill.review { background: #fff1c9; color: #8a6515; }
+  .type-pill.suggestion { background: #e9f0e4; color: #4f6b44; }
+  .post-title { margin-top: 9px; font-size: 15.5px; line-height: 1.42; font-weight: 850; letter-spacing: -.2px; }
+  .post-text { margin-top: 5px; color: #5f4f44; font-size: 11.5px; line-height: 1.7; }
+  .post-photo {
+    width: 100%; height: 160px; object-fit: cover;
+    border-radius: 13px; margin-top: 9px;
+    background: #f6ecdd;
+  }
+  .photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 9px; }
+  .photo-grid img { width: 100%; height: 96px; object-fit: cover; border-radius: 11px; }
+  .photo-grid img:first-child { border: 3px solid #fff; box-shadow: 0 2px 8px #4a2f1c14; }
+
+  .offer-strip {
+    position: relative; overflow: hidden;
+    margin-top: 9px; padding: 8px 10px;
+    border: 1px dashed #e9b4a4; border-radius: 11px;
+    background: #fff5ef;
+  }
+  .offer-strip::before, .offer-strip::after {
+    content: ""; position: absolute; top: 50%; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--paper); border: 1px solid var(--line);
+    transform: translateY(-50%);
+  }
+  .offer-strip::before { left: -6px; }
+  .offer-strip::after { right: -6px; }
+  .offer-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .offer-price { color: var(--red-dark); font-size: 14px; font-weight: 900; letter-spacing: -.2px; }
+  .offer-price small { margin-left: 4px; color: #a18e7a; font-size: 9px; font-weight: 600; text-decoration: line-through; }
+  .offer-time { color: #9a8b80; font-size: 8.5px; }
+  .offer-rows { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 3px; color: #7a6a60; font-size: 8.7px; }
+  .offer-stamp {
+    position: absolute; right: 9px; bottom: 5px;
+    border: 1px solid #d8432f; border-radius: 4px;
+    padding: 1px 4px; color: #d8432f;
+    font-size: 7px; font-weight: 800; letter-spacing: .1em;
+    transform: rotate(-7deg); opacity: .62;
+  }
+  .vendor-line {
+    display: flex; align-items: center; gap: 5px;
+    margin-top: 9px; color: #7a6a60; font-size: 9.5px;
+  }
+  .vendor-line svg { width: 12px; height: 12px; color: var(--red); }
+  .vendor-line strong { color: var(--ink); font-weight: 750; }
+  .vendor-line .nav-chip { margin-left: auto; display: flex; align-items: center; gap: 2px; color: var(--red-dark); font-weight: 800; white-space: nowrap; }
+  .vendor-line .nav-chip svg { width: 11px; height: 11px; color: currentColor; }
+  .post-foot {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 9px; padding-top: 8px;
+    border-top: 1px solid #f5ebdf;
+    color: #8f7d6d; font-size: 9.5px;
+  }
+  .post-foot .action { display: flex; align-items: center; gap: 3px; }
+  .post-foot .action svg { width: 13px; height: 13px; }
+  .post-foot .action.strong { color: var(--red-dark); font-weight: 800; }
+  .post-foot .spacer { flex: 1; }
+  .post-foot .audited { color: #5c7a4f; font-size: 8.5px; }
+  .reply-preview {
+    margin-top: 8px; padding: 6px 8px;
+    border-radius: 9px; background: #f8f3ea;
+    display: flex; gap: 5px; color: #6d5b4c; font-size: 9.5px; line-height: 1.55;
+  }
+  .reply-preview b { flex: none; color: var(--sage-deep); }
+  .adopted {
+    display: inline-flex; align-items: center; gap: 3px;
+    margin-top: 8px; padding: 3px 7px;
+    border-radius: 999px; background: #e9f0e4; color: #4f6b44;
+    font-size: 8.5px; font-weight: 800;
+  }
+  .adopted svg { width: 10px; height: 10px; }
+  .mini-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+  .mini-tags span { padding: 2px 6px; border-radius: 5px; background: #f6ecdd; color: #7a5a2a; font-size: 8.5px; }
+
+  /* bottom nav */
+  .feed-fade {
+    position: absolute; left: 0; right: 0; bottom: 68px; z-index: 19;
+    height: 24px; pointer-events: none;
+    background: linear-gradient(to top, var(--cream), transparent);
+  }
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+    height: 68px; padding: 8px 16px 12px;
+    display: flex; justify-content: space-around; align-items: center;
+    background: #fffdf8f7; backdrop-filter: blur(14px);
+    border-top: 1px solid #f0e8dd;
+  }
+  .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #ab9d90; font-size: 8.5px; position: relative; }
+  .nav-item svg { width: 20px; height: 20px; }
+  .nav-item.active { color: var(--red); font-weight: 800; }
+  .nav-item.active::before {
+    content: ""; position: absolute; top: -11px; width: 12px; height: 3px;
+    border-radius: 3px; background: var(--red);
+  }
+
+  /* ---------------- detail ---------------- */
+  .detail-head {
+    flex: none; height: 44px; padding: 4px 15px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .detail-head .title { font-size: 12.5px; font-weight: 800; }
+  .detail-head .side { width: 31px; display: flex; justify-content: flex-end; }
+  .detail-scroll { flex: 1; min-height: 0; overflow: hidden; padding: 5px 18px 84px; }
+  .detail-author { display: flex; align-items: center; gap: 9px; }
+  .detail-author .avatar { width: 40px; height: 40px; }
+  .detail-author .name { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 850; }
+  .detail-author .name svg { width: 13px; height: 13px; color: var(--sage-deep); }
+  .detail-author .meta { margin-top: 2px; color: #a18e7a; font-size: 9px; }
+  .detail-follow {
+    margin-left: auto; border: 1px solid #f0d3c8; background: #fff5ef;
+    color: var(--red-dark); border-radius: 999px; padding: 4px 9px;
+    font-size: 9px; font-weight: 800;
+  }
+  .detail-title { margin-top: 11px; font-size: 20px; line-height: 1.38; font-weight: 900; letter-spacing: -.55px; }
+  .detail-body { margin-top: 6px; color: #5f4f44; font-size: 11.5px; line-height: 1.78; }
+  .detail-photo { width: 100%; height: 168px; object-fit: cover; border-radius: 15px; margin-top: 10px; }
+  .detail-offer {
+    position: relative; overflow: hidden;
+    margin-top: 11px; padding: 12px 13px;
+    border-radius: 15px; border: 1px solid #edc9bb;
+    background: #fff6ef;
+  }
+  .detail-offer::before, .detail-offer::after {
+    content: ""; position: absolute; top: 52%; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--cream); border: 1px solid #edc9bb;
+    transform: translateY(-50%);
+  }
+  .detail-offer::before { left: -8px; }
+  .detail-offer::after { right: -8px; }
+  .detail-offer .big { color: var(--red-dark); font-size: 22px; font-weight: 900; letter-spacing: -.8px; }
+  .detail-offer .sub { margin-top: 2px; color: #8f7d6d; font-size: 9px; }
+  .detail-offer .divide { margin: 9px 0 8px; border-top: 1px dashed #e9b4a4; }
+  .detail-offer .rows { display: grid; gap: 3px; color: #6d5b4c; font-size: 9px; line-height: 1.5; }
+  .detail-offer .rows b { display: inline-block; width: 33px; color: #a18e7a; font-weight: 700; }
+  .detail-stamp {
+    position: absolute; right: 11px; top: 10px;
+    border: 1.5px solid #4f6b44; border-radius: 5px;
+    padding: 2px 5px; color: #4f6b44;
+    font-size: 8px; font-weight: 900; letter-spacing: .08em;
+    transform: rotate(7deg); opacity: .7;
+  }
+  .wanted-row { display: flex; gap: 7px; margin-top: 10px; }
+  .wanted-btn {
+    flex: 1; min-height: 36px; border-radius: 11px;
+    background: var(--red); color: #fff; font-size: 10.5px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    box-shadow: 0 3px 0 #c94738;
+  }
+  .wanted-btn svg { width: 14px; height: 14px; }
+  .ghost-btn {
+    flex: 1; min-height: 36px; border-radius: 11px;
+    border: 1px solid var(--line-deep); background: var(--paper);
+    color: #7a5a2a; font-size: 10.5px; font-weight: 750;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .ghost-btn svg { width: 14px; height: 14px; }
+  .vendor-card {
+    display: flex; align-items: center; gap: 9px;
+    margin-top: 10px; padding: 9px;
+    border: 1px solid var(--line); border-radius: 13px;
+    background: var(--paper);
+  }
+  .vendor-card img { width: 43px; height: 43px; border-radius: 10px; object-fit: cover; }
+  .vendor-card .who { min-width: 0; flex: 1; }
+  .vendor-card strong { display: block; font-size: 11px; font-weight: 850; }
+  .vendor-card span { display: block; margin-top: 2px; color: #9a8b80; font-size: 8.5px; }
+  .vendor-card .go {
+    flex: none; display: flex; align-items: center; gap: 3px;
+    color: var(--red-dark); font-size: 9px; font-weight: 800;
+  }
+  .vendor-card .go svg { width: 12px; height: 12px; }
+  .merchant-reply {
+    display: flex; gap: 8px; margin-top: 9px; padding: 9px 10px;
+    border-left: 3px solid var(--sage); border-radius: 0 10px 10px 0;
+    background: #f3f7ef;
+  }
+  .merchant-reply .avatar { width: 27px; height: 27px; }
+  .merchant-reply .txt { font-size: 9.5px; line-height: 1.6; color: #5f4f44; }
+  .merchant-reply b { display: block; color: var(--sage-deep); font-size: 9px; margin-bottom: 1px; }
+  .comments-head { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .comments-head strong { font-size: 11.5px; font-weight: 850; }
+  .comments-head .chips { margin-left: auto; display: flex; gap: 5px; }
+  .comments-head .chips span { padding: 2px 6px; border-radius: 999px; background: #f6ecdd; color: #8f7d6d; font-size: 8px; }
+  .comments-head .chips span.active { background: #ffe8e1; color: var(--red-dark); font-weight: 800; }
+  .comment { display: flex; gap: 8px; padding: 10px 0; border-bottom: 1px solid #f6ede3; }
+  .comment .avatar-text { width: 29px; height: 29px; font-size: 12px; }
+  .comment .main { min-width: 0; flex: 1; }
+  .comment .name { display: flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 800; }
+  .comment .name span { color: #b09a86; font-weight: 500; }
+  .comment .text { margin-top: 3px; color: #5f4f44; font-size: 9.8px; line-height: 1.65; }
+  .comment .photo { width: 62px; height: 62px; object-fit: cover; border-radius: 9px; margin-top: 5px; }
+  .comment .foot { display: flex; align-items: center; gap: 9px; margin-top: 5px; color: #a18e7a; font-size: 8px; }
+  .comment .foot .reply { color: var(--sage-deep); font-weight: 750; }
+  .comment .mini-reply {
+    margin-top: 5px; padding: 5px 7px; border-radius: 7px;
+    background: #f8f3ea; color: #6d5b4c; font-size: 8.5px; line-height: 1.5;
+  }
+  .comment .mini-reply b { color: var(--sage-deep); }
+  .community-footnote {
+    margin-top: 9px; padding: 7px 8px; border-radius: 8px;
+    background: #fff6df; color: #8a6b1f; font-size: 8px; line-height: 1.55;
+  }
+  .detail-fade {
+    position: absolute; left: 0; right: 0; bottom: 62px; z-index: 19;
+    height: 26px; pointer-events: none;
+    background: linear-gradient(to top, var(--cream), transparent);
+  }
+  .comment-bar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+    height: 62px; padding: 9px 15px 12px;
+    display: flex; align-items: center; gap: 7px;
+    background: #fffdf8f7; backdrop-filter: blur(14px);
+    border-top: 1px solid #f0e8dd;
+  }
+  .comment-input {
+    flex: 1; height: 34px; padding: 0 12px;
+    display: flex; align-items: center;
+    border: 1px solid #eadbc8; border-radius: 999px;
+    background: #fffaf2; color: #b09a86; font-size: 9.5px;
+  }
+  .comment-bar .round {
+    width: 33px; height: 33px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #f6ecdd; color: #8f7d6d;
+  }
+  .comment-bar .round.send { background: var(--red); color: #fff; }
+  .comment-bar .round svg { width: 15px; height: 15px; }
+
+  /* ---------------- composer ---------------- */
+  .compose-head {
+    flex: none; height: 44px; padding: 4px 17px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .compose-head .title { font-size: 12.5px; font-weight: 850; }
+  .compose-head .preview { color: var(--red-dark); font-size: 10px; font-weight: 800; }
+  .compose-scroll { flex: 1; min-height: 0; overflow: hidden; padding: 5px 17px 94px; }
+  .merchant-id {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 9px; border-radius: 12px;
+    background: #f8f3ea; border: 1px solid #efe4d6;
+  }
+  .merchant-id img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+  .merchant-id .who { flex: 1; min-width: 0; }
+  .merchant-id strong { display: flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 850; }
+  .merchant-id strong svg { width: 12px; height: 12px; color: var(--sage-deep); }
+  .merchant-id span { display: block; margin-top: 2px; color: #9a8b80; font-size: 8.5px; }
+  .merchant-id .role { flex: none; padding: 2px 6px; border-radius: 5px; background: #e9f0e4; color: #4f6b44; font-size: 7.5px; font-weight: 800; }
+  .type-seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    margin-top: 10px; padding: 3px;
+    border-radius: 11px; background: #f3e9dc;
+  }
+  .type-seg span {
+    height: 29px; display: grid; place-items: center;
+    border-radius: 8px; color: #8f7d6d; font-size: 9.5px; font-weight: 750;
+  }
+  .type-seg span.active { background: var(--paper); color: var(--ink); box-shadow: 0 2px 6px #71462d12; }
+  .cover-edit {
+    position: relative; margin-top: 10px;
+    height: 116px; border-radius: 13px; overflow: hidden;
+    background: #f6ecdd;
+  }
+  .cover-edit img { width: 100%; height: 100%; object-fit: cover; }
+  .cover-edit .change {
+    position: absolute; right: 7px; bottom: 7px;
+    padding: 4px 7px; border-radius: 6px;
+    background: #2f2521c9; color: #fff; font-size: 8px; font-weight: 700;
+    display: flex; align-items: center; gap: 3px;
+  }
+  .cover-edit .change svg { width: 10px; height: 10px; }
+  .field { margin-top: 10px; }
+  .field > label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .field > label span { font-size: 9px; color: #8f7d6d; font-weight: 750; letter-spacing: .03em; }
+  .field > label em { font-family: var(--mono); font-size: 8px; color: #b09a86; font-style: normal; }
+  .mock-input, .mock-textarea {
+    width: 100%; border: 1px solid #eadbc8; border-radius: 10px;
+    background: var(--paper); color: var(--ink);
+    padding: 8px 10px; font-size: 10px; line-height: 1.6;
+  }
+  .mock-textarea { min-height: 50px; color: #5f4f44; }
+  .mock-input b { font-weight: 800; }
+  .offer-form {
+    margin-top: 10px; padding: 10px;
+    border: 1px dashed #e9b4a4; border-radius: 12px;
+    background: #fff7f1;
+  }
+  .offer-form .form-title { display: flex; align-items: center; justify-content: space-between; }
+  .offer-form .form-title b { font-size: 10px; font-weight: 850; color: var(--red-dark); }
+  .offer-form .form-title span { font-size: 7.5px; color: #b09a86; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 7px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .form-grid .mini-label { display: block; margin-bottom: 3px; color: #9a8b80; font-size: 7.5px; }
+  .form-grid .mini-input { padding: 6px 8px; border: 1px solid #efd8c9; border-radius: 7px; background: #fffdf8; color: #5f4f44; font-size: 9px; }
+  .link-card {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 9px; padding: 8px 9px;
+    border: 1px solid var(--line); border-radius: 11px;
+    background: var(--paper);
+  }
+  .link-card .pin { width: 27px; height: 27px; border-radius: 8px; display: grid; place-items: center; background: #fff0e7; color: var(--red-dark); }
+  .link-card .pin svg { width: 13px; height: 13px; }
+  .link-card .who { flex: 1; }
+  .link-card b { display: block; font-size: 9.5px; }
+  .link-card span { display: block; margin-top: 1px; color: #9a8b80; font-size: 8px; }
+  .link-card .change { color: var(--red-dark); font-size: 8.5px; font-weight: 800; }
+  .checklist { margin-top: 10px; display: grid; gap: 5px; }
+  .checklist label { display: flex; gap: 6px; align-items: flex-start; color: #6d5b4c; font-size: 8.5px; line-height: 1.5; }
+  .checkbox {
+    flex: none; width: 12px; height: 12px; margin-top: 1px;
+    border-radius: 3px; background: var(--sage-deep); color: #fff;
+    display: grid; place-items: center;
+  }
+  .checkbox svg { width: 8px; height: 8px; }
+  .compose-submit {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+    padding: 9px 15px 13px;
+    background: #fffdf8f7; backdrop-filter: blur(14px);
+    border-top: 1px solid #f0e8dd;
+  }
+  .compose-submit button {
+    width: 100%; height: 38px; border-radius: 11px;
+    background: var(--red); color: #fff; font-size: 11px; font-weight: 850;
+    box-shadow: 0 3px 0 #c94738;
+  }
+  .compose-submit p { margin-top: 5px; text-align: center; color: #a18e7a; font-size: 7.5px; }
+
+  /* ---------------- side spec ---------------- */
+  .spec-column { display: grid; gap: 13px; padding-top: 26px; }
+  .spec-card {
+    padding: 15px 15px 14px;
+    border: 1px solid var(--line-deep); border-radius: 16px;
+    background: #fffaf2;
+  }
+  .spec-card.accent { background: #2f2521; border-color: #2f2521; color: #fff; }
+  .spec-card .mono { font-size: 8px; letter-spacing: .13em; color: #a18e7a; }
+  .spec-card.accent .mono { color: #d7b9a5; }
+  .spec-card h3 { margin: 6px 0 6px; font-size: 14px; line-height: 1.4; letter-spacing: -.2px; }
+  .spec-card p { color: #6d5b4c; font-size: 10px; line-height: 1.7; }
+  .spec-card.accent p { color: #e3d4c7; }
+  .spec-card ul { display: grid; gap: 7px; margin-top: 8px; }
+  .spec-card li { display: flex; gap: 7px; color: #6d5b4c; font-size: 9.5px; line-height: 1.55; }
+  .spec-card li b { color: var(--ink); }
+  .spec-card li::before { content: ""; flex: none; width: 4px; height: 4px; margin-top: 6px; border-radius: 50%; background: var(--red); }
+  .spec-card.accent li { color: #e3d4c7; }
+  .spec-card.accent li b { color: #fff; }
+  .spec-card.accent li::before { background: var(--yellow); }
+  .ratio {
+    display: flex; align-items: center; gap: 8px; margin-top: 10px;
+  }
+  .ratio-bar { flex: 1; height: 8px; border-radius: 999px; overflow: hidden; background: #f1e2d2; display: flex; }
+  .ratio-bar i:first-child { width: 28%; background: var(--red); }
+  .ratio-bar i:last-child { width: 72%; background: var(--sage); }
+  .ratio span { font-family: var(--mono); font-size: 8px; color: #8f7d6d; }
+
+  /* ---------------- admin ---------------- */
+  .admin-section { margin-top: 62px; }
+  .browser {
+    border: 1px solid var(--line-deep); border-radius: 20px;
+    overflow: hidden; background: var(--paper);
+    box-shadow: 0 30px 58px #3e27191c;
+  }
+  .browser-chrome {
+    height: 42px; padding: 0 15px;
+    display: flex; align-items: center; gap: 9px;
+    background: #f4e9dc; border-bottom: 1px solid var(--line-deep);
+  }
+  .dots { display: flex; gap: 4px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: #d9c7b3; }
+  .dots i:first-child { background: #e99a8f; }
+  .dots i:nth-child(2) { background: #e8c46c; }
+  .dots i:nth-child(3) { background: #a9bd93; }
+  .url {
+    margin-left: 7px; width: min(410px, 44%);
+    padding: 4px 10px; border-radius: 6px;
+    background: #fffaf2; border: 1px solid #e8d8c6;
+    color: #9a8b80; font-family: var(--mono); font-size: 8.5px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .url svg { width: 10px; height: 10px; color: var(--sage-deep); }
+  .admin-app { display: grid; grid-template-columns: 202px 1fr; height: 738px; }
+  .sidebar {
+    background: var(--cocoa); color: #d8c8b8;
+    padding: 17px 12px 13px; display: flex; flex-direction: column;
+  }
+  .sidebar .brand { display: flex; align-items: center; gap: 8px; padding: 0 7px 16px; }
+  .sidebar .logo {
+    width: 27px; height: 27px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--red); color: #fff; font-size: 13px; font-weight: 900;
+    box-shadow: 0 2px 0 #c94738;
+  }
+  .sidebar .brand strong { display: block; color: #fff; font-size: 10.5px; letter-spacing: .02em; }
+  .sidebar .brand span { display: block; margin-top: 1px; color: #a99280; font-size: 7.5px; }
+  .side-nav { display: grid; gap: 2px; }
+  .side-nav a {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 9px; border-radius: 7px;
+    color: #cdbcae; text-decoration: none; font-size: 9.5px;
+  }
+  .side-nav a svg { width: 13px; height: 13px; opacity: .85; }
+  .side-nav a.active { background: var(--red); color: #fff; font-weight: 800; }
+  .side-nav a .count {
+    margin-left: auto; min-width: 16px; height: 15px; padding: 0 4px;
+    border-radius: 999px; background: #ffffff20; color: #fff;
+    display: grid; place-items: center; font-family: var(--mono); font-size: 7px;
+  }
+  .side-nav a.active .count { background: #ffffff2e; }
+  .side-foot { margin-top: auto; padding: 10px 8px 0; border-top: 1px solid #ffffff12; }
+  .side-foot p { color: #9b8575; font-size: 8px; line-height: 1.6; }
+  .side-foot b { color: #d7c4b5; }
+  .admin-main { background: #fbf5ec; padding: 17px 20px 15px; min-width: 0; display: flex; flex-direction: column; }
+  .admin-top { display: flex; align-items: center; justify-content: space-between; }
+  .admin-top h1 { font-size: 18px; font-weight: 900; letter-spacing: -.5px; }
+  .admin-top .sub { margin-top: 3px; color: #9a8b80; font-size: 8.5px; }
+  .admin-tools { display: flex; align-items: center; gap: 8px; }
+  .admin-search {
+    width: 155px; height: 27px; padding: 0 9px;
+    border: 1px solid #e5d5c2; border-radius: 7px; background: #fffaf2;
+    display: flex; align-items: center; gap: 5px; color: #a18e7a; font-size: 8px;
+  }
+  .admin-search svg { width: 11px; height: 11px; }
+  .admin-user { display: flex; align-items: center; gap: 5px; font-size: 8.5px; font-weight: 750; }
+  .admin-user .avatar-text { width: 25px; height: 25px; font-size: 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .kpi {
+    padding: 9px 10px; border: 1px solid #ecdfd0; border-radius: 10px;
+    background: var(--paper);
+  }
+  .kpi span { display: block; color: #9a8b80; font-size: 7.5px; }
+  .kpi strong { display: inline-block; margin-top: 3px; font-size: 19px; font-weight: 900; letter-spacing: -.6px; }
+  .kpi small { margin-left: 3px; color: #9a8b80; font-size: 7px; }
+  .kpi.warn strong { color: var(--red-dark); }
+  .admin-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px 1fr; gap: 10px; margin-top: 11px; }
+  .queue-panel, .review-panel {
+    min-height: 0; border: 1px solid #ecdfd0; border-radius: 12px;
+    background: var(--paper); overflow: hidden;
+  }
+  .queue-panel { display: flex; flex-direction: column; }
+  .panel-head { padding: 9px 11px 8px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1e7db; }
+  .panel-head strong { font-size: 9.5px; font-weight: 850; }
+  .panel-head span { color: #a18e7a; font-family: var(--mono); font-size: 7.5px; }
+  .queue-filters { display: flex; gap: 4px; padding: 7px 9px; border-bottom: 1px solid #f6ede3; flex-wrap: wrap; }
+  .queue-filters span { padding: 3px 6px; border-radius: 999px; background: #f6ecdd; color: #8f7d6d; font-size: 7.5px; }
+  .queue-filters span.active { background: #ffe8e1; color: var(--red-dark); font-weight: 800; }
+  .queue-list { flex: 1; overflow: hidden; padding: 0 6px 6px; }
+  .queue-item {
+    padding: 9px 7px; border-bottom: 1px solid #f6ede3;
+    display: flex; gap: 7px; position: relative;
+  }
+  .queue-item.active { background: #fff6ef; }
+  .queue-item.active::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px; border-radius: 2px; background: var(--red); }
+  .queue-item img { width: 38px; height: 38px; border-radius: 7px; object-fit: cover; flex: none; }
+  .queue-item .q-text { width: 38px; height: 38px; border-radius: 7px; display: grid; place-items: center; background: #eef3ea; color: #4f6b44; font-size: 14px; font-weight: 850; flex: none; }
+  .queue-item .q-text.butter { background: #fff2cf; color: #8a6515; }
+  .queue-item .q-text.berry { background: #ffe8e1; color: #c94738; }
+  .queue-item .q-main { min-width: 0; flex: 1; }
+  .queue-item strong { display: block; font-size: 8.5px; font-weight: 850; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .queue-item p { margin-top: 2px; color: #7a6a60; font-size: 7.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .queue-item .q-meta { display: flex; align-items: center; gap: 4px; margin-top: 3px; color: #a18e7a; font-size: 7px; }
+  .q-flag { padding: 1px 4px; border-radius: 3px; background: #fff0e7; color: #c54935; font-size: 6.5px; font-weight: 750; }
+  .q-flag.sage { background: #e9f0e4; color: #4f6b44; }
+  .review-panel { display: flex; flex-direction: column; align-self: start; }
+  .review-head { padding: 9px 12px; display: flex; align-items: center; gap: 7px; border-bottom: 1px solid #f1e7db; }
+  .review-head .kind { padding: 2px 6px; border-radius: 4px; background: #ffe8e1; color: var(--red-dark); font-size: 7px; font-weight: 800; }
+  .review-head strong { font-size: 10px; font-weight: 850; }
+  .review-head .id { margin-left: auto; color: #a18e7a; font-family: var(--mono); font-size: 7.5px; }
+  .review-scroll { flex: 1; min-height: 0; overflow: hidden; padding: 9px 12px; display: grid; grid-template-columns: 1.02fr .98fr; gap: 10px; }
+  .review-card { border: 1px solid #f0e4d6; border-radius: 9px; padding: 9px; background: #fffcf7; }
+  .review-merchant { display: flex; align-items: center; gap: 7px; }
+  .review-merchant img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+  .review-merchant strong { display: flex; align-items: center; gap: 4px; font-size: 9px; }
+  .review-merchant strong svg { width: 11px; height: 11px; color: var(--sage-deep); }
+  .review-merchant span { display: block; margin-top: 2px; color: #9a8b80; font-size: 7px; }
+  .review-title { margin-top: 7px; font-size: 12.5px; line-height: 1.4; font-weight: 850; }
+  .review-img { width: 100%; height: 105px; object-fit: cover; border-radius: 7px; margin-top: 6px; }
+  .review-fields { display: grid; gap: 3px; margin-top: 6px; padding: 7px; border-radius: 6px; background: #fff6ef; border: 1px dashed #edc9bb; }
+  .review-fields div { display: flex; justify-content: space-between; gap: 6px; color: #7a6a60; font-size: 7.5px; }
+  .review-fields b { color: var(--ink); font-weight: 750; }
+  .risk-box { margin-top: 7px; padding: 8px; border-radius: 8px; background: #fff8e8; border: 1px solid #f3e1b6; }
+  .risk-box h4 { display: flex; align-items: center; gap: 4px; color: #8a6b1f; font-size: 8px; font-weight: 850; }
+  .risk-box h4 svg { width: 11px; height: 11px; }
+  .risk-box .flags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+  .risk-box .flags span { padding: 2px 5px; border-radius: 3px; background: #fff0d1; color: #8a6b1f; font-size: 6.5px; }
+  .risk-box .flags span.ok { background: #e9f0e4; color: #4f6b44; }
+  .price-ref, .history-list {
+    margin-top: 7px; padding: 8px;
+    border: 1px solid #f0e4d6; border-radius: 8px;
+    background: #fffdf8;
+  }
+  .price-ref h4, .history-list h4 { font-size: 8px; color: #8f7d6d; font-weight: 850; }
+  .price-ref .row {
+    display: flex; justify-content: space-between; gap: 6px;
+    margin-top: 4px; padding-top: 3px;
+    border-top: 1px dashed #f3e8dc;
+    color: #6d5b4c; font-size: 7.5px;
+  }
+  .price-ref .row b { color: var(--ink); font-weight: 750; }
+  .price-ref p { margin-top: 5px; color: #a18e7a; font-size: 7px; line-height: 1.5; }
+  .history-list .row { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; color: #6d5b4c; font-size: 7.5px; }
+  .history-list .row span { flex: none; width: 38px; color: #a18e7a; font-family: var(--mono); font-size: 6.8px; }
+  .history-list .row b { font-weight: 700; color: var(--ink); }
+  .history-list .row i { margin-left: auto; font-style: normal; color: #4f6b44; font-size: 6.8px; }
+  .health-card {
+    margin-top: 7px; padding: 8px;
+    border: 1px solid #f0e4d6; border-radius: 8px;
+    background: #fffdf8;
+  }
+  .health-card .head { display: flex; align-items: center; justify-content: space-between; }
+  .health-card h4 { font-size: 8px; color: #8f7d6d; font-weight: 850; }
+  .health-card .head span { color: #4f6b44; font-size: 6.8px; font-weight: 750; }
+  .spark-wrap { margin-top: 6px; }
+  .spark { width: 100%; height: 40px; display: block; overflow: visible; }
+  .spark-fill { fill: #87a98b18; }
+  .spark-line { fill: none; stroke: #87a98b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .spark circle { fill: var(--red); stroke: #fff; stroke-width: 1.5; }
+  .spark-labels { display: flex; justify-content: space-between; margin-top: 2px; color: #b09a86; font-size: 6px; }
+  .health-foot { display: flex; justify-content: space-between; gap: 4px; margin-top: 5px; color: #9a8b80; font-size: 6.5px; }
+  .check-panel { margin-top: 7px; }
+  .check-panel h4 { font-size: 8px; color: #8f7d6d; font-weight: 800; }
+  .check-panel label { display: flex; gap: 5px; align-items: flex-start; margin-top: 4px; color: #5f4f44; font-size: 7.5px; line-height: 1.5; }
+  .check-panel .checkbox { width: 10px; height: 10px; margin-top: 0; }
+  .check-panel .checkbox svg { width: 7px; height: 7px; }
+  .review-note { margin-top: 7px; }
+  .review-note label { display: block; color: #8f7d6d; font-size: 7.5px; margin-bottom: 3px; }
+  .review-note .note { height: 34px; padding: 6px 7px; border: 1px solid #eadbc8; border-radius: 6px; background: #fffdf8; color: #b09a86; font-size: 7.5px; line-height: 1.4; }
+  .review-actions { display: flex; gap: 5px; margin-top: 8px; }
+  .review-actions button { height: 27px; border-radius: 6px; padding: 0 9px; font-size: 7.5px; font-weight: 800; }
+  .btn-primary { background: var(--red); color: #fff; box-shadow: 0 2px 0 #c94738; flex: 1.2; }
+  .btn-secondary { background: #f6ecdd; color: #7a5a2a; flex: 1; }
+  .btn-ghost { background: transparent; border: 1px solid #e5d5c2; color: #8f7d6d; }
+  .btn-danger { background: #fff0e7; color: #c54935; }
+  .audit-note { margin-top: 7px; display: flex; align-items: flex-start; gap: 4px; color: #a18e7a; font-size: 6.8px; line-height: 1.5; }
+  .audit-note svg { width: 9px; height: 9px; color: var(--sage-deep); margin-top: 1px; }
+
+  /* ---------------- governance ---------------- */
+  .governance { margin-top: 62px; }
+  .governance-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 20px; align-items: start; }
+  .gate-list { display: grid; gap: 9px; }
+  .gate {
+    display: grid; grid-template-columns: 31px 1fr auto; gap: 11px; align-items: start;
+    padding: 14px 16px; border: 1px solid var(--line-deep); border-radius: 16px;
+    background: var(--paper);
+  }
+  .gate .num {
+    width: 31px; height: 31px; border-radius: 9px;
+    display: grid; place-items: center;
+    background: #fff0e7; color: var(--red-dark);
+    font-family: var(--mono); font-size: 10px; font-weight: 800;
+  }
+  .gate h3 { font-size: 13px; letter-spacing: -.1px; }
+  .gate p { margin-top: 4px; color: var(--soft); font-size: 10px; line-height: 1.7; }
+  .gate .tag {
+    flex: none; padding: 3px 7px; border-radius: 999px;
+    background: #e9f0e4; color: #4f6b44; font-size: 8px; font-weight: 800; white-space: nowrap;
+  }
+  .governance-side { display: grid; gap: 12px; }
+  .gov-card { padding: 16px; border: 1px solid var(--line-deep); border-radius: 16px; background: #fffaf2; }
+  .gov-card h3 { font-size: 13px; }
+  .gov-card > p { margin-top: 5px; color: var(--soft); font-size: 10px; line-height: 1.7; }
+  .penalty { display: flex; align-items: center; gap: 5px; margin-top: 10px; flex-wrap: wrap; }
+  .penalty span { padding: 4px 7px; border-radius: 5px; background: #f6ecdd; color: #7a5a2a; font-size: 8px; font-weight: 700; }
+  .penalty i { color: #cbb9a8; font-style: normal; font-size: 9px; }
+  .penalty span:last-child { background: #fff0e7; color: #b5513c; }
+  .role-table { width: 100%; border-collapse: collapse; margin-top: 9px; font-size: 8.5px; }
+  .role-table th, .role-table td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #f0e4d6; }
+  .role-table th { color: #a18e7a; font-weight: 700; font-size: 7.5px; }
+  .role-table td { color: #5f4f44; }
+  .role-table td:first-child { font-weight: 750; color: var(--ink); }
+  .role-table .yes { color: var(--sage-deep); font-weight: 800; }
+  .role-table .no { color: #cbb9a8; }
+  .gov-note { display: flex; gap: 8px; align-items: flex-start; padding: 12px 14px; border-radius: 13px; background: #2f2521; color: #e3d4c7; }
+  .gov-note svg { width: 16px; height: 16px; color: var(--yellow); flex: none; margin-top: 1px; }
+  .gov-note p { font-size: 9.5px; line-height: 1.7; }
+  .gov-note b { color: #fff; }
+
+  /* ---------------- roadmap ---------------- */
+  .roadmap {
+    margin-top: 58px; padding-top: 30px;
+    border-top: 1px solid #d9c7b3;
+    display: grid; grid-template-columns: .82fr 1.18fr; gap: 36px;
+  }
+  .roadmap h2 { font-size: 25px; letter-spacing: -.8px; }
+  .roadmap p { margin-top: 9px; color: var(--soft); font-size: 11.5px; line-height: 1.8; }
+  .decisions { display: grid; gap: 8px; margin-top: 16px; }
+  .decision { display: flex; gap: 9px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--line-deep); border-radius: 10px; background: #fffaf2; }
+  .decision .mono { flex: none; font-size: 8px; color: #a18e7a; margin-top: 2px; }
+  .decision b { display: block; font-size: 10.5px; }
+  .decision span { display: block; margin-top: 2px; color: var(--soft); font-size: 9px; line-height: 1.55; }
+  .phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; align-self: start; padding-top: 24px; }
+  .phase { padding: 13px; border: 1px solid var(--line-deep); border-radius: 13px; background: var(--paper); }
+  .phase .mono { font-size: 8px; color: #a18e7a; }
+  .phase h3 { margin-top: 5px; font-size: 12px; }
+  .phase p { margin-top: 5px; font-size: 9px; line-height: 1.65; color: var(--soft); }
+  .phase.active { background: #2f2521; border-color: #2f2521; color: #fff; transform: translateY(-5px); }
+  .phase.active .mono { color: #d7b9a5; }
+  .phase.active p { color: #d9c8bb; }
+  .board-foot {
+    margin-top: 38px; padding-top: 16px; border-top: 1px solid #d9c7b3;
+    display: flex; justify-content: space-between; gap: 20px;
+    color: #a18e7a; font-size: 9px; line-height: 1.6;
+  }
+  .board-foot b { color: #7a6a60; }
+
+  @media (max-width: 1480px) {
+    .board { padding: 38px 28px 70px; }
+    .screens-grid { grid-template-columns: 370px 370px 370px 250px; gap: 20px; }
+    .phone { width: 370px; height: 910px; }
+    .spec-column { padding-top: 24px; }
+  }
+  @media (max-width: 1280px) {
+    .hero { grid-template-columns: 1fr; gap: 28px; }
+    .brief-card { max-width: 720px; transform: none; }
+    .screens-grid { grid-template-columns: 380px 380px; justify-content: center; }
+    .spec-column { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); padding-top: 0; }
+    .governance-grid, .roadmap { grid-template-columns: 1fr; }
+    .admin-app { grid-template-columns: 180px 1fr; }
+  }
+  @media (max-width: 860px) {
+    .board { padding: 26px 16px 48px; }
+    .hero h1 { font-size: 44px; letter-spacing: -2.4px; }
+    .screens-grid { grid-template-columns: 1fr; justify-items: center; }
+    .phone { width: min(380px, calc(100vw - 32px)); height: 900px; }
+    .spec-column { grid-template-columns: 1fr; width: 100%; }
+    .section-head { display: block; }
+    .section-head p { margin-top: 8px; }
+    .admin-app { grid-template-columns: 1fr; height: auto; }
+    .sidebar { display: none; }
+    .admin-body { grid-template-columns: 1fr; }
+    .review-scroll { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .phases { grid-template-columns: 1fr; }
+    .board-foot { display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="board">
+
+  <header class="hero">
+    <div>
+      <div class="brand-row">
+        <span class="brand-mark">饭</span>
+        <span class="brand-name">饭搭子社区</span>
+        <span class="version mono">DESIGN v0.1</span>
+      </div>
+      <h1>吃过的同学，<br /><em>替你探过路。</em></h1>
+      <p class="lede">
+        商家把优惠说清楚，同学把真实体验留下来。可评论、可建议、可晒图，也有人管。
+        这不是一面广告墙，是学校门口那块<b>大家都愿意看一眼的公告栏</b>。
+      </p>
+      <div class="hero-tags">
+        <span>真店真人</span>
+        <span>说清优惠</span>
+        <span>建议有回声</span>
+        <span>处理可申诉</span>
+      </div>
+    </div>
+
+    <aside class="brief-card">
+      <div class="mono">DESIGN BRIEF / 01</div>
+      <h2>让“宣传”和“建议”待在同一个屋檐下</h2>
+      <div class="palette">
+        <div class="swatch"><i style="background:#fff9f2"></i><span>#FFF9F2</span></div>
+        <div class="swatch"><i style="background:#f05a4a"></i><span>#F05A4A</span></div>
+        <div class="swatch"><i style="background:#ffd76a"></i><span>#FFD76A</span></div>
+        <div class="swatch"><i style="background:#87a98b"></i><span>#87A98B</span></div>
+        <div class="swatch"><i style="background:#3a2b29"></i><span>#3A2B29</span></div>
+      </div>
+      <ul class="brief-list">
+        <li><span class="dot">真</span><div><b>先有用，再有氛围</b>优惠必须有价格、有效期、使用条件；体验必须有具体细节。</div></li>
+        <li><span class="dot">界</span><div><b>商家和同学，权力不对等</b>商家能回复、能举报，但不能删除负面评价。</div></li>
+        <li><span class="dot">回</span><div><b>建议要有下文</b>“已回应 / 已采纳”是可追踪的状态，不是一句谢谢。</div></li>
+      </ul>
+    </aside>
+  </header>
+
+  <div class="section-head">
+    <div>
+      <div class="kicker">01 / EXPERIENCE</div>
+      <h2>先看人，再选饭</h2>
+    </div>
+    <p>推荐流里，商家内容不超过 30%；每条优惠都能直接落到店铺、位置和导航。同学的内容保留“个人体验”的边界，不冒充平台结论。</p>
+  </div>
+
+  <section class="screens-grid" aria-label="社区核心界面">
+
+    <!-- 01 feed -->
+    <article class="screen-block">
+      <div class="screen-label"><span class="mono">01</span> 发现 · 推荐流</div>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="status">
+            <span class="time mono">21:08</span>
+            <span class="island"></span>
+            <span class="status-icons">
+              <span class="signal"><i></i><i></i><i></i><i></i></span>
+              <span class="wifi"><svg viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.8 5.8 0 0 1 7.6 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg></span>
+              <span class="battery"></span>
+            </span>
+          </div>
+
+          <div class="app-head">
+            <div class="campus-pill">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              郑州科技学院 · 小摊街
+              <svg class="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            <div class="head-actions">
+              <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+              <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span>
+            </div>
+          </div>
+
+          <div class="community-title">
+            <div>
+              <h2>饭搭子</h2>
+              <p>吃过的同学，替你探过路</p>
+            </div>
+            <span class="post-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              发帖
+            </span>
+          </div>
+
+          <nav class="feed-tabs">
+            <button class="active">推荐</button>
+            <button>商家动态</button>
+            <button>同学说</button>
+            <button>关注</button>
+          </nav>
+
+          <div class="community-note">
+            <span><b>本周 3 条建议被采纳</b> · 2 家新摊入驻</span>
+            <span>社区公约 →</span>
+          </div>
+
+          <div class="feed">
+            <!-- merchant offer -->
+            <article class="post-card">
+              <div class="post-head">
+                <img class="avatar" src="../../public/images/vendors/stall-13.jpg" alt="" />
+                <div class="post-who">
+                  <div class="post-name">
+                    爆浆芝士猪排
+                    <span class="seal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>
+                  </div>
+                  <div class="post-meta">认证商家 <i></i> 小摊街 · 第12摊 <i></i> 步行 3 分钟</div>
+                </div>
+                <span class="type-pill offer">限时优惠</span>
+              </div>
+              <h3 class="post-title">今晚 20:00 后，第二份半价</h3>
+              <p class="post-text">现点现炸，马苏里拉芝士给足。每天限 30 份，卖完收摊。</p>
+              <div class="offer-strip">
+                <div class="offer-top">
+                  <span class="offer-price">¥10 / 份 <small>原价 ¥15</small></span>
+                  <span class="offer-time">今晚 20:00–23:00</span>
+                </div>
+                <div class="offer-rows"><span>到店出示本帖</span><span>每天限 30 份</span><span>不与其他优惠同享</span></div>
+                <span class="offer-stamp">平台已审核</span>
+              </div>
+              <div class="vendor-line">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <strong>小摊街东侧</strong> · 自南向北第 12 摊
+                <span class="nav-chip">导航
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 19-9-9 19-2-8Z"/></svg>
+                </span>
+              </div>
+              <div class="post-foot">
+                <span class="action strong"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg> 想吃 86</span>
+                <span class="action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg> 评论 12</span>
+                <span class="spacer"></span>
+                <span class="audited">商家发布 · 已审核</span>
+              </div>
+            </article>
+
+            <!-- user review -->
+            <article class="post-card user">
+              <div class="post-head">
+                <span class="avatar-text sage">饺</span>
+                <div class="post-who">
+                  <div class="post-name">饺饺者 <span class="type-pill review" style="margin-left:4px">同学晒图</span></div>
+                  <div class="post-meta">zzist · 大二 <i></i> 2 小时前 <i></i> 小摊街</div>
+                </div>
+              </div>
+              <p class="post-text" style="margin-top:9px">薄皮蒸饺真的能看见整只虾。建议趁热吃，凉了皮会硬；虾仁和韭菜都值得点。</p>
+              <div class="photo-grid">
+                <img src="../../public/images/dumplings.jpg" alt="蒸饺" />
+                <img src="../../public/images/vendors/stall-11.jpg" alt="潮汕薄皮蒸饺摊" />
+              </div>
+              <div class="mini-tags"><span>虾仁蒸饺 ¥10/份</span><span>等了 8 分钟</span><span>会再来</span></div>
+              <div class="post-foot">
+                <span class="action strong"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg> 有用 42</span>
+                <span class="action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/></svg> 评论 9</span>
+                <span class="spacer"></span>
+                <span class="audited">个人体验</span>
+              </div>
+              <div class="reply-preview"><b>老板回复</b> 谢谢真实反馈，蒸饺都是现包现蒸。</div>
+            </article>
+
+            <!-- suggestion -->
+            <article class="post-card suggestion">
+              <div class="post-head">
+                <span class="avatar-text butter">半</span>
+                <div class="post-who">
+                  <div class="post-name">半份党 <span class="type-pill suggestion" style="margin-left:4px">给商家提建议</span></div>
+                  <div class="post-meta">zzist · 大三 <i></i> 昨天 <i></i> 校园食堂</div>
+                </div>
+              </div>
+              <p class="post-text" style="margin-top:9px">食堂一层 06 号窗口，面量对女生有点大，能不能出半份？</p>
+              <span class="adopted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg> 已采纳 · 本周三上线</span>
+              <div class="reply-preview"><b>窗口回复</b> 可以，半份按 70% 价格，周三开始。</div>
+            </article>
+          </div>
+
+          <div class="feed-fade"></div>
+          <nav class="bottom-nav">
+            <span class="nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></svg>
+              <span>一起吃</span>
+            </span>
+            <span class="nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a4 4 0 0 0-4-4H2Z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a4 4 0 0 1 4-4h6Z"/></svg>
+              <span>美食图鉴</span>
+            </span>
+            <span class="nav-item active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8 10h8M8 14h5"/></svg>
+              <span>饭搭子</span>
+            </span>
+            <span class="nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+              <span>我的收藏</span>
+            </span>
+          </nav>
+        </div>
+      </div>
+      <p class="screen-caption">商家优惠有“认证 / 已审核”标识；同学内容明确写“个人体验”，并保留商家回复的痕迹。</p>
+    </article>
+
+    <!-- 02 detail -->
+    <article class="screen-block">
+      <div class="screen-label"><span class="mono">02</span> 帖子详情 · 建议闭环</div>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="status">
+            <span class="time mono">21:12</span>
+            <span class="island"></span>
+            <span class="status-icons">
+              <span class="signal"><i></i><i></i><i></i><i></i></span>
+              <span class="wifi"><svg viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.8 5.8 0 0 1 7.6 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg></span>
+              <span class="battery"></span>
+            </span>
+          </div>
+
+          <div class="detail-head">
+            <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>
+            <span class="title">帖子详情</span>
+            <span class="side"><span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></span>
+          </div>
+
+          <div class="detail-scroll">
+            <div class="detail-author">
+              <img class="avatar" src="../../public/images/vendors/stall-13.jpg" alt="" />
+              <div>
+                <div class="name">爆浆芝士猪排
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg>
+                </div>
+                <div class="meta">认证商家 · 小摊街第12摊 · 21:02 发布</div>
+              </div>
+              <button class="detail-follow">关注</button>
+            </div>
+
+            <h1 class="detail-title">今晚 20:00 后，第二份半价</h1>
+            <p class="detail-body">现点现炸，马苏里拉芝士给足。每天限 30 份，卖完收摊。建议两个人一起，趁热吃。</p>
+            <img class="detail-photo" src="../../public/images/vendors/stall-13.jpg" alt="爆浆芝士猪排摊位" />
+
+            <div class="detail-offer">
+              <span class="detail-stamp">已审核</span>
+              <div class="big">第二份半价</div>
+              <div class="sub">芝士猪排 ¥10/份 · 原价 ¥15/份</div>
+              <div class="divide"></div>
+              <div class="rows">
+                <div><b>时间</b> 今晚 20:00–23:00</div>
+                <div><b>限量</b> 每天 30 份，卖完收摊</div>
+                <div><b>用法</b> 到店出示本帖，不与其他优惠同享</div>
+              </div>
+            </div>
+
+            <div class="wanted-row">
+              <button class="wanted-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg> 想吃 · 收藏本帖</button>
+              <button class="ghost-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"/></svg> 分享</button>
+            </div>
+
+            <div class="vendor-card">
+              <img src="../../public/images/vendors/stall-13.jpg" alt="" />
+              <div class="who">
+                <strong>爆浆芝士猪排</strong>
+                <span>小摊街东侧 · 第12摊 · 步行 3 分钟</span>
+              </div>
+              <span class="go">导航
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 19-9-9 19-2-8Z"/></svg>
+              </span>
+            </div>
+
+            <div class="merchant-reply">
+              <img class="avatar" src="../../public/images/vendors/stall-13.jpg" alt="" />
+              <div class="txt"><b>商家回复</b>谢谢大家，今晚备了 40 份，卖完收摊。芝士一定要趁热吃。</div>
+            </div>
+
+            <div class="comments-head">
+              <strong>同学反馈 12</strong>
+              <div class="chips"><span class="active">最新</span><span>最有帮助</span><span>带图</span></div>
+            </div>
+
+            <div class="comment">
+              <span class="avatar-text butter">芝</span>
+              <div class="main">
+                <div class="name">芝士就是力量 <span>· 12 分钟前</span></div>
+                <p class="text">刚吃完，真的会拉丝。建议让老板多炸 30 秒，外壳更脆，芝士也不会流得到处都是。</p>
+                <img class="photo" src="../../public/images/chicken.jpg" alt="炸物" />
+                <div class="foot"><span>有用 18</span><span class="reply">回复</span><span>举报</span></div>
+                <div class="mini-reply"><b>老板回复：</b>收到，今晚就试。</div>
+              </div>
+            </div>
+
+            <div class="comment">
+              <span class="avatar-text sage">柠</span>
+              <div class="main">
+                <div class="name">柠檬不酸 <span>· 28 分钟前</span></div>
+                <p class="text">建议出一个小份，一个人吃两份有点撑。</p>
+                <div class="foot"><span>有用 9</span><span class="reply">商家已回应</span><span>举报</span></div>
+              </div>
+            </div>
+
+            <div class="community-footnote">优惠由商家提供，平台已核验发布者身份与价格字段。若现场价格不符，点右上角“举报 · 虚假优惠”，我们优先处理。</div>
+          </div>
+
+          <div class="detail-fade"></div>
+          <div class="comment-bar">
+            <span class="comment-input">说点真实的…</span>
+            <span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3"/></svg></span>
+            <span class="round send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <p class="screen-caption">优惠信息结构化到“价格 / 时间 / 限量 / 用法”；同学建议可被商家标记“已回应 / 已采纳”，形成可追踪的闭环。</p>
+    </article>
+
+    <!-- 03 composer -->
+    <article class="screen-block">
+      <div class="screen-label"><span class="mono">03</span> 商家发布 · 结构化优惠</div>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="status">
+            <span class="time mono">21:18</span>
+            <span class="island"></span>
+            <span class="status-icons">
+              <span class="signal"><i></i><i></i><i></i><i></i></span>
+              <span class="wifi"><svg viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.8 5.8 0 0 1 7.6 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg></span>
+              <span class="battery"></span>
+            </span>
+          </div>
+
+          <div class="compose-head">
+            <span class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
+            <span class="title">发布动态</span>
+            <span class="preview">预览</span>
+          </div>
+
+          <div class="compose-scroll">
+            <div class="merchant-id">
+              <img src="../../public/images/vendors/stall-13.jpg" alt="" />
+              <div class="who">
+                <strong>爆浆芝士猪排
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg>
+                </strong>
+                <span>小摊街第12摊 · 以商家身份发布</span>
+              </div>
+              <span class="role">认证商家</span>
+            </div>
+
+            <div class="type-seg">
+              <span class="active">优惠活动</span>
+              <span>新品上架</span>
+              <span>店铺日常</span>
+            </div>
+
+            <div class="cover-edit">
+              <img src="../../public/images/vendors/stall-13.jpg" alt="封面" />
+              <span class="change"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3"/></svg> 更换封面</span>
+            </div>
+
+            <div class="field">
+              <label><span>标题</span><em>17 / 30</em></label>
+              <div class="mock-input"><b>今晚 20:00 后，第二份半价</b></div>
+            </div>
+
+            <div class="field">
+              <label><span>说清楚</span><em>46 / 300</em></label>
+              <div class="mock-textarea">现点现炸，马苏里拉芝士给足。每天限 30 份，卖完收摊。</div>
+            </div>
+
+            <div class="offer-form">
+              <div class="form-title"><b>把优惠写清楚</b><span>发布后不可改价</span></div>
+              <div class="form-grid">
+                <div class="full">
+                  <span class="mini-label">优惠内容</span>
+                  <div class="mini-input">第二份半价</div>
+                </div>
+                <div>
+                  <span class="mini-label">现价</span>
+                  <div class="mini-input">¥10 / 份</div>
+                </div>
+                <div>
+                  <span class="mini-label">原价</span>
+                  <div class="mini-input">¥15 / 份</div>
+                </div>
+                <div class="full">
+                  <span class="mini-label">有效期</span>
+                  <div class="mini-input">今晚 20:00 — 23:00</div>
+                </div>
+                <div class="full">
+                  <span class="mini-label">使用说明</span>
+                  <div class="mini-input">到店出示本帖；每天限 30 份；不与其他优惠同享。</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="link-card">
+              <span class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
+              <div class="who"><b>已关联店铺</b><span>爆浆芝士猪排 · 小摊街第12摊</span></div>
+              <span class="change">更换</span>
+            </div>
+
+            <div class="checklist">
+              <label><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>优惠真实有效，现场价格与帖子一致；不写“最终解释权归商家”。</label>
+              <label><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>图片为本人拍摄或已取得授权，已移除二维码与私人联系方式。</label>
+              <label><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>已阅读《商家发布规范》，知道优惠变更需新建帖子并说明。</label>
+            </div>
+          </div>
+
+          <div class="compose-submit">
+            <button>提交审核</button>
+            <p>首次发布预计 2 小时内完成审核；通过后进入推荐流，失败会说明原因。</p>
+          </div>
+        </div>
+      </div>
+      <p class="screen-caption">商家不是“写文案”，而是填一张优惠票：价格、有效期、限量、用法缺一不可。发布后改价会生成新版本，防止“先低价引流再改价”。</p>
+    </article>
+
+    <aside class="spec-column">
+      <div class="spec-card">
+        <div class="mono">CONTENT MIX</div>
+        <h3>三种内容，三种责任</h3>
+        <ul>
+          <li><b>商家优惠</b> 认证 + 结构化字段 + 审核记录。</li>
+          <li><b>同学晒图</b> 个人体验，商家不能删，只能回复或举报。</li>
+          <li><b>给建议</b> 可回应、可采纳、可追踪，不淹没在评论区。</li>
+        </ul>
+      </div>
+
+      <div class="spec-card accent">
+        <div class="mono">TRUST RULE</div>
+        <h3>商家不能删差评</h3>
+        <p>商家只有“回复”和“举报”两种动作。下架、限流、封禁的权力在平台，且每一次都要写理由、留审计。</p>
+      </div>
+
+      <div class="spec-card">
+        <div class="mono">FEED RATIO</div>
+        <h3>推荐流商家内容 ≤ 30%</h3>
+        <p>不卖排名，不做“付费置顶”。商家内容按发布时间与质量分排序，同学内容优先获得曝光。</p>
+        <div class="ratio"><div class="ratio-bar"><i></i><i></i></div><span>≤30% / 70%</span></div>
+      </div>
+
+      <div class="spec-card">
+        <div class="mono">COPY NOTES</div>
+        <h3>把“审核”说成人话</h3>
+        <p>“已审核”只代表身份与字段通过，不代表平台担保好吃。用户内容明确标注“个人体验”，不制造虚假权威。</p>
+      </div>
+    </aside>
+  </section>
+
+  <!-- admin -->
+  <section class="admin-section" aria-label="社区管理台">
+    <div class="section-head">
+      <div>
+        <div class="kicker">02 / GOVERNANCE</div>
+        <h2>管理台不是“删帖后台”</h2>
+      </div>
+      <p>审核员看到的不是一条孤立内容，而是作者历史、风险信号、优惠字段完整度、举报记录和可执行的处置动作。所有动作进入审计日志。</p>
+    </div>
+
+    <div class="browser">
+      <div class="browser-chrome">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="url">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          admin.今晚吃什么.local / community / queue
+        </div>
+      </div>
+
+      <div class="admin-app">
+        <aside class="sidebar">
+          <div class="brand">
+            <span class="logo">饭</span>
+            <div><strong>社区管理台</strong><span>郑州科技学院 · 小摊街</span></div>
+          </div>
+          <nav class="side-nav">
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>概览</a>
+            <a href="#" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>审核队列<span class="count">12</span></a>
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4h10l-1 3h7l-2 5 2 5h-7l-1-3H4"/></svg>举报中心<span class="count">5</span></a>
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg>商家认证<span class="count">2</span></a>
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a4 4 0 0 0-4-4H2Z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a4 4 0 0 1 4-4h6Z"/></svg>内容管理</a>
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg>用户与处罚</a>
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>规则与公告</a>
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>审计日志</a>
+          </nav>
+          <div class="side-foot">
+            <p><b>社区公约 v1.0</b><br />最后更新：2026-11-25<br />下次复盘：12-02</p>
+          </div>
+        </aside>
+
+        <main class="admin-main">
+          <div class="admin-top">
+            <div>
+              <h1>审核队列</h1>
+              <p class="sub">郑州科技学院 · 小摊街 · 平均处理 18 分钟</p>
+            </div>
+            <div class="admin-tools">
+              <div class="admin-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                搜帖子 / 商家 / 举报人
+              </div>
+              <div class="admin-user"><span class="avatar-text cocoa">李</span> 校区管理员</div>
+            </div>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi warn"><span>待审核</span><strong>12</strong><small>3 条高风险</small></div>
+            <div class="kpi"><span>今日已处理</span><strong>38</strong><small>通过 31</small></div>
+            <div class="kpi"><span>举报待处理</span><strong>5</strong><small>P1 1 条</small></div>
+            <div class="kpi"><span>建议采纳率</span><strong>64%</strong><small>本周</small></div>
+          </div>
+
+          <div class="admin-body">
+            <section class="queue-panel">
+              <div class="panel-head"><strong>待审内容</strong><span>12 ITEMS</span></div>
+              <div class="queue-filters"><span class="active">全部</span><span>优惠</span><span>晒图</span><span>建议</span><span>高风险</span></div>
+              <div class="queue-list">
+                <div class="queue-item active">
+                  <img src="../../public/images/vendors/stall-13.jpg" alt="" />
+                  <div class="q-main">
+                    <strong>爆浆芝士猪排 · 限时优惠</strong>
+                    <p>今晚 20:00 后，第二份半价</p>
+                    <div class="q-meta"><span class="q-flag">新商家首帖</span> 2 分钟前</div>
+                  </div>
+                </div>
+                <div class="queue-item">
+                  <img src="../../public/images/vendors/stall-03.jpg" alt="" />
+                  <div class="q-main">
+                    <strong>酸奶紫米露 · 新品上架</strong>
+                    <p>热饮版紫米露，第二杯半价</p>
+                    <div class="q-meta"><span class="q-flag sage">字段完整</span> 8 分钟前</div>
+                  </div>
+                </div>
+                <div class="queue-item">
+                  <span class="q-text sage">饺</span>
+                  <div class="q-main">
+                    <strong>饺饺者 · 同学晒图</strong>
+                    <p>薄皮蒸饺真的能看见整只虾</p>
+                    <div class="q-meta"><span class="q-flag">用户举报 1</span> 12 分钟前</div>
+                  </div>
+                </div>
+                <div class="queue-item">
+                  <span class="q-text butter">半</span>
+                  <div class="q-main">
+                    <strong>半份党 · 给商家提建议</strong>
+                    <p>06 号窗口能不能出半份？</p>
+                    <div class="q-meta"><span class="q-flag sage">无风险信号</span> 21 分钟前</div>
+                  </div>
+                </div>
+                <div class="queue-item">
+                  <img src="../../public/images/vendors/stall-01.jpg" alt="" />
+                  <div class="q-main">
+                    <strong>新乡麻辣烫 · 限时优惠</strong>
+                    <p>学生证减 2 元，每晚出摊</p>
+                    <div class="q-meta"><span class="q-flag">价格待核</span> 26 分钟前</div>
+                  </div>
+                </div>
+                <div class="queue-item">
+                  <img src="../../public/images/vendors/stall-02.jpg" alt="" />
+                  <div class="q-main">
+                    <strong>林榆中式炸鸡 · 新品上架</strong>
+                    <p>藤椒鸡叉骨，今晚试卖</p>
+                    <div class="q-meta"><span class="q-flag sage">字段完整</span> 31 分钟前</div>
+                  </div>
+                </div>
+                <div class="queue-item">
+                  <span class="q-text berry">酸</span>
+                  <div class="q-main">
+                    <strong>酸奶紫米露 · 店铺日常</strong>
+                    <p>今晚 19:30 出摊，免费试吃</p>
+                    <div class="q-meta"><span class="q-flag sage">图片 1 张</span> 45 分钟前</div>
+                  </div>
+                </div>
+                <div class="queue-item">
+                  <span class="q-text butter">求</span>
+                  <div class="q-main">
+                    <strong>求推荐 · 30 元内两人吃什么</strong>
+                    <p>不要辣，最好有小份</p>
+                    <div class="q-meta"><span class="q-flag sage">待分发</span> 1 小时前</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="review-panel">
+              <div class="review-head">
+                <span class="kind">限时优惠</span>
+                <strong>爆浆芝士猪排 · 第二份半价</strong>
+                <span class="id">POST-241125-018</span>
+              </div>
+              <div class="review-scroll">
+                <div>
+                  <div class="review-card">
+                    <div class="review-merchant">
+                      <img src="../../public/images/vendors/stall-13.jpg" alt="" />
+                      <div>
+                        <strong>爆浆芝士猪排
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg>
+                        </strong>
+                        <span>认证商家 · 第 1 次发布 · 0 次违规</span>
+                      </div>
+                    </div>
+                    <div class="review-title">今晚 20:00 后，第二份半价</div>
+                    <img class="review-img" src="../../public/images/vendors/stall-13.jpg" alt="" />
+                    <div class="review-fields">
+                      <div><span>优惠</span><b>第二份半价</b></div>
+                      <div><span>现价 / 原价</span><b>¥10 / ¥15</b></div>
+                      <div><span>有效期</span><b>11.25 20:00–23:00</b></div>
+                      <div><span>限量</span><b>30 份 / 天</b></div>
+                      <div><span>关联店铺</span><b>小摊街第12摊</b></div>
+                    </div>
+                  </div>
+
+                  <div class="risk-box">
+                    <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.3 3.9-8.4 14.6A2 2 0 0 0 3.6 21h16.8a2 2 0 0 0 1.7-2.5L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>风险提示</h4>
+                    <div class="flags"><span>新商家首帖</span><span>价格低于同品类均价 33%</span><span class="ok">有效期完整</span><span class="ok">图片未发现重复</span></div>
+                  </div>
+
+                  <div class="price-ref">
+                    <h4>同品类价格参考</h4>
+                    <div class="row"><span>林榆中式炸鸡</span><b>¥10 / 份</b></div>
+                    <div class="row"><span>新乡麻辣烫</span><b>¥10 / 份</b></div>
+                    <div class="row"><span>铁板鱿鱼</span><b>¥10 / 串</b></div>
+                    <p>售价与同品类一致；“低于均价 33%”来自原价折扣率，不是售价异常。</p>
+                  </div>
+
+                  <div class="history-list">
+                    <h4>该商家最近记录</h4>
+                    <div class="row"><span>11-20</span><b>开业首帖 · 通过</b><i>0 举报</i></div>
+                    <div class="row"><span>11-22</span><b>新品 · 通过</b><i>0 举报</i></div>
+                    <div class="row"><span>11-24</span><b>价格投诉 · 已核实</b><i>关闭</i></div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="check-panel">
+                    <h4>审核清单</h4>
+                    <label><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>商家身份与摊位位置已核验</label>
+                    <label><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>优惠价格、有效期、使用条件完整</label>
+                    <label><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>图片无二维码、联系方式、盗图风险</label>
+                    <label><span class="checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>无极限词、虚假承诺、诱导好评</label>
+                  </div>
+
+                  <div class="review-note">
+                    <label>给商家的备注（可选）</label>
+                    <div class="note">价格低于同品类均价，通过前请电话确认；通过后 24 小时内抽查一次现场价。</div>
+                  </div>
+
+                  <div class="review-actions">
+                    <button class="btn-primary">通过并发布</button>
+                    <button class="btn-secondary">要求修改</button>
+                    <button class="btn-ghost">仅作者可见</button>
+                    <button class="btn-danger">删除并通知</button>
+                  </div>
+
+                  <div class="audit-note">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+                    操作将写入审计日志。作者会收到处理理由，可在 48 小时内申诉；申诉由另一名管理员复核。
+                  </div>
+
+                  <div class="history-list">
+                    <h4>最近处置记录</h4>
+                    <div class="row"><span>11-24</span><b>同学晒图 · 保留</b><i>通过</i></div>
+                    <div class="row"><span>11-24</span><b>新乡麻辣烫 · 限时优惠</b><i>要求修改</i></div>
+                    <div class="row"><span>11-23</span><b>站外广告 · 删除</b><i>禁言 7 天</i></div>
+                  </div>
+
+                  <div class="health-card">
+                    <div class="head"><h4>本周社区健康</h4><span>举报率 0.8% ↓</span></div>
+                    <div class="spark-wrap">
+                      <svg class="spark" viewBox="0 0 260 40" preserveAspectRatio="none" aria-hidden="true">
+                        <path class="spark-fill" d="M0 31 L43 28 L86 30 L129 21 L172 24 L215 12 L260 16 L260 40 L0 40 Z" />
+                        <path class="spark-line" d="M0 31 L43 28 L86 30 L129 21 L172 24 L215 12 L260 16" />
+                        <circle cx="215" cy="12" r="3.2" />
+                      </svg>
+                      <div class="spark-labels"><span>周一</span><span>周三</span><span>周五</span><span>周日</span></div>
+                    </div>
+                    <div class="health-foot"><span>建议回应率 82%</span><span>平均处理 18m</span><span>申诉 2 / 推翻 0</span></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+    <p class="screen-caption" style="margin-top:12px">管理台把“内容”与“上下文”放在同一屏：作者历史、风险信号、优惠字段、举报记录、处置后果。避免审核员凭感觉点“删除”。</p>
+  </section>
+
+  <!-- governance -->
+  <section class="governance" aria-label="社区管理机制">
+    <div class="section-head">
+      <div>
+        <div class="kicker">03 / MECHANISM</div>
+        <h2>四道闸门，先礼后兵</h2>
+      </div>
+      <p>社区氛围不是靠“多删帖”，而是靠可预期的规则：谁能发、发什么、出了问题谁处理、处理错了怎么申诉。</p>
+    </div>
+
+    <div class="governance-grid">
+      <div class="gate-list">
+        <div class="gate">
+          <span class="num">01</span>
+          <div>
+            <h3>入驻：商家先认证，再说话</h3>
+            <p>店铺名、摊位位置、经营人、收款名至少两项交叉核验；认证商家绑定目录店铺，才能发优惠。新商家前 3 条内容先审后发。</p>
+          </div>
+          <span class="tag">人工 + 邀请码</span>
+        </div>
+        <div class="gate">
+          <span class="num">02</span>
+          <div>
+            <h3>发布：模板比自由发挥更安全</h3>
+            <p>优惠必须包含价格、原价、有效期、限量、使用条件；图片查重、二维码/手机号 OCR、极限词与“诱导好评”识别。字段不全不能提交。</p>
+          </div>
+          <span class="tag">机器校验</span>
+        </div>
+        <div class="gate">
+          <span class="num">03</span>
+          <div>
+            <h3>互动：商家能回复，不能删评</h3>
+            <p>商家只能回复、标记建议状态、举报违规；负面体验只要不违规就保留。同学可对评论点“有用”、举报，也可给商家提建议。</p>
+          </div>
+          <span class="tag">权力隔离</span>
+        </div>
+        <div class="gate">
+          <span class="num">04</span>
+          <div>
+            <h3>处置：分级、留痕、可申诉</h3>
+            <p>按 P0–P3 分级处置；食品安全、隐私、人身攻击优先。作者收到理由与申诉入口，申诉由不同管理员复核，结果进入审计日志。</p>
+          </div>
+          <span class="tag">48h 申诉</span>
+        </div>
+      </div>
+
+      <div class="governance-side">
+        <div class="gov-card">
+          <h3>处罚阶梯</h3>
+          <p>同一账号 90 天内累计计算；商家与个人分开记分，认证商家额外承担“暂停发布 / 取消认证”。</p>
+          <div class="penalty"><span>提醒</span><i>→</i><span>内容下架</span><i>→</i><span>7 天禁言</span><i>→</i><span>30 天封禁</span><i>→</i><span>永久封禁</span></div>
+        </div>
+
+        <div class="gov-card">
+          <h3>角色与权限</h3>
+          <table class="role-table">
+            <thead><tr><th>角色</th><th>审核</th><th>处置</th><th>商家回复</th><th>看举报人</th></tr></thead>
+            <tbody>
+              <tr><td>平台管理员</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td><td class="yes">✓</td></tr>
+              <tr><td>校区管理员</td><td class="yes">✓</td><td class="yes">限本校</td><td class="no">—</td><td class="no">脱敏</td></tr>
+              <tr><td>商家店主</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td></tr>
+              <tr><td>社区共建员</td><td class="yes">建议</td><td class="no">仅隐藏</td><td class="no">—</td><td class="no">脱敏</td></tr>
+              <tr><td>同学</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="gov-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+          <p><b>三条不妥协：</b>不卖排名；不删真实差评；不公开举报人。食品安全投诉走专用通道，先保留证据，再决定是否公开。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- roadmap -->
+  <section class="roadmap">
+    <div>
+      <div class="kicker mono" style="font-size:9px;letter-spacing:.16em;color:#a18e7a">04 / NEXT</div>
+      <h2>先把“有用”跑通，<br />再把“热闹”做大。</h2>
+      <p>建议先做一个校区的封闭试点：3–5 家认证商家、20 位种子同学、一个审核员。先把发优惠、晒图、提建议、举报处置跑成闭环，再开放更多校区。</p>
+      <div class="decisions">
+        <div class="decision"><span class="mono">A</span><div><b>入口：独立页还是底部 Tab？</b><span>建议加到现有底部导航「饭搭子」，现有“补全店铺”页迁到 `/contribute`，避免两个“社区”打架。</span></div></div>
+        <div class="decision"><span class="mono">B</span><div><b>优惠核销：出示本帖还是口令？</b><span>试点先用“到店出示本帖 + 限量”，第二阶段再做一次性口令，避免截图转发失控。</span></div></div>
+        <div class="decision"><span class="mono">C</span><div><b>匿名：允不允许？</b><span>不建议匿名发帖；食品安全等敏感内容走“私密举报”，由管理员联系，保护举报人。</span></div></div>
+      </div>
+    </div>
+
+    <div class="phases">
+      <div class="phase active">
+        <div class="mono">PHASE 01 · 1 周</div>
+        <h3>本地 MVP</h3>
+        <p>商家发布、信息流、详情、评论、晒图、建议状态、举报、审核队列；Python + SQLite，先用种子商家。</p>
+      </div>
+      <div class="phase">
+        <div class="mono">PHASE 02 · 1 周</div>
+        <h3>Sites 上线</h3>
+        <p>Deno + Postgres、Storage 签名直传、邮件通知、管理员会话；真实商家认证与首帖审核。</p>
+      </div>
+      <div class="phase">
+        <div class="mono">PHASE 03 · 持续</div>
+        <h3>运营与治理</h3>
+        <p>社区公约、共建员、周报、申诉复盘、透明度报告；根据举报数据调整规则与排序。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="board-foot">
+    <div><b>说明：</b>本页为设计方案与效果预览，帖文、优惠、商家回复均为虚构示意；正式发布需商家/同学授权实拍图，并标注“个人体验”或“商家发布”。</div>
+    <div class="mono">饭搭子社区 / 2026-11-25 / v0.1</div>
+  </footer>
+</div>
+</body>
+</html>
