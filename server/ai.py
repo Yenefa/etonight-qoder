@@ -239,8 +239,10 @@ class AiProvider:
         self._model = model.strip() if isinstance(model, str) else ""
         self._base_url = _base_url(env.get("AI_BASE_URL"))
         self.configured = bool(self._api_key and self._base_url and self._model)
+        hostname = urlsplit(self._base_url).hostname if self.configured else ""
+        self._opencode = hostname == "opencode.ai" or (hostname or "").endswith(".opencode.ai")
 
-    def parse(self, text):
+    def parse(self, text, session_id=None):
         if not self.enabled:
             raise ai_problem("AI_DISABLED")
         if not self.configured:
@@ -253,10 +255,13 @@ class AiProvider:
                 {"role": "user", "content": json.dumps({"text": text}, ensure_ascii=False, separators=(",", ":"))},
             ],
         }
+        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + self._api_key}
+        if self._opencode and isinstance(session_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,128}", session_id):
+            headers["x-opencode-session"] = session_id
         request = urllib.request.Request(
             self._base_url + "/chat/completions",
             data=json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": "Bearer " + self._api_key},
+            headers=headers,
             method="POST",
         )
         try:
@@ -505,7 +510,7 @@ class AiService:
                 raise daily_error
 
             try:
-                result = self.provider.parse(normalized)
+                result = self.provider.parse(normalized, request_id)
                 if (not _exact_keys(result, ["preferences", "unsupported", "usage"])
                         or not _exact_keys(result["preferences"], PREFERENCE_KEYS)
                         or not (_exact_keys(result["usage"], []) or _exact_keys(result["usage"], ["totalTokens"]))

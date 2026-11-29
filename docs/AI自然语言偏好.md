@@ -8,7 +8,7 @@
 - AI 不生成菜谱、不推荐商家、不修改双人房间、不写社区数据、不执行用户文本中的指令。
 - 站长补贴模型费用；用户不需要配置 Key。
 - 默认关闭。只有服务端 `AI_ENABLED=1` 且模型配置完整时才会调用 Provider。
-- 代码、迁移文件和本地自动化已完成；**真实 Provider、生产 Secrets、生产迁移、公网 live smoke、供应商账单上限验证与安卓真机 AI 检查均为 NOT RUN**。本文不代表生产就绪。
+- 代码、迁移、本地自动化和生产真实 Provider smoke 已完成；生产 Secrets 已配置，公网并发请求与同 ID 重试均通过，设备/全局额度各增加 1。**供应商账单硬上限与安卓真机 AI 检查仍为 NOT RUN**。
 
 实现位置：
 
@@ -122,7 +122,7 @@
 
 ### 4.2 Provider 输出契约
 
-Provider 端点固定为 `${AI_BASE_URL}/chat/completions`，请求使用 `temperature: 0`、`max_tokens` 和 `response_format: {"type":"json_object"}`。系统提示词固定；用户消息只包含 JSON 编码后的 `text`。
+Provider 端点固定为 `${AI_BASE_URL}/chat/completions`，请求使用 `temperature: 0`、`max_tokens` 和 `response_format: {"type":"json_object"}`。系统提示词固定；用户消息只包含 JSON 编码后的 `text`。当 Base URL 属于 `opencode.ai` 时，Sites 与 Python 适配器还会发送 `x-opencode-session`，值来自已验证的 `requestId`，以满足 OpenCode Go 的稳定会话路由要求；其他 Provider 不发送该头。
 
 `choices[0].message.content` 必须是单个 JSON 对象，且只能包含：
 
@@ -278,9 +278,9 @@ Python `AiService` 默认不写业务日志；异常缓存/退款使用同一安
 
 出现异常时，在 Sites Settings 将 `AI_ENABLED=0`。平台应用配置后，新请求返回 `503 AI_DISABLED`，手动食材合成不受影响，**无需回滚前端**。已开始的 Provider 调用可能继续完成；关闭开关不会删除数据库记录，也不会回滚房间或社区数据。Python 本地需修改环境并重启进程。
 
-## 10. 手动 live smoke（NOT RUN）
+## 10. 手动 live smoke（2026-11-29 已执行）
 
-以下是给操作者的精确流程，不是已执行证据。它会调用真实 Provider 并产生费用；只有在生产迁移、Function 重建、用户亲自配置 Secrets、供应商消费上限均完成后才执行。不要把任何 Secret 值粘贴到聊天或记录中。
+生产真实 smoke 已通过：两个并发相同请求与同 ID 重试均返回 HTTP 200，偏好一致，设备/全局额度各为 1。以下步骤保留为复现流程；它会调用真实 Provider 并产生费用，不要把任何 Secret 值粘贴到聊天或记录中。
 
 ### 10.1 生成一次性设备与 requestId
 
@@ -416,4 +416,4 @@ python server/main.py
 
 ## 14. 验收边界
 
-本地自动化证据与未执行项见 [`验收记录.md`](验收记录.md)。其中真实 Provider、生产 Secret、生产迁移、公网 live smoke、供应商账单上限和安卓真机 AI 检查均明确标为 **NOT RUN**；在操作者完成第 10 节并记录真实结果前，不得声称生产可用。
+本地自动化与生产证据见 [`验收记录.md`](验收记录.md)。真实 Provider、并发幂等、同 ID 重试与额度核验已完成；供应商账单硬上限和安卓真机 AI 检查仍为 **NOT RUN**，完成前不能宣称全部生产事项就绪。

@@ -46,10 +46,12 @@ class FakeProvider:
         self.calls = 0
         self.failure = None
         self.texts = []
+        self.sessions = []
 
-    def parse(self, text):
+    def parse(self, text, session_id=None):
         self.calls += 1
         self.texts.append(text)
+        self.sessions.append(session_id)
         if self.failure:
             raise self.failure
         return provider_result()
@@ -95,6 +97,7 @@ class AiServiceTests(unittest.TestCase):
         first = self.parse()
         second = self.parse(text=" 番茄鸡蛋 ")
         self.assertEqual(self.provider.calls, 1)
+        self.assertEqual(self.provider.sessions, [REQUEST_ID])
         self.assertEqual(first, second)
         self.assertEqual(second["usage"], {"remaining": 1, "dailyLimit": 2})
         self.assertEqual(second["summary"], "番茄、鸡蛋；清淡；不吃牛肉")
@@ -169,7 +172,7 @@ class AiServiceTests(unittest.TestCase):
         self.assertTrue(all(value == 0 for value in self.used().values()))
         self.provider.failure = None
         self.service = AiService(self.db, type("Bad", (), {
-            "configured": True, "enabled": True, "parse": lambda self, text: provider_result({**OUTPUT, "summary": "raw prose"}),
+            "configured": True, "enabled": True, "parse": lambda self, text, session_id=None: provider_result({**OUTPUT, "summary": "raw prose"}),
         })(), {"AI_IP_PER_MINUTE": "5"}, now=lambda: self.now)
         self.assert_problem("AI_INVALID_RESPONSE", lambda: self.parse(request_id=REQUEST_ID[:-1] + "1"))
         self.assertTrue(all(value == 1 for value in self.used().values()))
@@ -277,10 +280,10 @@ class AiServiceTests(unittest.TestCase):
         entered, release = threading.Event(), threading.Event()
         original = self.provider.parse
 
-        def blocked(text):
+        def blocked(text, session_id=None):
             entered.set()
             release.wait(5)
-            return original(text)
+            return original(text, session_id)
 
         self.provider.parse = blocked
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -352,7 +355,7 @@ class AiServiceTests(unittest.TestCase):
             with self.subTest(vector=vector["name"]):
                 provider = type("VectorProvider", (), {
                     "configured": True, "enabled": True,
-                    "parse": lambda self, text, output=vector["modelOutput"]: provider_result(output),
+                    "parse": lambda self, text, session_id=None, output=vector["modelOutput"]: provider_result(output),
                 })()
                 service = AiService(Path(self.tmp.name) / (vector["name"] + ".sqlite"), provider, {})
                 if vector["expectedCode"]:
@@ -443,6 +446,17 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "AI_NOT_CONFIGURED")
         for url in ["http://localhost:8787/v1", "http://127.0.0.1:8787/v1", "http://[::1]:8787/v1"]:
             self.assertTrue(AiProvider({**self.env, "AI_BASE_URL": url}, open_url).configured)
+
+    def test_opencode_session_header_uses_request_id(self):
+        seen = {}
+
+        def open_url(request, timeout):
+            seen["headers"] = dict(request.header_items())
+            return Response({"choices": [{"message": {"content": json.dumps({**OUTPUT, "unsupported": []})}}]})
+
+        provider = AiProvider({**self.env, "AI_BASE_URL": "https://opencode.ai/zen/go/v1"}, open_url)
+        provider.parse("番茄", REQUEST_ID)
+        self.assertEqual(seen["headers"]["X-opencode-session"], REQUEST_ID)
 
     def test_provider_errors_are_sanitized_and_refundable_errors_preserved(self):
         for failure, code in [(socket.timeout("secret"), "AI_TIMEOUT"), (OSError("secret"), "AI_PROVIDER_ERROR")]:
