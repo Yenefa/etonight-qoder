@@ -120,11 +120,22 @@ test("provider sends only text and fixed schema to the compatible endpoint", asy
   assert.equal(body.max_tokens, 300);
   assert.deepEqual(body.response_format, { type: "json_object" });
   assert.equal(seen.init.headers.Authorization, "Bearer test-secret");
+  assert.equal(seen.init.headers["x-opencode-session"], undefined);
   assert.equal(result.usage.totalTokens, 42);
   assert.deepEqual(result.preferences.ingredientIds, ["tomato", "egg"]);
   assert.deepEqual(result.unsupported, []);
   assert.deepEqual(Object.keys(result).sort(), ["preferences", "unsupported", "usage"]);
   assert.deepEqual(Object.keys(result.preferences).sort(), ["avoidIngredientIds", "flavor", "ingredientIds", "staple"]);
+});
+
+test("provider sends the request id as the OpenCode session header", async () => {
+  let headers;
+  const provider = createAiProvider({ ...env, AI_BASE_URL: "https://opencode.ai/zen/go/v1" }, async (_url, init) => {
+    headers = init.headers;
+    return completion(JSON.stringify(output));
+  });
+  await provider.parse("番茄", undefined, "01JAZ8M6V8Q2W7E9N4R5T6Y8H0");
+  assert.equal(headers["x-opencode-session"], "01JAZ8M6V8Q2W7E9N4R5T6Y8H0");
 });
 
 test("fixed system context contains every schema enum and treats input as data", async () => {

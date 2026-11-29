@@ -314,7 +314,7 @@ export function createAiService({ db, provider, now = () => Date.now(), log = ()
 
       let validated;
       try {
-        const result = await provider.parse(request.text.normalize("NFC"));
+        const result = await provider.parse(request.text.normalize("NFC"), undefined, requestId);
         if (!exactKeys(result, ["preferences", "unsupported", "usage"])
           || !exactKeys(result.preferences, PREFERENCE_KEYS)
           || !(exactKeys(result.usage, []) || exactKeys(result.usage, ["totalTokens"]))

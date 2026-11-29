@@ -86,6 +86,16 @@ test("a successful insert without select is not mistaken for an active duplicate
   assert.equal(calls(), 1);
 });
 
+test("service passes the stable request id to the provider session", async () => {
+  let sessionId;
+  const { service } = setup({ provider: { parse: async (_text, _signal, value) => {
+    sessionId = value;
+    return { preferences: output, unsupported: [], usage: {} };
+  } } });
+  await service.parse(token, requestId, "番茄", "127.0.0.1");
+  assert.equal(sessionId, requestId);
+});
+
 test("same request id and normalized text calls provider once and returns cache", async () => {
   const { service, calls } = setup({ service: { dailyLimit: 1 } });
   const first = await service.parse(token, requestId, "番茄鸡蛋", "127.0.0.1");

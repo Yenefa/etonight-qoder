@@ -131,8 +131,10 @@ export function createAiProvider(env = {}, fetchImpl = globalThis.fetch) {
   const baseUrl = parseBaseUrl(env.AI_BASE_URL);
   const configured = Boolean(apiKey && baseUrl && model);
   if (configured && typeof fetchImpl !== "function") throw notConfigured();
+  const hostname = configured ? new URL(baseUrl).hostname : "";
+  const openCode = hostname === "opencode.ai" || hostname.endsWith(".opencode.ai");
 
-  async function parse(text, signal) {
+  async function parse(text, signal, sessionId) {
     if (!enabled) throw new AiProviderError("AI_DISABLED", "AI preference parsing is disabled", 503);
     if (!configured) throw notConfigured();
 
@@ -156,6 +158,9 @@ export function createAiProvider(env = {}, fetchImpl = globalThis.fetch) {
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${apiKey}`,
+            ...(openCode && typeof sessionId === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(sessionId)
+              ? { "x-opencode-session": sessionId }
+              : {}),
           },
           body: JSON.stringify({
             model,
