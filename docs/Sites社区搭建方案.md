@@ -1,9 +1,9 @@
 # Sites 上线方案：饭搭子社区 feed 移植与部署
 
 - 交付对象：持有 `tonight-eats-c1xtkz8121y.qoder.zone` 的 Yenefa 账号
-- 代码基线：`main@c4d5e97`（已合并 PR #13）
-- 本地可部署包：Release `community-feed-mvp-2026-11-30`
-- 结论：**当前版本可以本地部署，但不能直接发布到现有 Sites 生产**；需要先完成 feed 的 Deno/Postgres 移植和静态路由调整。
+- 代码基线：`main@f54a5bd`
+- 生产发布：action `007a29ca-2b6a-45ad-8d02-78fbf6cbd3a1`
+- 结论：**feed 后端、迁移和静态路由已完成并发布**；公网 `community.html` 与 feed 接口 200。登录/后台仍待配置 `RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`。
 
 ---
 
@@ -11,23 +11,25 @@
 
 ### 已完成
 
-- 本地 Python/SQLite 版饭搭子社区已合并到 main：
-  - `/community` 信息流、详情、发布器、我的社区、公约
-  - `/admin/community` 审核、举报、商家认证、用户处罚、申诉、审计
-  - 原共建页迁到 `/contribute`，原后台保留 `/admin`
+- 本地 Python/SQLite 版与 Sites Deno/Postgres 版 feed 均已实现：
+  - `/community.html` 信息流、详情、发布器、我的社区、公约（Sites 使用 hash 路由）
+  - `/admin-community.html` 审核、举报、商家认证、用户处罚、申诉、审计
+  - 原共建页迁到 `/contribute.html`，原后台保留 `/admin.html`
 - 本地自测：
   - Python 86/86
+  - Sites feed 9/9
   - Sites 单测 29/29
+  - AI Sites 79/79
   - 浏览器 101 通过 + 1 个 Sites-only 跳过
   - Sites shim 86 通过 + 16 跳过
-- 远端已发布本地部署 Release：`community-feed-mvp-2026-11-30`（tag 指向 `c4d5e97`）
+- feed 迁移已应用；公网 `/community.html`、`/contribute.html`、`/admin-community.html` 与 feed/rules 接口均 200。
 
-### 当前不能直接发布的原因
+### 上线后仍需完成
 
-1. **账号权限**：生产站属于 Yenefa 账号；当前操作账号只有 GitHub 推送权限，没有 Site 管理/发布权限。
-2. **feed 后端只在 Python/SQLite**：`sites/functions/app` 没有 feed 路由；生产函数仍是旧共建社区。
-3. **静态路由不匹配**：Sites 没有 `/community`、`/admin/community` 的无扩展名重写；feed 前端当前按 pathname 路由，直接发布会 404。
-4. **生产 Secrets/Storage 未完成**：`RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE` 未配置，OTP/后台登录当前返回 503；Storage 未做真机验收。
+1. **Secrets**：`RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE` 未配置；OTP 与后台登录当前返回 503。
+2. **Storage 真机验收**：签名直传已接好，仍需真实手机上传验证。
+3. **真实内容**：生产 feed 当前为空，不能写入 demo 数据冒充真实内容。
+4. **回退开关**：`FEED_ENABLED=0` 可关闭 feed 路由；默认随本次版本开启。
 
 ---
 

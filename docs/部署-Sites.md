@@ -7,6 +7,7 @@
 - 真实站点验收通过：双人闭环、隐私、满房、乱序/改票/旧轮次拒绝、真实交集与单次抽取、双方同结果、重开、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果。
 - 复现：`SITE_URL=https://tonight-eats-c1xtkz8121y.qoder.zone node sites/verify/live.mjs`。
 - 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，公网 UI 未做无头自动化（本地浏览器回归 + 公网产物前缀核验覆盖）。
+- 2026-11-30 最新版：feed 后端、两批迁移、`contribute.html` 与 hash 路由已发布（action `007a29ca-2b6a-45ad-8d02-78fbf6cbd3a1`）。公网 `/community.html`、`/contribute.html`、`/admin-community.html`、feed/rules 接口均 200；feed 默认开启，`FEED_ENABLED=0` 可回退。社区登录/后台仍缺 `RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE`。
 - 2026-11-29 AI 增量：AI 迁移已应用并刷新 schema（`usage_date` 按平台限制使用 ISO 日期文本）；四个 AI Secrets 已配置且 `synced`。Function action `c641322d-4f06-4aa5-b4e2-81be44aa61c5` 已发布，真实 OpenCode Provider smoke 通过：两个并发相同请求与同 ID 重试均 HTTP 200、偏好一致，设备/全局额度各增加 1。Provider 账单硬上限仍未验证；社区完整闭环仍缺 `RESEND_*` 与 `ADMIN_PASSCODE`。
 - 2026-11-17 增量：房间主题 `theme jsonb`、目录导入校验、`/catalog.json` 与 `/campus.json` 同源返回；发布前需要应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql` 并重新打包函数。
 - 2026-11-18 增量：社区后端已移植上线（`sites/functions/app/community.mjs`），迁移 `migrations/2026-11-18-community.sql` 已应用。`/community.html`、`/admin.html` 均 200；未配置邮件/口令时返回 503 而非 500。

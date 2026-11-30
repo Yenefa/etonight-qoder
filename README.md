@@ -189,12 +189,13 @@ Windows 最后一行使用 `gradlew.bat assembleDebug`。构建出的是 debug A
 ## 验证
 
 ```bash
-npm test               # 86 项 Python 服务端/HTTP/社区/工作台测试（含 AI 37 项、饭搭子社区 10 项），自动选择 Python
-npm run test:ai        # 23 项共享 TS 契约测试
-npm run test:ai:sites  # 65 项 Sites Provider + service 测试
+npm test               # 86 项 Python 服务端/HTTP/社区/工作台测试（含 AI 39 项、饭搭子社区 10 项），自动选择 Python
+npm run test:ai        # 24 项共享 TS 契约测试
+npm run test:ai:sites  # 79 项 Sites Provider + service 测试
 npm run test:data      # 11 项 CSV/导入/校区校验测试
 npm run test:workbench # 6 项工作台补数/整批校验/回滚测试
 npm run test:sites     # 29 项 Sites 路由/本地等价性测试（含 AI）
+node --test sites/functions/app/feed.test.mjs  # 9 项 Sites feed 后端测试
 npm run data:check     # CSV、图片、campus、生成目录
 npm run build
 ```
@@ -220,7 +221,7 @@ E2E_BACKEND=sites npx playwright test   # 86 通过 / 16 跳过（社区/饭搭�
 
 若要验证生产前缀，先 `VITE_BACKEND=sites npm run build` 再跑同一套测试；公网接口与并发/隐私用 `SITE_URL=... node sites/verify/live.mjs`，社区生产就绪检查用 `SITE_URL=... npm run verify:community`（默认不发信、不写数据）。配置与人工双机闭环见 `docs/社区生产配置清单.md`。
 
-测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。86 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、饭搭子帖子/评论/建议/举报/申诉/关注、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 37 项 AI 契约/服务/HTTP 测试。浏览器回归 102 项：101 通过 + 1 个 Sites-only 用例跳过；覆盖双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区共建、饭搭子、后台导出/补数、19 项 AI 流程，以及导航/壳宽 2 项一致性。Sites shim 86 通过 / 16 跳过（社区/饭搭子 6 项 + 后台本地专属 10 项）。
+测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。86 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、饭搭子帖子/评论/建议/举报/申诉/关注、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 39 项 AI 契约/服务/HTTP 测试。浏览器回归 102 项：101 通过 + 1 个 Sites-only 用例跳过；覆盖双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区共建、饭搭子、后台导出/补数、20 项 AI 流程，以及导航/壳宽 2 项一致性。Sites shim 86 通过 / 16 跳过（社区/饭搭子 6 项 + 后台本地专属 10 项）。
 
 完整验证边界与未验收项见 `docs/验收记录.md`。仓库的 Verify 工作流会执行数据校验、服务端测试、数据测试和前端构建；Build Android APK 工作流可以手动触发生成 APK。
 
@@ -231,12 +232,13 @@ E2E_BACKEND=sites npx playwright test   # 86 通过 / 16 跳过（社区/饭搭�
 - 并发不变量用「唯一约束 + 单行条件写（CAS）」复刻：建房预创建双座、加入对空座做 CAS、结果 `WHERE result IS NULL` 只写一次、以 choices 行数为权威计数做顺序锁。
 - 不删除 Python 参考后端：本地开发与现有测试继续走 `server/main.py`。
 - 人工真源是 `data/vendors.csv` + `data/campus.json` + `data/campuses.json` + `data/campaigns.json`；导入生成 `data/restaurants.json`，构建时同步到 `public/catalog.json`、`public/campus.json`、`public/campuses.json`、`public/campaigns.json` 与 Sites 的 `catalog.mjs` / `campuses.mjs` / `campaigns.mjs`。
-- 已有库需要按顺序应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql`、`2026-11-18-community.sql` 与 `2026-11-28-ai-preferences.sql`，新库直接使用 `schema.sql`；`catalog.mjs` 或 AI 模块变更后必须重新打包函数。AI 生产迁移与 Secret 配置尚未执行，`AI_ENABLED` 应保持 `0`。
+- 已有库需要按顺序应用 `sites/functions/app/migrations/2026-11-17-room-theme.sql`、`2026-11-18-community.sql`、`2026-11-28-ai-preferences.sql`、`2026-11-30-community-feed.sql` 与 `2026-11-30-community-feed-indexes.sql`，新库直接使用 `schema.sql`；`catalog.mjs`、AI 或 feed 模块变更后必须重新打包函数。AI 生产迁移、Secrets 与真实 smoke 已完成。
 - 部署步骤、AI 开关/消费上限/live smoke、部署后必须执行的并发/隐私验证、已知风险与回退方案见 `docs/部署-Sites.md`；AI 用户与运维契约见 `docs/AI自然语言偏好.md`。
 - **已上线（2026-11-17）**：公开地址 https://tonight-eats-c1xtkz8121y.qoder.zone ，访问模式 public。真实站点上用 HTTP 验收通过：创建/加入/发牌、对方票面不可见、第三人满房、乱序拒绝、真实交集与单次抽取、双方同结果、同票幂等与改票拒绝、双方重开、旧轮次拒绝、匿名直连数据库被拒，以及并发抢座与并发最后一票单结果（18 + 6 项，见 `sites/verify/live.mjs`；本轮另加 2 项房间主题检查，部署新版本后一并跑）。
 - 网页版隐藏「连接设置 / 选餐服务地址」入口（安卓壳保留）；加入只靠二维码、邀请链接或 6 位房间码，打开邀请链接会自动弹出加入面板并预填房号。
 - 边界：Sites 网关对无头浏览器返回 `BOT_DETECTED`，因此公网 UI 由本地浏览器回归（含 AI 19 项）与公网产物前缀核验共同覆盖，未做公网无头浏览器自动化；建议人工在手机浏览器点一遍闭环。
 - **2026-11-25 复核**：公网 health 56 条，`/community.html`、`/admin.html` 200，`live.mjs` 20/20；社区 OTP/后台仍待 `RESEND_*` 与 `ADMIN_PASSCODE` Secrets，Storage 与真机拍照待验收（#4/#6/#11）。
+- **2026-11-30 最新版**：feed 后端、两批迁移和静态 hash 路由已发布；公网 `/community.html`、`/contribute.html`、`/admin-community.html` 与 feed/rules 接口 200。AI 真实 Provider 并发与同 ID 重试已验证。社区登录/后台仍待上述 Secrets；生产 feed 当前为空，不写入 demo 数据。
 
 ## 工程结构
 
