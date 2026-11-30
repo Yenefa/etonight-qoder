@@ -8,6 +8,9 @@
     token: (() => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } })(),
     tab: "overview",
     queueStatus: "pending",
+    queueType: "",
+    queueRisk: "",
+    queueQuery: "",
     reportStatus: "open",
   };
   const MERCHANT_STATUS = { verified: "已认证", suspended: "已暂停", revoked: "已取消", pending: "待审核" };
@@ -97,6 +100,20 @@
       $("nav-queue").textContent = data.pending;
       $("nav-reports").textContent = data.openReports;
       $("nav-merchants").textContent = data.merchants;
+      const weekly = Array.isArray(data.weekly) ? data.weekly : [];
+      const max = Math.max(1, ...weekly.map((item) => Math.max(item.posts, item.actions)));
+      $("health-bars").innerHTML = weekly.length
+        ? `<div class="health-bars-legend"><span><i class="bar-posts"></i>发布</span><span><i class="bar-actions"></i>处置</span></div>` +
+          weekly.map((item) => `
+            <div class="health-day" title="${esc(item.label)}：发布 ${item.posts} / 处置 ${item.actions}">
+              <div class="health-bar-pair">
+                <i class="bar-posts" style="height:${Math.max(4, Math.round((item.posts / max) * 46))}px"></i>
+                <i class="bar-actions" style="height:${Math.max(4, Math.round((item.actions / max) * 46))}px"></i>
+              </div>
+              <span>${esc(item.label)}</span>
+            </div>
+          `).join("")
+        : `<div class="empty">暂无健康数据</div>`;
     } catch (error) {
       toast(error.message, "error");
     }
@@ -113,6 +130,38 @@
       if (flag.startsWith("sensitive")) return `敏感词：${flag.split(":").slice(1).join(":") || ""}`;
       return labels[flag] || flag;
     });
+  }
+
+  function contextHtml(post) {
+    const ctx = post.adminContext;
+    if (!ctx) return "";
+    const author = ctx.authorHistory || {};
+    const merchant = ctx.merchantHistory;
+    const prices = ctx.priceBenchmark || [];
+    const actions = ctx.recentActions || [];
+    const penalty = author.lastPenalty;
+    return `
+      <div class="review-context">
+        <div class="context-block">
+          <h4>作者上下文</h4>
+          <p>${esc(author.nickname || "同学")} · ${esc(author.email || "")} · 加入 ${fmtTime(author.createdAt)}</p>
+          <p>帖子 ${author.postCount ?? 0} · 评论 ${author.commentCount ?? 0}${penalty ? ` · 最近处罚：${esc(penalty.action)}${penalty.until ? ` 至 ${fmtTime(penalty.until)}` : ""}` : " · 无处罚记录"}</p>
+        </div>
+        ${merchant ? `<div class="context-block">
+          <h4>商家最近记录</h4>
+          <p>${esc(merchant.name)} · ${esc(merchant.status)} · 认证于 ${fmtTime(merchant.verifiedAt)}</p>
+          <div class="context-list">${(merchant.recentPosts || []).length ? merchant.recentPosts.map((item) => `<span>${esc(item.title)} · ${esc(item.status)}</span>`).join("") : "<span>暂无历史内容</span>"}</div>
+        </div>` : ""}
+        ${prices.length ? `<div class="context-block">
+          <h4>同品类价格参考</h4>
+          <div class="context-list">${prices.map((item) => `<span>${esc(item.name)} · ${item.price}${item.priceMax ? `–${item.priceMax}` : ""} 元</span>`).join("")}</div>
+        </div>` : ""}
+        <div class="context-block">
+          <h4>最近处置</h4>
+          <div class="context-list">${actions.length ? actions.map((item) => `<span>${esc(item.action)} · ${fmtTime(item.created_at)}</span>`).join("") : "<span>暂无处置记录</span>"}</div>
+        </div>
+      </div>
+    `;
   }
 
   function queueCard(post) {
@@ -143,6 +192,7 @@
           <h3>风险提示</h3>
           <div class="flags">${flags.length ? flags.map((flag) => `<span>${esc(flag)}</span>`).join("") : `<span class="ok">未触发风险信号</span>`}</div>
         </div>
+        ${contextHtml(post)}
         <div class="review-actions">
           <button class="btn btn-primary" type="button" data-review="approve" data-id="${esc(post.id)}">通过并发布</button>
           <button class="btn btn-secondary" type="button" data-review="changes" data-id="${esc(post.id)}">要求修改</button>
@@ -156,7 +206,11 @@
 
   async function loadQueue() {
     try {
-      const data = await api(`/admin/community/queue?status=${encodeURIComponent(state.queueStatus)}`);
+      const params = new URLSearchParams({ status: state.queueStatus });
+      if (state.queueType) params.set("type", state.queueType);
+      if (state.queueRisk) params.set("risk", state.queueRisk);
+      if (state.queueQuery) params.set("q", state.queueQuery);
+      const data = await api(`/admin/community/queue?${params.toString()}`);
       $("queue-count").textContent = `${data.posts.length} 条`;
       $("queue-list").innerHTML = data.posts.length
         ? data.posts.map(queueCard).join("")
@@ -281,7 +335,8 @@
           <button class="btn btn-ghost" type="button" data-user-penalty="warn" data-id="${esc(user.id)}">警告</button>
           ${restricted
             ? `<button class="btn btn-secondary" type="button" data-user-penalty="unban" data-id="${esc(user.id)}">解除限制</button>`
-            : `<button class="btn btn-secondary" type="button" data-user-penalty="mute" data-id="${esc(user.id)}">禁言 7 天</button>
+            : `<button class="btn btn-secondary" type="button" data-user-penalty="mute" data-days="7" data-id="${esc(user.id)}">禁言 7 天</button>
+               <button class="btn btn-secondary" type="button" data-user-penalty="mute" data-days="30" data-id="${esc(user.id)}">禁言 30 天</button>
                <button class="btn btn-danger" type="button" data-user-penalty="ban" data-id="${esc(user.id)}">封禁</button>`}
         </div>
       </div>
@@ -378,16 +433,16 @@
     }
   }
 
-  async function applyPenalty(id, action) {
-    const labels = { warn: "警告", mute: "禁言 7 天", ban: "封禁", unban: "解除限制" };
-    const reason = window.prompt(`${labels[action]}的理由（会写审计）`, action === "warn" ? "提醒遵守社区公约" : "");
+  async function applyPenalty(id, action, days = null) {
+    const label = action === "mute" ? `禁言 ${days || 7} 天` : ({ warn: "警告", ban: "封禁", unban: "解除限制" }[action] || action);
+    const reason = window.prompt(`${label}的理由（会写审计）`, action === "warn" ? "提醒遵守社区公约" : "");
     if (reason === null) return;
     try {
       await api(`/admin/community/users/${encodeURIComponent(id)}/penalty`, {
         method: "POST",
-        body: { action, days: action === "mute" ? 7 : null, reason },
+        body: { action, days: action === "mute" ? (days || 7) : null, reason },
       });
-      toast(`${labels[action]}已记录`, "ok");
+      toast(`${label}已记录`, "ok");
       await loadUsers($("user-q")?.value.trim() || "");
       await loadAudit();
     } catch (error) {
@@ -461,6 +516,34 @@
       loadQueue();
     });
   });
+  document.querySelectorAll("[data-queue-type]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("[data-queue-type]").forEach((item) => item.classList.toggle("active", item === button));
+      document.querySelectorAll("[data-queue-risk]").forEach((item) => item.classList.remove("active"));
+      state.queueType = button.dataset.queueType;
+      state.queueRisk = "";
+      loadQueue();
+    });
+  });
+  document.querySelectorAll("[data-queue-risk]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("[data-queue-risk]").forEach((item) => item.classList.toggle("active", item === button));
+      document.querySelectorAll("[data-queue-type]").forEach((item) => item.classList.remove("active"));
+      state.queueRisk = button.dataset.queueRisk;
+      state.queueType = "";
+      loadQueue();
+    });
+  });
+  $("queue-search").addEventListener("submit", (event) => {
+    event.preventDefault();
+    state.queueQuery = $("queue-q").value.trim();
+    loadQueue();
+  });
+  $("queue-search-clear").addEventListener("click", () => {
+    $("queue-q").value = "";
+    state.queueQuery = "";
+    loadQueue();
+  });
   document.querySelectorAll("[data-report-status]").forEach((button) => {
     button.addEventListener("click", () => {
       document.querySelectorAll("[data-report-status]").forEach((item) => item.classList.toggle("active", item === button));
@@ -487,7 +570,7 @@
   });
   $("user-list").addEventListener("click", (event) => {
     const button = event.target.closest("[data-user-penalty]");
-    if (button) applyPenalty(button.dataset.id, button.dataset.userPenalty);
+    if (button) applyPenalty(button.dataset.id, button.dataset.userPenalty, Number(button.dataset.days) || null);
   });
   $("merchant-form").addEventListener("submit", saveMerchant);
   $("user-search").addEventListener("submit", (event) => {

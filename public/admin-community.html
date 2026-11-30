@@ -76,6 +76,7 @@
                 <div><span>今日已处理</span><b id="kpi-actions">0</b></div>
                 <div><span>不卖排名 / 商家不可删评</span><b class="ok">规则已锁定</b></div>
               </div>
+              <div id="health-bars" class="health-bars" aria-label="近 7 天社区健康"></div>
             </section>
           </div>
           <div class="overview-grid">
@@ -109,6 +110,18 @@
               <button type="button" data-queue-status="author_only">仅作者可见</button>
               <button type="button" data-queue-status="removed">已移除</button>
             </div>
+            <div class="filters">
+              <button type="button" class="active" data-queue-type="">全部内容</button>
+              <button type="button" data-queue-type="merchant_offer">优惠</button>
+              <button type="button" data-queue-type="user_review">晒图</button>
+              <button type="button" data-queue-type="user_suggestion">建议</button>
+              <button type="button" data-queue-risk="risky">高风险</button>
+            </div>
+            <form id="queue-search" class="queue-search">
+              <input id="queue-q" type="search" placeholder="搜标题 / 正文 / 作者邮箱…" aria-label="搜索审核队列" />
+              <button type="submit">搜索</button>
+              <button type="button" id="queue-search-clear">清除</button>
+            </form>
             <div id="queue-list" class="card-list"></div>
           </div>
         </div>

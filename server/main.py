@@ -226,18 +226,33 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 self.reply({"merchant": community._merchant_for_user(user["id"])})
             elif community is not None and re.fullmatch(r"/api/community/posts/[^/]+", path):
                 post_id = path.rsplit("/", 1)[-1]
-                self.reply(community.post_detail(post_id, viewer=self.optional_user()))
+                query = parse_qs(urlsplit(self.path).query)
+                self.reply(community.post_detail(
+                    post_id,
+                    viewer=self.optional_user(),
+                    comment_sort=(query.get("commentSort") or ["latest"])[0],
+                ))
             elif community is not None and path == "/api/admin/community/overview":
                 self.admin_token()
                 self.reply(community.admin_overview())
             elif community is not None and path == "/api/admin/community/queue":
                 self.admin_token()
                 query = parse_qs(urlsplit(self.path).query)
-                self.reply(community.admin_queue((query.get("status") or ["pending"])[0]))
+                self.reply(community.admin_queue(
+                    (query.get("status") or ["pending"])[0],
+                    post_type=(query.get("type") or [None])[0],
+                    risk=(query.get("risk") or [None])[0],
+                    q=(query.get("q") or [None])[0],
+                ))
             elif community is not None and path == "/api/admin/community/posts":
                 self.admin_token()
                 query = parse_qs(urlsplit(self.path).query)
-                self.reply(community.admin_queue((query.get("status") or ["pending"])[0]))
+                self.reply(community.admin_queue(
+                    (query.get("status") or ["pending"])[0],
+                    post_type=(query.get("type") or [None])[0],
+                    risk=(query.get("risk") or [None])[0],
+                    q=(query.get("q") or [None])[0],
+                ))
             elif community is not None and path == "/api/admin/community/reports":
                 self.admin_token()
                 query = parse_qs(urlsplit(self.path).query)

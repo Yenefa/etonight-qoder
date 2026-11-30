@@ -376,6 +376,34 @@ class CommunityTests(unittest.TestCase):
         unfollow = self.service.toggle_follow(self.user, "merchant", post["merchant"]["id"])
         self.assertFalse(unfollow["following"])
 
+    def test_comment_media_and_comment_sort(self):
+        post = self.seed_offer()
+        photo = self.photo()
+        comment = self.service.add_comment(
+            self.user,
+            post["id"],
+            {"body": "带图评论", "kind": "comment", "photoIds": [photo["id"]]},
+        )["comment"]
+        self.assertTrue(comment["media"])
+        images = self.service.post_detail(post["id"], self.user, comment_sort="images")["post"]
+        self.assertTrue(any(item["media"] for item in images["comments"]))
+        helpful = self.service.post_detail(post["id"], self.user, comment_sort="helpful")["post"]
+        self.assertEqual(helpful["id"], post["id"])
+
+    def test_admin_queue_context_filters_and_weekly_health(self):
+        queue = self.service.admin_queue("pending", post_type="merchant_offer")
+        self.assertTrue(queue["posts"])
+        context = queue["posts"][0]["adminContext"]
+        self.assertIn("authorHistory", context)
+        self.assertIn("priceBenchmark", context)
+        risky = self.service.admin_queue("pending", risk="risky")
+        self.assertTrue(risky["posts"])
+        by_email = self.service.admin_queue("pending", q="demo-new@demo.local")
+        self.assertTrue(by_email["posts"])
+        self.assertEqual(len(self.service.admin_overview()["weekly"]), 7)
+        self.assertIn("stats", self.service.feed())
+
+
 
 if __name__ == "__main__":
     unittest.main()
