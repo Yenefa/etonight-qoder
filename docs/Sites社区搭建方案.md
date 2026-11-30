@@ -229,7 +229,7 @@ feed 发布器当前在本地走 base64 `/uploads`；Sites 8KB body 会失败。
 | `COMMUNITY_DEV_OTP` | **不设置** | 生产禁止开发验证码 |
 | Storage | 图片直传 | `/uploads` 503 `STORAGE_NOT_CONFIGURED` |
 
-建议同时设置 `FEED_ENABLED=1` 作为 feed 路由开关；未就绪时保持 0，旧社区继续工作。
+建议同时设置 `FEED_ENABLED=1` 作为 feed 路由开关；未就绪时保持 0，旧社区继续工作。未开启时 `/api/community/*` 与 `/api/admin/community/*` 统一返回 `503 FEED_DISABLED`（不返回 404），旧社区接口与静态页不受影响。
 
 ### 6.3 迁移与函数
 

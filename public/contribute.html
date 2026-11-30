@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>一起补全真实店铺 · 今晚吃什么</title>
+  <link rel="stylesheet" href="/community.css" />
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div>
+        <h1>一起补全真实店铺</h1>
+        <p class="muted">拍一张门店/摊位照片 + 定位，审核通过后 +50 贡献积分（演示积分，不构成现金承诺）。</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <a class="home" href="/community.html">饭搭子社区</a>
+        <a class="home" href="/">返回首页</a>
+      </div>
+    </header>
+
+    <section class="card" id="auth-card">
+      <h2>先登录</h2>
+      <p class="muted" id="auth-status">用邮箱验证码登录，换设备也能看到同一份积分。</p>
+      <div id="auth-request">
+        <label class="field"><span>邮箱</span>
+          <input id="email" type="email" autocomplete="email" placeholder="you@example.com" />
+        </label>
+        <button id="request-code">获取验证码</button>
+      </div>
+      <div id="auth-verify" class="hidden">
+        <label class="field"><span>6 位验证码</span>
+          <input id="code" inputmode="numeric" maxlength="6" placeholder="123456" />
+        </label>
+        <div class="row">
+          <button id="verify-code">登录</button>
+          <button id="resend-code" class="secondary">重新获取</button>
+        </div>
+      </div>
+      <div id="auth-notice" class="notice hidden"></div>
+    </section>
+
+    <section class="card hidden" id="account-card">
+      <div class="row" style="align-items:center">
+        <div>
+          <h2 style="margin:0">已登录</h2>
+          <p class="muted" id="account-email"></p>
+        </div>
+        <div style="text-align:right">
+          <div class="pill ok">贡献积分 <b id="points">0</b></div>
+          <button id="logout" class="ghost" style="margin-top:8px">退出</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card hidden" id="submit-card">
+      <h2>提交一家新店</h2>
+      <p class="muted">只收数据库里还没有的新店；同校区同名会直接拒绝，500 米内近似会标记待合并。照片需本人拍摄或取得授权。</p>
+      <div class="row">
+        <label class="field"><span>学校</span><select id="campus"></select></label>
+        <label class="field"><span>类型</span>
+          <select id="kind">
+            <option value="shop">门店</option>
+            <option value="stall">校门摊位</option>
+            <option value="canteen">食堂档口</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field"><span>区域</span><select id="region"></select></label>
+        <label class="field"><span>分类</span><select id="category"></select></label>
+      </div>
+      <label class="field"><span>店名</span><input id="name" maxlength="40" placeholder="招牌名，不要写“很好吃”" /></label>
+      <div class="row">
+        <label class="field"><span>人均（元，可留空）</span><input id="price" type="number" min="0" max="100" value="0" /></label>
+        <label class="field"><span>营业时间说明（可留空）</span><input id="hours-note" maxlength="120" placeholder="例如 17:00–23:00 / 雨天不出摊" /></label>
+      </div>
+      <label class="field"><span>地址 / 可读位置</span><input id="address" maxlength="120" placeholder="例如 东门夜市 3 号" /></label>
+      <label class="field"><span>摊位位置说明（摊位必填）</span><input id="location-note" maxlength="120" placeholder="例如 校门西侧第三辆餐车，位置以现场为准" /></label>
+      <label class="field"><span>一句话描述（可留空）</span><textarea id="description" maxlength="200"></textarea></label>
+
+      <div class="field">
+        <span>定位</span>
+        <div class="row">
+          <input id="lat" type="number" step="any" placeholder="纬度" />
+          <input id="lng" type="number" step="any" placeholder="经度" />
+          <button id="locate" class="secondary" type="button">用我的位置</button>
+        </div>
+        <p class="muted">手机 GPS 为 WGS-84；导航会先按“位置待核实”处理，不会伪造高德坐标。</p>
+      </div>
+
+      <div class="field">
+        <span>照片（1–3 张，JPG/PNG/WebP，每张 ≤1.5MB）</span>
+        <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+        <div class="photo-grid" id="photo-preview"></div>
+      </div>
+      <label class="muted" style="display:flex;gap:8px;align-items:flex-start">
+        <input id="authorize" type="checkbox" style="width:auto;margin-top:3px" />
+        我确认照片为本人拍摄或已取得授权，并允许本项目在校园内测中展示。
+      </label>
+      <div id="submit-notice" class="notice hidden"></div>
+      <button id="submit" style="margin-top:12px">提交审核</button>
+    </section>
+
+    <section class="card hidden" id="mine-card">
+      <h2>我的提交</h2>
+      <div id="mine-list"></div>
+    </section>
+
+    <p class="muted" style="text-align:center;margin-top:22px">
+      管理入口：<a href="/admin.html">/admin.html</a> · 校园共建试点，不含现金承诺
+    </p>
+  </main>
+  <script src="/community.js" defer></script>
+</body>
+</html>

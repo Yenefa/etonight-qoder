@@ -2,6 +2,8 @@
   const API = location.hostname.endsWith(".qoder.website") || location.hostname.endsWith(".qoder.zone")
     ? "/functions/v1/app/api"
     : "/api";
+  const SITES = API.startsWith("/functions/");
+  const FEED_BASE = SITES ? "/community.html" : "/community";
   const TOKEN_KEY = "te-user-token";
   const CAMPUS_KEY = "te-campus";
   const appShell = document.getElementById("app-shell");
@@ -75,6 +77,38 @@
   const esc = (value) =>
     String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
+  function feedHref(path) {
+    const clean = String(path || "/community");
+    if (!SITES || (clean !== "/community" && !clean.startsWith("/community/"))) return clean;
+    const suffix = clean.slice("/community".length);
+    return suffix ? `${FEED_BASE}#${suffix}` : FEED_BASE;
+  }
+
+  function goFeed(path) {
+    location.href = feedHref(path);
+  }
+
+  function rewriteFeedLinks(root) {
+    if (!SITES || !root) return;
+    root.querySelectorAll('a[href^="/community"]').forEach((anchor) => {
+      anchor.setAttribute("href", feedHref(anchor.getAttribute("href")));
+    });
+  }
+
+  function routePath() {
+    if (SITES && location.hash.startsWith("#/")) return `/community${location.hash.slice(1)}`;
+    const path = location.pathname.replace(/\/+$/, "") || "/community";
+    if (SITES && (path === "/community.html" || path === "/community-feed.html")) return "/community";
+    return path;
+  }
+
+  if (SITES) {
+    new MutationObserver(() => {
+      rewriteFeedLinks(app);
+      rewriteFeedLinks(modalRoot);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
   const ICONS = {
     home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/>',
     book: '<path d="M2 4h6a4 4 0 0 1 4 4v12a4 4 0 0 0-4-4H2Z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a4 4 0 0 1 4-4h6Z"/>',
@@ -101,6 +135,7 @@
 
   function safeUrl(value) {
     const url = String(value || "");
+    if (SITES && url.startsWith("/api/")) return `/functions/v1/app/api${url.slice(4)}`;
     if (/^\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$/.test(url)) return url;
     if (/^https?:\/\//i.test(url)) return url;
     return "/food-fallback.svg";
@@ -210,6 +245,8 @@
     appShell.classList.toggle("no-nav", !nav);
     appShell.classList.toggle("composer-shell", composer);
     app.innerHTML = html;
+    rewriteFeedLinks(app);
+    rewriteFeedLinks(modalRoot);
     if (state.restoreScroll !== null) {
       const y = state.restoreScroll;
       state.restoreScroll = null;
@@ -996,7 +1033,7 @@
       });
       closeModal();
       toast(result.hidden ? "已收到举报，内容已先隐藏，管理员会优先处理" : "已收到举报，处理结果会通知你", "ok");
-      if (result.hidden) setTimeout(() => { location.href = "/community"; }, 700);
+      if (result.hidden) setTimeout(() => { goFeed("/community"); }, 700);
       else await route();
     } catch (error) {
       toast(error.message, "error");
@@ -1010,7 +1047,7 @@
         setToken("");
         state.my = null;
         toast("已退出");
-        location.href = "/community";
+        goFeed("/community");
         return;
       }
       if (action === "campus-toggle") {
@@ -1040,7 +1077,7 @@
       }
       if (action === "compose") {
         if (!state.user) return openLogin();
-        location.href = "/community/new";
+        goFeed("/community/new");
         return;
       }
       if (action === "want" || action === "helpful") {
@@ -1057,7 +1094,7 @@
         return route();
       }
       if (action === "share") {
-        const url = `${location.origin}/community/post/${el.dataset.id}`;
+        const url = `${location.origin}${feedHref(`/community/post/${el.dataset.id}`)}`;
         if (navigator.share) {
           await navigator.share({ title: "饭搭子社区", text: "看看这条校园饭搭子动态", url });
         } else {
@@ -1159,12 +1196,29 @@
       }
       try {
         toast("正在上传图片…");
-        const data = await fileToBase64(file);
-        const result = await api("/uploads", {
-          method: "POST",
-          body: { name: file.name, type: file.type, data },
-        });
-        state.photos.push(result.photo);
+        if (SITES) {
+          const sign = await api("/uploads", {
+            method: "POST",
+            body: { name: file.name, type: file.type, size: file.size },
+          });
+          const uploadUrl = sign.uploadUrl || sign.url || sign.signedUrl;
+          if (!uploadUrl) throw new Error("上传地址不可用");
+          const put = await fetch(uploadUrl, {
+            method: "PUT",
+            headers: sign.headers || {},
+            body: file,
+          });
+          if (!put.ok) throw new Error("照片上传失败");
+          const done = await api(`/uploads/${encodeURIComponent(sign.photoId)}/complete`, { method: "POST" });
+          state.photos.push(done.photo);
+        } else {
+          const data = await fileToBase64(file);
+          const result = await api("/uploads", {
+            method: "POST",
+            body: { name: file.name, type: file.type, data },
+          });
+          state.photos.push(result.photo);
+        }
       } catch (error) {
         toast(error.message, "error");
       }
@@ -1212,7 +1266,7 @@
       state.photos = [];
       const post = result.post;
       toast(post.status === "published" ? "已发布" : "已提交审核，通过后会出现在信息流", "ok");
-      location.href = post.status === "published" ? `/community/post/${post.id}` : "/community/me";
+      goFeed(post.status === "published" ? `/community/post/${post.id}` : "/community/me");
     } catch (error) {
       toast(error.message, "error");
       if (button) { button.disabled = false; button.textContent = type.startsWith("merchant_") ? "提交审核" : "发布"; }
@@ -1236,7 +1290,7 @@
   }
 
   async function route() {
-    const raw = location.pathname.replace(/\/+$/, "") || "/community";
+    const raw = routePath();
     if (raw.startsWith("/community/post/")) {
       return renderDetail(decodeURIComponent(raw.slice("/community/post/".length)));
     }
@@ -1277,6 +1331,11 @@
     await route();
   }
 
+  window.addEventListener("hashchange", () => {
+    state.restoreScroll = 0;
+    void route();
+  });
+
   app.addEventListener("click", (event) => {
     const actionEl = event.target.closest("[data-action]");
     if (actionEl) {
@@ -1286,7 +1345,7 @@
     }
     const card = event.target.closest("[data-href]");
     if (card && !event.target.closest("button,a")) {
-      location.href = card.dataset.href;
+      goFeed(card.dataset.href);
     }
   });
 

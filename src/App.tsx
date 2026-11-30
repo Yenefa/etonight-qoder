@@ -703,9 +703,7 @@ export default function App() {
       setTab("catalog");
       setCategory("全部");
     } else if (campaign.linkUrl === "community") {
-      window.location.assign("/community.html");
-    } else if (campaign.linkUrl === "community") {
-      window.location.href = "/community.html";
+      window.location.assign("/contribute.html");
     }
   };
 
@@ -1091,7 +1089,7 @@ export default function App() {
                       }
                       window.location.href = native
                         ? `${getEndpoint()}/community`
-                        : "/community";
+                        : "/community.html";
                       return;
                     }
                     setTab(item.id);

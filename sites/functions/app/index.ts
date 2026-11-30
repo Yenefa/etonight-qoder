@@ -7,6 +7,7 @@ import { catalog } from "./catalog.mjs";
 import { campuses } from "./campuses.mjs";
 import { campaigns } from "./campaigns.mjs";
 import { createCommunityService, CommunityProblem } from "./community.mjs";
+import { createFeedService } from "./feed.mjs";
 import { createAiProvider } from "./ai-provider.mjs";
 import { createAiService } from "./ai-service.mjs";
 
@@ -85,7 +86,17 @@ try {
   community = null;
 }
 
-const handle = application({ db, catalog, campuses, campaigns, community, ai });
+// The feed ships enabled with this release; FEED_ENABLED=0 remains a kill switch.
+let feed = null;
+if (community && Deno.env.get("FEED_ENABLED") !== "0") {
+  try {
+    feed = createFeedService({ db, community, catalog, campuses });
+  } catch {
+    feed = null;
+  }
+}
+
+const handle = application({ db, catalog, campuses, campaigns, community, ai, feed });
 
 Deno.serve(async (request) => {
   let context;

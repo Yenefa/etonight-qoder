@@ -33,6 +33,24 @@ async function hash(text) {
 }
 const normalizeName = (value) =>
   String(value ?? "").toLowerCase().replace(/[\s·・,，。.()（）\-_/\\]/g, "");
+const defaultNickname = (emailValue) => {
+  const local = String(emailValue ?? "").split("@")[0].trim();
+  const cleaned = local.replace(/[^0-9A-Za-z\u4e00-\u9fff_-]+/g, "");
+  return [...cleaned].slice(0, 18).join("") || "同学";
+};
+// Mirrors server/community.py user_from_token/verify_code. Only an active mute is
+// exposed; the Sites column defaults to now() for accounts that were never muted.
+const userProfile = (user) => {
+  const mutedMs = Date.parse(String(user.muted_until ?? ""));
+  const muted = Number.isFinite(mutedMs) && mutedMs / 1000 > Date.now() / 1000 ? mutedMs / 1000 : 0;
+  return {
+    id: user.id,
+    email: user.email,
+    nickname: user.nickname || defaultNickname(user.email),
+    mutedUntil: muted,
+    banned: Boolean(user.banned),
+  };
+};
 
 function haversineMeters(lat1, lng1, lat2, lng2) {
   const rad = (d) => (d * Math.PI) / 180;
@@ -118,6 +136,8 @@ export async function createCommunityService({
     await db.from("otp_codes").delete().eq("email", address);
     let user = await one("users", [["email", address]]);
     if (!user) {
+      // Keep the base insert migration-friendly: nickname/muted_until/banned are
+      // optional columns and the profile falls back when they are absent.
       const created = { id: id("u"), email: address, created_at: iso(nowMs()) };
       await db.from("users").insertIfAbsent(created, { onConflict: "email" });
       user = await one("users", [["email", address]]);
@@ -127,7 +147,7 @@ export async function createCommunityService({
       token_hash: await hash(sessionToken), user_id: user.id,
       expires: iso(nowMs() + USER_SESSION_DAYS * 86400 * 1000),
     });
-    return { token: sessionToken, user: { id: user.id, email: user.email }, points: await points(user.id) };
+    return { token: sessionToken, user: userProfile(user), points: await points(user.id) };
   };
 
   const userFromToken = async (tokenValue) => {
@@ -137,7 +157,7 @@ export async function createCommunityService({
       throw new CommunityProblem("登录已过期，请重新登录", 401, "AUTH_REQUIRED");
     const user = await one("users", [["id", session.user_id]]);
     if (!user) throw new CommunityProblem("登录已过期，请重新登录", 401, "AUTH_REQUIRED");
-    return { id: user.id, email: user.email };
+    return userProfile(user);
   };
   const logoutUser = async (tokenValue) => {
     if (tokenValue) await db.from("user_sessions").delete().eq("token_hash", await hash(String(tokenValue)));

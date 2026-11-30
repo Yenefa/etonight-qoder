@@ -2,6 +2,11 @@
   const API = location.hostname.endsWith(".qoder.website") || location.hostname.endsWith(".qoder.zone")
     ? "/functions/v1/app/api"
     : "/api";
+  const SITES = API.startsWith("/functions/");
+  const assetUrl = (value) => {
+    const url = String(value || "");
+    return SITES && url.startsWith("/api/") ? `/functions/v1/app/api${url.slice(4)}` : url;
+  };
   const TOKEN_KEY = "te-admin-token";
   const $ = (id) => document.getElementById(id);
   const state = {
@@ -132,7 +137,7 @@
           <span>${fmtTime(post.createdAt)}</span>
         </div>
         <p class="review-body">${esc(post.body)}</p>
-        ${media.length ? `<div class="review-media">${media.map((item) => `<img src="${esc(item.url)}" alt="" />`).join("")}</div>` : ""}
+        ${media.length ? `<div class="review-media">${media.map((item) => `<img src="${esc(assetUrl(item.url))}" alt="" />`).join("")}</div>` : ""}
         ${post.offer ? `<div class="review-offer">
           <div><span>优惠</span><b>${esc(post.offer.dealTitle)}</b></div>
           <div><span>现价 / 原价</span><b>${post.offer.price} / ${post.offer.originalPrice ?? "—"}</b></div>

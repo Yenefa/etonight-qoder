@@ -12,7 +12,7 @@ test.skip(
 );
 
 async function login(page: import("@playwright/test").Page, email: string) {
-  await page.goto(`${base}/community.html`);
+  await page.goto(`${base}/contribute.html`);
   await page.getByLabel("邮箱").fill(email);
   await page.getByRole("button", { name: "获取验证码" }).click();
   await expect(page.locator("#auth-verify")).toBeVisible();

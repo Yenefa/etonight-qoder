@@ -4,7 +4,7 @@ import { mkdir, copyFile, stat } from "node:fs/promises";
 const from = new URL("../sites/functions/app/", import.meta.url);
 const to = new URL("../sites/build/app/", import.meta.url);
 await mkdir(to, { recursive: true });
-for (const file of ["index.ts", "routes.mjs", "community.mjs", "ai-contract.mjs", "ai-provider.mjs", "ai-service.mjs", "catalog.mjs", "campuses.mjs", "campaigns.mjs"]) {
+for (const file of ["index.ts", "routes.mjs", "community.mjs", "feed.mjs", "ai-contract.mjs", "ai-provider.mjs", "ai-service.mjs", "catalog.mjs", "campuses.mjs", "campaigns.mjs"]) {
   await copyFile(new URL(file, from), new URL(file, to));
 }
 const catalogSize = (await stat(new URL("catalog.mjs", to))).size;

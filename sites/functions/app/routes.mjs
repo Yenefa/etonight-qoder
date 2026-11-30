@@ -351,7 +351,7 @@ export function createRoomService({ db, catalog, campuses = [], campaigns = [], 
   };
 }
 
-export function application({ db, catalog, campuses = [], campaigns = [], community = null, ai = null, ttl }) {
+export function application({ db, catalog, campuses = [], campaigns = [], community = null, ai = null, feed = null, ttl }) {
   const service = createRoomService({ db, catalog, campuses, campaigns, ttl });
   const campaignsView = (source, campusId) => {
     const now = Date.now();
@@ -405,6 +405,24 @@ export function application({ db, catalog, campuses = [], campaigns = [], commun
   const needCommunity = () => {
     if (!community) throw new Problem("社区服务未启用", 503, "COMMUNITY_DISABLED");
     return community;
+  };
+  const needFeed = () => {
+    // Feed ships enabled; FEED_ENABLED=0 disables it as a kill switch, in which
+    // case feed routes answer 503 while the legacy /community.html page remains.
+    if (!feed) throw new Problem("社区 feed 暂未开启", 503, "FEED_DISABLED");
+    return feed;
+  };
+  const optionalCommunityUser = async (request) => {
+    const token = communityToken(request);
+    if (!token) return null;
+    try {
+      return await community.userFromToken(token);
+    } catch (error) {
+      // Mirrors server/main.py optional_user(): an expired token falls back to an
+      // anonymous read instead of failing the public feed.
+      if (error instanceof CommunityProblem) return null;
+      throw error;
+    }
   };
 
   return async (request, ip) => {
@@ -556,6 +574,171 @@ export function application({ db, catalog, campuses = [], campaigns = [], commun
         await community.adminFromToken(adminToken(request));
         return json({ entries: await community.auditLog() });
       }
+
+      // ---- community feed (FEED_ENABLED, mirrors server/main.py) ----
+      if (path.startsWith("/api/community/") || path.startsWith("/api/admin/community/")) {
+        const service = needFeed();
+        needCommunity();
+
+        if (path === "/api/community/feed" && method === "GET") {
+          const params = new URL(request.url).searchParams;
+          return json(await service.feed(await optionalCommunityUser(request), {
+            campusId: params.get("campus"),
+            tab: params.get("tab") ?? "recommend",
+            type: params.get("type"),
+            q: params.get("q"),
+          }));
+        }
+        if (path === "/api/community/rules" && method === "GET") return json(service.rules());
+        if (path === "/api/community/me" && method === "GET") {
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.myCommunity(user));
+        }
+        if (path === "/api/community/merchant" && method === "GET") {
+          const user = await community.userFromToken(communityToken(request));
+          return json({ merchant: await service.myMerchant(user) });
+        }
+        const feedPostDetail = path.match(/^\/api\/community\/posts\/([^/]+)$/);
+        if (feedPostDetail && method === "GET") {
+          return json(await service.postDetail(feedPostDetail[1], await optionalCommunityUser(request)));
+        }
+        if (path === "/api/community/posts" && method === "POST") {
+          const body = await readBody(request);
+          if (client) limited(client);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.createPost(user, body));
+        }
+        const feedComments = path.match(/^\/api\/community\/posts\/([^/]+)\/comments$/);
+        if (feedComments && method === "POST") {
+          const body = await readBody(request);
+          if (client) limited(client);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.addComment(user, feedComments[1], body));
+        }
+        const feedPostReply = path.match(/^\/api\/community\/posts\/([^/]+)\/reply$/);
+        if (feedPostReply && method === "POST") {
+          const body = await readBody(request);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.replyPostSuggestion(user, feedPostReply[1], body.body));
+        }
+        const feedPostSuggestion = path.match(/^\/api\/community\/posts\/([^/]+)\/suggestion-status$/);
+        if (feedPostSuggestion && method === "POST") {
+          const body = await readBody(request);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.setPostSuggestion(user, feedPostSuggestion[1], body.status));
+        }
+        const feedPostReact = path.match(/^\/api\/community\/posts\/([^/]+)\/react$/);
+        if (feedPostReact && method === "POST") {
+          const body = await readBody(request);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.react(user, "post", feedPostReact[1], body.kind));
+        }
+        const feedCommentReply = path.match(/^\/api\/community\/comments\/([^/]+)\/reply$/);
+        if (feedCommentReply && method === "POST") {
+          const body = await readBody(request);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.replyComment(user, feedCommentReply[1], body.body));
+        }
+        const feedCommentStatus = path.match(/^\/api\/community\/comments\/([^/]+)\/status$/);
+        if (feedCommentStatus && method === "POST") {
+          const body = await readBody(request);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.setCommentSuggestion(user, feedCommentStatus[1], body.status));
+        }
+        const feedCommentReact = path.match(/^\/api\/community\/comments\/([^/]+)\/react$/);
+        if (feedCommentReact && method === "POST") {
+          const body = await readBody(request);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.react(user, "comment", feedCommentReact[1], body.kind));
+        }
+        if (path === "/api/community/reports" && method === "POST") {
+          const body = await readBody(request);
+          if (client) limited(client);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.reportContent(user, body));
+        }
+        if (path === "/api/community/follows" && method === "POST") {
+          const body = await readBody(request);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.toggleFollow(user, body.targetType, body.targetId));
+        }
+        if (path === "/api/community/appeals" && method === "POST") {
+          const body = await readBody(request);
+          const user = await community.userFromToken(communityToken(request));
+          return json(await service.createAppeal(user, body.actionId, body.reason));
+        }
+
+        if (path === "/api/admin/community/overview" && method === "GET") {
+          await community.adminFromToken(adminToken(request));
+          return json(await service.adminOverview());
+        }
+        if ((path === "/api/admin/community/queue" || path === "/api/admin/community/posts") && method === "GET") {
+          await community.adminFromToken(adminToken(request));
+          const status = new URL(request.url).searchParams.get("status") ?? "pending";
+          return json(await service.adminQueue(status));
+        }
+        if (path === "/api/admin/community/reports" && method === "GET") {
+          await community.adminFromToken(adminToken(request));
+          const status = new URL(request.url).searchParams.get("status") ?? "open";
+          return json(await service.adminReports(status));
+        }
+        const feedReportResolve = path.match(/^\/api\/admin\/community\/reports\/([^/]+)\/resolve$/);
+        if (feedReportResolve && method === "POST") {
+          const body = await readBody(request);
+          await community.adminFromToken(adminToken(request));
+          return json(await service.adminResolveReport(feedReportResolve[1], body.action, body.note));
+        }
+        if (path === "/api/admin/community/merchants" && method === "GET") {
+          await community.adminFromToken(adminToken(request));
+          return json(await service.adminMerchants());
+        }
+        if (path === "/api/admin/community/merchants" && method === "POST") {
+          const body = await readBody(request);
+          await community.adminFromToken(adminToken(request));
+          return json(await service.adminSaveMerchant(body.email, body.vendorId, body.name));
+        }
+        const feedMerchantStatus = path.match(/^\/api\/admin\/community\/merchants\/([^/]+)\/status$/);
+        if (feedMerchantStatus && method === "POST") {
+          const body = await readBody(request);
+          await community.adminFromToken(adminToken(request));
+          return json(await service.adminSetMerchantStatus(feedMerchantStatus[1], body.status));
+        }
+        if (path === "/api/admin/community/appeals" && method === "GET") {
+          await community.adminFromToken(adminToken(request));
+          const status = new URL(request.url).searchParams.get("status") ?? "open";
+          return json(await service.adminAppeals(status));
+        }
+        const feedAppealResolve = path.match(/^\/api\/admin\/community\/appeals\/([^/]+)\/resolve$/);
+        if (feedAppealResolve && method === "POST") {
+          const body = await readBody(request);
+          await community.adminFromToken(adminToken(request));
+          return json(await service.adminResolveAppeal(feedAppealResolve[1], body.outcome, body.note));
+        }
+        if (path === "/api/admin/community/users" && method === "GET") {
+          await community.adminFromToken(adminToken(request));
+          const q = new URL(request.url).searchParams.get("q");
+          return json(await service.adminUsers(q));
+        }
+        const feedUserPenalty = path.match(/^\/api\/admin\/community\/users\/([^/]+)\/penalty$/);
+        if (feedUserPenalty && method === "POST") {
+          const body = await readBody(request);
+          await community.adminFromToken(adminToken(request));
+          return json(await service.adminUserPenalty(feedUserPenalty[1], body.action, body.days, body.reason));
+        }
+        if (path === "/api/admin/community/audit" && method === "GET") {
+          await community.adminFromToken(adminToken(request));
+          const raw = new URL(request.url).searchParams.get("limit") ?? "120";
+          const limit = /^\d+$/.test(raw) ? Math.min(200, Math.max(1, Number(raw))) : 120;
+          return json({ entries: await service.adminAudit(limit) });
+        }
+        const feedReview = path.match(/^\/api\/admin\/community\/posts\/([^/]+)\/review$/);
+        if (feedReview && method === "POST") {
+          const body = await readBody(request);
+          await community.adminFromToken(adminToken(request));
+          return json(await service.adminReviewPost(feedReview[1], body.action, body.reason, body.note));
+        }
+      }
+
       const readMatch = path.match(/^\/api\/rooms\/([A-Z2-9]{6})$/);
       if (readMatch && method === "GET") return json({ room: await service.read(readMatch[1], tokenOf(request)) });
       if (path === "/api/rooms" && method === "POST") {

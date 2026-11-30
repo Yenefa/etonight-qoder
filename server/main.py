@@ -278,13 +278,13 @@ def make_server(service: RoomService, host="127.0.0.1", port=8787,
                 self.reply(service.campuses_doc or [])
             elif path == "/campaigns.json":
                 self.reply(community.campaigns() if community else (campaigns or []))
-            elif path == "/community" or path.startswith("/community/") or path == "/community-feed.html":
+            elif path == "/community" or path.startswith("/community/") or path in ("/community-feed.html", "/community.html"):
                 self.serve_static("/community-feed.html")
-            elif path == "/contribute":
-                self.serve_static("/community.html")
+            elif path in ("/contribute", "/contribute.html"):
+                self.serve_static("/contribute.html")
             elif path == "/admin":
                 self.serve_static("/admin.html")
-            elif path == "/admin/community":
+            elif path in ("/admin/community", "/admin-community.html"):
                 self.serve_static("/admin-community.html")
             elif path == "/catalog.json":
                 # Serve the validated catalog instead of the static copy so API
