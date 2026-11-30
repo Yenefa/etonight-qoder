@@ -241,6 +241,11 @@ class CommunityService:
                     report_count INTEGER NOT NULL DEFAULT 0,
                     created_at REAL NOT NULL, updated_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS comment_media (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    comment_id TEXT NOT NULL, url TEXT NOT NULL,
+                    sort INTEGER NOT NULL DEFAULT 0, photo_id TEXT
+                );
                 CREATE TABLE IF NOT EXISTS reactions (
                     user_id TEXT NOT NULL, target_type TEXT NOT NULL,
                     target_id TEXT NOT NULL, kind TEXT NOT NULL, created_at REAL NOT NULL,
@@ -290,6 +295,8 @@ class CommunityService:
                     ON community_posts(campus_id, status, published_at);
                 CREATE INDEX IF NOT EXISTS idx_community_comments_post
                     ON comments(post_id, created_at);
+                CREATE INDEX IF NOT EXISTS idx_comment_media_comment
+                    ON comment_media(comment_id, sort);
                 """
             )
             user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
@@ -1240,6 +1247,15 @@ class CommunityService:
             for row in db.execute("SELECT * FROM post_media WHERE post_id=? ORDER BY sort, id", (post_id,))
         ]
 
+    def _comment_media(self, db, comment_id):
+        return [
+            {"url": row["url"]}
+            for row in db.execute(
+                "SELECT * FROM comment_media WHERE comment_id=? ORDER BY sort, id",
+                (comment_id,),
+            )
+        ]
+
     def _offer(self, db, post_id):
         row = db.execute("SELECT * FROM post_offers WHERE post_id=?", (post_id,)).fetchone()
         if not row:
@@ -1272,6 +1288,7 @@ class CommunityService:
             "merchantReplyAt": row["merchant_reply_at"],
             "helpfulCount": row["helpful_count"],
             "viewerHelpful": helpful,
+            "media": self._comment_media(db, row["id"]),
             "createdAt": row["created_at"],
             "author": self._user_public(author),
             "isAuthor": bool(viewer and viewer["id"] == row["author_user_id"]),
@@ -1279,7 +1296,7 @@ class CommunityService:
             "canSetSuggestion": bool(can_manage and row["kind"] == "suggestion"),
         }
 
-    def _post_view(self, db, row, viewer, vendors, include_comments=False, include_email=False):
+    def _post_view(self, db, row, viewer, vendors, include_comments=False, include_email=False, comment_sort="latest"):
         author = self._user_row(db, row["author_user_id"])
         merchant = self._merchant_by_id(db, row["merchant_id"])
         vendor = vendors.get(row["vendor_id"])
@@ -1309,10 +1326,16 @@ class CommunityService:
         ).fetchone()
         comments = []
         if include_comments:
-            for comment in db.execute(
-                "SELECT * FROM comments WHERE post_id=? ORDER BY created_at DESC",
-                (row["id"],),
-            ).fetchall():
+            comment_sort = comment_sort if comment_sort in ("latest", "helpful", "images") else "latest"
+            comment_sql = "SELECT * FROM comments WHERE post_id=?"
+            comment_params = [row["id"]]
+            if comment_sort == "images":
+                comment_sql += " AND EXISTS (SELECT 1 FROM comment_media cm WHERE cm.comment_id=comments.id)"
+            if comment_sort == "helpful":
+                comment_sql += " ORDER BY helpful_count DESC, created_at DESC"
+            else:
+                comment_sql += " ORDER BY created_at DESC"
+            for comment in db.execute(comment_sql, tuple(comment_params)).fetchall():
                 comment_author = self._user_row(db, comment["author_user_id"])
                 if comment_author and comment_author["banned"] and not can_manage and not (viewer and viewer["id"] == comment["author_user_id"]):
                     continue
@@ -1433,9 +1456,28 @@ class CommunityService:
             else:
                 rows = rows[:50]
             posts = [self._post_view(db, row, viewer, vendors) for row in rows]
-        return {"posts": posts, "nextCursor": None, "serverTime": now, "campusId": campus_id, "tab": tab}
+            week_ago = now - 7 * 86400
+            stats = {
+                "suggestionsAdopted": db.execute(
+                    "SELECT COUNT(*) FROM community_posts WHERE type='user_suggestion' "
+                    "AND suggestion_status='adopted' AND updated_at>=?",
+                    (week_ago,),
+                ).fetchone()[0],
+                "newVendors": db.execute(
+                    "SELECT COUNT(*) FROM community_vendors WHERE active=1 AND created_at>=?",
+                    (week_ago,),
+                ).fetchone()[0],
+            }
+        return {
+            "posts": posts,
+            "nextCursor": None,
+            "serverTime": now,
+            "campusId": campus_id,
+            "tab": tab,
+            "stats": stats,
+        }
 
-    def post_detail(self, post_id, viewer=None):
+    def post_detail(self, post_id, viewer=None, comment_sort="latest"):
         self._expire_posts()
         with self.connection() as db:
             post = db.execute("SELECT * FROM community_posts WHERE id=?", (post_id,)).fetchone()
@@ -1448,7 +1490,11 @@ class CommunityService:
             if not self._can_view_post(post, viewer, can_manage):
                 raise Problem("帖子不可见", 404, "NOT_FOUND")
             vendors = self._vendor_lookup()
-            return {"post": self._post_view(db, post, viewer, vendors, include_comments=True)}
+            return {
+                "post": self._post_view(
+                    db, post, viewer, vendors, include_comments=True, comment_sort=comment_sort
+                )
+            }
 
     def create_post(self, user, payload):
         if not isinstance(payload, dict):
@@ -1608,12 +1654,28 @@ class CommunityService:
         kind = str(payload.get("kind") or "comment")
         if kind not in ("comment", "suggestion"):
             raise Problem("评论类型无效")
+        photo_ids = payload.get("photoIds") or []
+        if not isinstance(photo_ids, list) or len(photo_ids) > 3:
+            raise Problem("评论图片最多 3 张")
         now = _now()
         with self.transaction() as db:
             self._assert_can_write(db, user)
             post = db.execute("SELECT * FROM community_posts WHERE id=?", (post_id,)).fetchone()
             if not post or post["status"] != "published":
                 raise Problem("帖子不可评论", 404, "NOT_FOUND")
+            urls = []
+            for photo_id in photo_ids:
+                photo = db.execute(
+                    "SELECT * FROM photos WHERE id=? AND user_id=?",
+                    (str(photo_id), user["id"]),
+                ).fetchone()
+                if not photo:
+                    raise Problem("评论图片无效或不属于当前账号")
+                if db.execute("SELECT 1 FROM post_media WHERE photo_id=?", (photo_id,)).fetchone():
+                    raise Problem("图片已被其他帖子使用")
+                if db.execute("SELECT 1 FROM comment_media WHERE photo_id=?", (photo_id,)).fetchone():
+                    raise Problem("图片已被其他评论使用")
+                urls.append(photo["path"])
             comment_id = f"c_{secrets.token_hex(8)}"
             db.execute(
                 "INSERT INTO comments(id,post_id,author_user_id,kind,body,status,suggestion_status,"
@@ -1621,6 +1683,11 @@ class CommunityService:
                 "VALUES(?,?,?,?,?,'published',?,NULL,NULL,0,0,0,?,?)",
                 (comment_id, post_id, user["id"], kind, body, "open" if kind == "suggestion" else None, now, now),
             )
+            for index, url in enumerate(urls):
+                db.execute(
+                    "INSERT INTO comment_media(comment_id,url,sort,photo_id) VALUES(?,?,?,?)",
+                    (comment_id, url, index, photo_ids[index] if index < len(photo_ids) else None),
+                )
             db.execute("UPDATE community_posts SET comment_count=comment_count+1, updated_at=? WHERE id=?", (now, post_id))
             self.audit(user["nickname"], "create_comment", comment_id, f"{post_id}:{kind}", db=db)
             row = db.execute("SELECT * FROM comments WHERE id=?", (comment_id,)).fetchone()
@@ -1902,6 +1969,22 @@ class CommunityService:
         with self.connection() as db:
             now = _now()
             day_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            weekly = []
+            for offset in range(6, -1, -1):
+                start = day_start - offset * 86400
+                end = start + 86400
+                weekly.append({
+                    "label": datetime.fromtimestamp(start).strftime("%m-%d"),
+                    "posts": db.execute(
+                        "SELECT COUNT(*) FROM community_posts WHERE status='published' "
+                        "AND published_at>=? AND published_at<?",
+                        (start, end),
+                    ).fetchone()[0],
+                    "actions": db.execute(
+                        "SELECT COUNT(*) FROM moderation_actions WHERE created_at>=? AND created_at<?",
+                        (start, end),
+                    ).fetchone()[0],
+                })
             return {
                 "pending": db.execute("SELECT COUNT(*) FROM community_posts WHERE status='pending'").fetchone()[0],
                 "openReports": db.execute("SELECT COUNT(*) FROM reports WHERE status='open'").fetchone()[0],
@@ -1911,18 +1994,122 @@ class CommunityService:
                 "suggestionsAdopted": db.execute(
                     "SELECT COUNT(*) FROM community_posts WHERE type='user_suggestion' AND suggestion_status='adopted'"
                 ).fetchone()[0],
+                "weekly": weekly,
                 "serverTime": now,
             }
 
-    def admin_queue(self, status="pending"):
+    def _admin_post_context(self, db, row, vendors):
+        author = self._user_row(db, row["author_user_id"])
+        penalty = db.execute(
+            "SELECT * FROM user_penalties WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
+            (row["author_user_id"],),
+        ).fetchone()
+        merchant = self._merchant_by_id(db, row["merchant_id"]) if row["merchant_id"] else None
+        merchant_posts = []
+        if merchant:
+            merchant_posts = [
+                dict(item) for item in db.execute(
+                    "SELECT id,title,type,status,created_at FROM community_posts "
+                    "WHERE merchant_id=? ORDER BY created_at DESC LIMIT 4",
+                    (merchant["id"],),
+                ).fetchall()
+            ]
+            recent_actions = [
+                dict(item) for item in db.execute(
+                    "SELECT * FROM moderation_actions WHERE target_type='post' AND target_id IN "
+                    "(SELECT id FROM community_posts WHERE merchant_id=?) "
+                    "ORDER BY created_at DESC LIMIT 5",
+                    (merchant["id"],),
+                ).fetchall()
+            ]
+        else:
+            recent_actions = [
+                dict(item) for item in db.execute(
+                    "SELECT * FROM moderation_actions WHERE target_type='post' AND target_id=? "
+                    "ORDER BY created_at DESC LIMIT 5",
+                    (row["id"],),
+                ).fetchall()
+            ]
+        price_benchmark = []
+        if row["type"] == "merchant_offer" and row["vendor_id"]:
+            vendor = vendors.get(row["vendor_id"]) or {}
+            for item in self.catalog:
+                if item.get("id") == row["vendor_id"]:
+                    continue
+                if item.get("category") != vendor.get("category"):
+                    continue
+                if not item.get("price"):
+                    continue
+                price_benchmark.append({
+                    "name": item.get("name"),
+                    "price": item.get("price"),
+                    "priceMax": item.get("priceMax"),
+                    "region": item.get("region"),
+                })
+                if len(price_benchmark) >= 4:
+                    break
+        return {
+            "authorHistory": {
+                "nickname": author["nickname"] if author else "",
+                "email": author["email"] if author else "",
+                "createdAt": author["created_at"] if author else None,
+                "postCount": db.execute(
+                    "SELECT COUNT(*) FROM community_posts WHERE author_user_id=?",
+                    (row["author_user_id"],),
+                ).fetchone()[0],
+                "commentCount": db.execute(
+                    "SELECT COUNT(*) FROM comments WHERE author_user_id=?",
+                    (row["author_user_id"],),
+                ).fetchone()[0],
+                "lastPenalty": dict(penalty) if penalty else None,
+            },
+            "merchantHistory": (
+                {
+                    "name": merchant["name"],
+                    "status": merchant["status"],
+                    "verifiedAt": merchant["verified_at"],
+                    "recentPosts": merchant_posts,
+                }
+                if merchant else None
+            ),
+            "recentActions": recent_actions,
+            "priceBenchmark": price_benchmark,
+        }
+
+    def admin_queue(self, status="pending", post_type=None, risk=None, q=None):
         status = status if status in ("pending", "needs_changes", "author_only", "published", "removed") else "pending"
+        post_type = str(post_type or "").strip() or None
+        if post_type and post_type not in COMMUNITY_TYPES:
+            raise Problem("内容类型无效")
+        risk = str(risk or "").strip().lower() or None
+        if risk and risk not in ("high", "medium", "none", "risky"):
+            raise Problem("风险筛选无效")
         with self.connection() as db:
             vendors = self._vendor_lookup()
-            rows = db.execute(
-                "SELECT * FROM community_posts WHERE status=? ORDER BY created_at ASC",
-                (status,),
-            ).fetchall()
-            return {"posts": [self._post_view(db, row, None, vendors, include_email=True) for row in rows]}
+            sql = "SELECT * FROM community_posts WHERE status=?"
+            params = [status]
+            if post_type:
+                sql += " AND type=?"
+                params.append(post_type)
+            if risk == "risky":
+                sql += " AND risk_level != 'none'"
+            elif risk:
+                sql += " AND risk_level=?"
+                params.append(risk)
+            q = str(q or "").strip()
+            if q:
+                sql += (" AND (title LIKE ? OR body LIKE ? OR author_user_id IN "
+                        "(SELECT id FROM users WHERE email LIKE ? OR nickname LIKE ?))")
+                like = f"%{q}%"
+                params.extend([like, like, like, like])
+            sql += " ORDER BY created_at ASC"
+            rows = db.execute(sql, tuple(params)).fetchall()
+            posts = []
+            for row in rows:
+                view = self._post_view(db, row, None, vendors, include_email=True)
+                view["adminContext"] = self._admin_post_context(db, row, vendors)
+                posts.append(view)
+            return {"posts": posts}
 
     def admin_review_post(self, post_id, action, reason, note=None):
         if action not in ("approve", "changes", "author_only", "remove"):

@@ -49,6 +49,7 @@
 - **饭搭子社区（本地 MVP）**：新增 `/community` 信息流、帖子详情、商家/同学发布器、我的社区、社区公约与 `/admin/community` 管理台。支持商家优惠/新品/店铺日常、同学晒图/求推荐/给建议、评论与商家回复、建议状态、想吃/有用、关注、举报、分级审核、申诉与审计。商家不能删评；推荐流商家内容 ≤30%；优惠必须写清价格、原价、有效期、限量、用法，发布后改价需新建帖子。
 - **社区共建（#3–#8、#10、#11）**：邮箱 OTP（本地开发模式显示验证码）、门店/摊位提交、1–3 张照片、+50 贡献积分、同校同名拒绝 / 500 米近似标记、后台口令登录、提交审核/撤销/合并、活动 CRUD、审计日志。本地路由：共建页 `/contribute`、原后台 `/admin`；饭搭子 feed 为 `/community`、管理台 `/admin/community`。Sites 静态页为 `/community.html` 与 `/admin.html`（生产没有无扩展名重写，请使用 `.html`）。
 - **社区部署状态**：Python 本地与 Sites 云函数代码均已移植并上线；`/community.html`、`/admin.html` 200，`live.mjs` 20/20。`RESEND_API_KEY`、`RESEND_FROM`、`ADMIN_PASSCODE` 未配置时 OTP/后台返回 503；Sites Storage 签名直传已实现，仍需启用 Storage 与真机验收。配置清单见 `docs/社区生产配置清单.md`。
+- **设计稿补齐（2026-11-30）**：feed 顶部显示本周建议采纳/新摊入驻；评论支持图片与「最新/最有帮助/带图」排序；发布器支持预览；详情的优惠按「时间/限量/用法」三行展示；管理台队列增加作者/商家/价格/处置上下文、内容类型/风险筛选、搜索与 7 天健康图；用户处罚增加禁言 30 天。
 
 本版仍没有注册账号、广告、付费、AI 菜谱/商家推荐、众包、排行榜或三人房间；社区评论已支持。食材合成结果始终由本地规则引擎生成：手动合成不联网；只有主动使用「AI 自然语言偏好」并点击「解析需求」时，才把该句需求发送给服务端配置的模型供应商。解析失败或 AI 关闭不影响手动合成，原始输入不写入本机存储、数据库或日志。
 
@@ -189,7 +190,7 @@ Windows 最后一行使用 `gradlew.bat assembleDebug`。构建出的是 debug A
 ## 验证
 
 ```bash
-npm test               # 86 项 Python 服务端/HTTP/社区/工作台测试（含 AI 37 项、饭搭子社区 10 项），自动选择 Python
+npm test               # 88 项 Python 服务端/HTTP/社区/工作台测试（含 AI 37 项、饭搭子社区 12 项），自动选择 Python
 npm run test:ai        # 23 项共享 TS 契约测试
 npm run test:ai:sites  # 65 项 Sites Provider + service 测试
 npm run test:data      # 11 项 CSV/导入/校区校验测试
@@ -204,7 +205,7 @@ npm run build
 ```bash
 npx playwright install chromium
 npm run build
-npm run test:e2e          # 102 项（101 通过 + 1 个 Sites-only 跳过；含 AI/社区/饭搭子）
+npm run test:e2e          # 105 项（104 通过 + 1 个 Sites-only 跳过；含 AI/社区/饭搭子）
 npm run test:ai           # 仅共享契约，不调用真实 Provider
 npx playwright test tests/ai-preferences.spec.ts  # AI 页面流程 19 项
 npm run test:ingredients  # 食材合成回归 35 项（引擎 + 页面）
@@ -215,12 +216,12 @@ Sites 云函数后端的本地等价性验证（不需要云端资源）：
 ```bash
 npm run test:sites
 npm run build
-E2E_BACKEND=sites npx playwright test   # 86 通过 / 16 跳过（社区/饭搭子 6 项 + 后台本地专属 10 项）
+E2E_BACKEND=sites npx playwright test   # 86 通过 / 19 跳过（社区/饭搭子 9 项 + 后台本地专属 10 项）
 ```
 
 若要验证生产前缀，先 `VITE_BACKEND=sites npm run build` 再跑同一套测试；公网接口与并发/隐私用 `SITE_URL=... node sites/verify/live.mjs`，社区生产就绪检查用 `SITE_URL=... npm run verify:community`（默认不发信、不写数据）。配置与人工双机闭环见 `docs/社区生产配置清单.md`。
 
-测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。86 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、饭搭子帖子/评论/建议/举报/申诉/关注、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 37 项 AI 契约/服务/HTTP 测试。浏览器回归 102 项：101 通过 + 1 个 Sites-only 用例跳过；覆盖双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区共建、饭搭子、后台导出/补数、19 项 AI 流程，以及导航/壳宽 2 项一致性。Sites shim 86 通过 / 16 跳过（社区/饭搭子 6 项 + 后台本地专属 10 项）。
+测试使用两个独立浏览器上下文，让两边各自操作真实按钮；没有「模拟对方选择」的产品功能。88 项 Python 测试覆盖并发加入、社区 OTP/审核/积分、饭搭子帖子/评论/建议/举报/申诉/关注、评论图片/排序、管理台上下文/筛选、真实交集、无交集、隐私、幂等、过期、重启恢复、历史轮次隔离、房间主题、本地工作台补数与 37 项 AI 契约/服务/HTTP 测试。浏览器回归 105 项：104 通过 + 1 个 Sites-only 用例跳过；覆盖双人闭环、食材引擎与页面流程、营业时间/导航、多校区/活动、社区共建、饭搭子、后台导出/补数、19 项 AI 流程，以及导航/壳宽 2 项一致性。Sites shim 86 通过 / 19 跳过（社区/饭搭子 9 项 + 后台本地专属 10 项）。
 
 完整验证边界与未验收项见 `docs/验收记录.md`。仓库的 Verify 工作流会执行数据校验、服务端测试、数据测试和前端构建；Build Android APK 工作流可以手动触发生成 APK。
 

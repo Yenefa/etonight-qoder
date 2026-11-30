@@ -38,6 +38,60 @@ test("community shell and bottom nav match the app widths", async ({ page }) => 
     expect(feedNav, `nav width at ${width}px`).toBe(appNav);
   }
 });
+test("comment images and comment sort work", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const body = `带图评论 ${Date.now()}`;
+  try {
+    await login(page, `comment-${Date.now()}@example.com`);
+    const feed = await (await page.request.get(`${base}/api/community/feed`)).json();
+    const post = feed.posts.find((item: { status: string }) => item.status === "published");
+    await page.goto(`${base}/community/post/${post.id}`);
+    await page.locator("#comment-input").fill(body);
+    await page.locator("#comment-photos").setInputFiles({
+      name: "comment.png",
+      mimeType: "image/png",
+      buffer: PNG,
+    });
+    await page.locator("#comment-form button[type=submit]").click();
+    const comment = page.locator(".comment", { hasText: body });
+    await expect(comment).toBeVisible();
+    await expect(comment.locator(".comment-media img")).toHaveCount(1);
+    await page.locator(".comment-sort button", { hasText: "带图" }).click();
+    await expect(page.locator(".comment-sort button.active")).toHaveText("带图");
+    await expect(page.locator(".comment", { hasText: body })).toBeVisible();
+    await page.locator(".comment-sort button", { hasText: "最有帮助" }).click();
+    await expect(page.locator(".comment-sort button.active")).toHaveText("最有帮助");
+  } finally {
+    await context.close();
+  }
+});
+
+test("composer preview shows the current draft", async ({ page }) => {
+  await login(page, `preview-${Date.now()}@example.com`);
+  await page.goto(`${base}/community/new`);
+  await page.locator("#post-title").fill("预览测试标题");
+  await page.locator("#post-body").fill("预览测试正文，确认发布前能看到草稿。");
+  await page.locator("[data-action=preview-post]").click();
+  await expect(page.locator(".preview-modal")).toBeVisible();
+  await expect(page.locator(".preview-modal")).toContainText("预览测试标题");
+  await expect(page.locator(".preview-modal")).toContainText("预览测试正文");
+  await page.locator(".preview-modal .modal-close").click();
+  await expect(page.locator(".preview-modal")).toHaveCount(0);
+});
+
+test("admin queue exposes context filters and weekly health", async ({ page }) => {
+  await adminLogin(page);
+  await page.getByRole("button", { name: /审核队列/ }).click();
+  await expect(page.locator(".review-card").first()).toBeVisible();
+  await expect(page.locator(".review-context").first()).toBeVisible();
+  await expect(page.locator(".context-block", { hasText: "作者上下文" })).toBeVisible();
+  await page.getByRole("button", { name: "高风险", exact: true }).click();
+  await expect(page.locator(".review-card").first()).toBeVisible();
+  await page.getByRole("button", { name: "概览", exact: true }).click();
+  await expect(page.locator(".health-day")).toHaveCount(7);
+});
+
 
 async function login(page: import("@playwright/test").Page, email: string) {
   await page.goto(`${base}/community`);

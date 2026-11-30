@@ -844,3 +844,55 @@ ul { margin: 0; padding: 0; list-style: none; }
   .app-shell { min-height: 100dvh; }
   .feed { padding-left: 18px; padding-right: 18px; }
 }
+
+/* design parity additions */
+.comment-media {
+  display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap;
+}
+.comment-media img {
+  width: 78px; height: 78px; object-fit: cover;
+  border-radius: 9px; border: 1px solid var(--line);
+}
+.comments-head .chips button {
+  padding: 2px 7px; border-radius: 999px;
+  background: #f6ecdd; color: #8f7d6d; font-size: 8px;
+}
+.comments-head .chips button.active {
+  background: #ffe8e1; color: var(--red-dark); font-weight: 800;
+}
+.offer-structured .offer-deal {
+  margin-top: 5px; color: var(--red-dark);
+  font-size: 17px; font-weight: 900; letter-spacing: -.4px;
+}
+.offer-structured .offer-stamp { position: static; display: inline-block; margin-top: 5px; }
+.offer-detail-rows {
+  display: grid; gap: 4px; margin-top: 7px;
+  padding-top: 7px; border-top: 1px dashed #e9b4a4;
+  color: #7a6a60; font-size: 9px;
+}
+.offer-detail-rows div { display: flex; gap: 10px; }
+.offer-detail-rows span { flex: 0 0 28px; color: #a18e7a; }
+.offer-detail-rows b { color: var(--ink); font-weight: 650; }
+.composer-top .preview-btn {
+  color: var(--red-dark); font-size: 10px; font-weight: 800;
+  padding: 5px 9px; border-radius: 999px; background: #ffe8e1;
+}
+.comment-bar label.round { cursor: pointer; }
+.preview-modal { width: min(94vw, 420px); }
+.preview-post {
+  margin-top: 12px; padding: 13px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: #fffcf7;
+}
+.preview-post h3 { margin-top: 7px; font-size: 17px; font-weight: 900; line-height: 1.35; }
+.preview-post p { margin-top: 5px; color: var(--soft); font-size: 10.5px; line-height: 1.7; white-space: pre-wrap; }
+.preview-media { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.preview-media img { width: 82px; height: 82px; object-fit: cover; border-radius: 8px; }
+.preview-offer {
+  margin-top: 9px; padding: 8px 9px;
+  border: 1px dashed #e9b4a4; border-radius: 8px;
+  background: #fff6ef; display: grid; gap: 3px;
+  color: #7a6a60; font-size: 9px;
+}
+.preview-offer b { color: var(--red-dark); font-size: 13px; }
+.preview-meta { margin-top: 9px; color: #a18e7a; font-size: 8.5px; }

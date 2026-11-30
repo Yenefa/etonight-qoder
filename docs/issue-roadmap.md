@@ -2,7 +2,7 @@
 
 > **2026-11-25 更新：#9 发布阻塞已关闭，社区后端已移植到 Sites；#11 继续跟踪生产 Secrets/Storage/真机验收。** 最新基线：70/70 浏览器（Python）、65/70 Sites（社区 2 项 + 后台导出 3 项本地专属跳过）、30 项 Python、13 项 Sites 向量、11 项数据测试；公网 health 56 条、`/community.html` 与 `/admin.html` 200、`live.mjs` 20/20。剩余：Resend Key/发件域、`ADMIN_PASSCODE`、Storage 与真机拍照。
 
-> **2026-11-25 更新：饭搭子社区本地 MVP 完成**：`/community` 信息流/详情/发布器/我的/公约、`/admin/community` 审核/举报/商家/申诉/审计；商家不能删评、P0/P1 先隐藏、48h 申诉、商家内容 ≤30%。feed 独立基线：Python 38/38、Playwright 71/71、Sites 向量 13/13；合并 main 后：Python 86/86、浏览器 101 通过 + 1 跳过、Sites 29/29。**Sites 云函数版社区、真实邮件/Storage、真机拍照仍未接**；旧 #3–#10 的本地共建闭环仍保留在 `/contribute` 与 `/admin`。
+> **2026-11-25 更新：饭搭子社区本地 MVP 完成**：`/community` 信息流/详情/发布器/我的/公约、`/admin/community` 审核/举报/商家/申诉/审计；商家不能删评、P0/P1 先隐藏、48h 申诉、商家内容 ≤30%。feed 独立基线：Python 38/38、Playwright 71/71、Sites 向量 13/13；合并 main 后：Python 88/88、浏览器 104 通过 + 1 跳过、Sites 29/29；2026-11-30 补齐评论图片/排序、发布预览、管理台上下文/筛选/健康图、动态徽标与 30 天禁言。**Sites 云函数版社区、真实邮件/Storage、真机拍照仍未接**；旧 #3–#10 的本地共建闭环仍保留在 `/contribute` 与 `/admin`。
 
 ## 1. 现状与总判断
 

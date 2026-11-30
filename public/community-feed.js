@@ -62,6 +62,9 @@
     q: "",
     posts: [],
     feedError: "",
+    feedStats: null,
+    detailPostId: "",
+    detailSort: "latest",
     showCampus: false,
     searchOpen: false,
     composerType: "user_review",
@@ -342,9 +345,25 @@
     `;
   }
 
-  function offerHtml(offer, status) {
+  function offerHtml(offer, status, structured = false) {
     const original = offer.originalPrice ? `<small>原价 ${money(offer.originalPrice)}</small>` : "";
     const showQuota = offer.quotaPerDay && !String(offer.usage || "").includes("限");
+    if (structured) {
+      return `
+        <div class="offer-strip offer-structured">
+          <div class="offer-top">
+            <span class="offer-price">${money(offer.price)} / 份 ${original}</span>
+            ${status === "published" ? `<span class="offer-stamp">平台已审核</span>` : ""}
+          </div>
+          <div class="offer-deal">${esc(offer.dealTitle)}</div>
+          <div class="offer-detail-rows">
+            <div><span>时间</span><b>${fmtWindow(offer.validFrom, offer.validUntil)}</b></div>
+            <div><span>限量</span><b>${offer.quotaPerDay ? `每天限 ${offer.quotaPerDay} 份` : "以商家说明为准"}</b></div>
+            <div><span>用法</span><b>${esc(offer.usage)}</b></div>
+          </div>
+        </div>
+      `;
+    }
     return `
       <div class="offer-strip">
         <div class="offer-top">
@@ -383,11 +402,17 @@
       if (state.q) params.set("q", state.q);
       const data = await api(`/community/feed?${params.toString()}`, { auth: Boolean(state.token) });
       state.posts = data.posts || [];
+      state.feedStats = data.stats || null;
       state.feedError = "";
     } catch (error) {
       state.posts = [];
+      state.feedStats = null;
       state.feedError = error.message;
     }
+    const stats = state.feedStats || {};
+    const statsNote = (stats.suggestionsAdopted || stats.newVendors)
+      ? `<b>本周 ${stats.suggestionsAdopted || 0} 条建议被采纳</b> · ${stats.newVendors || 0} 家新摊入驻`
+      : `<b>真店真人</b> · 说清优惠 · 友善吐槽`;
     const content = `
       ${topbar(true)}
       <div class="community-head">
@@ -399,7 +424,7 @@
       </div>
       ${tabs()}
       <div class="community-note">
-        <span><b>真店真人</b> · 说清优惠 · 友善吐槽</span>
+        <span>${statsNote}</span>
         <a href="/community/rules">社区公约 →</a>
       </div>
       ${state.searchOpen ? searchRow() : ""}
@@ -430,6 +455,7 @@
         <div class="main">
           <div class="name">${esc(comment.author.nickname)} <span>· ${fmtTime(comment.createdAt)}</span></div>
           <p class="text">${esc(comment.body)}</p>
+          ${(comment.media || []).length ? `<div class="comment-media">${comment.media.map((item) => `<img src="${esc(safeUrl(item.url))}" alt="" loading="lazy" />`).join("")}</div>` : ""}
           ${comment.kind === "suggestion" ? commentStatus(comment) : ""}
           ${comment.merchantReply ? `<div class="mini-reply"><b>商家回复：</b>${esc(comment.merchantReply)}</div>` : ""}
           <div class="foot">
@@ -458,12 +484,14 @@
     return `https://uri.amap.com/marker?position=${encodeURIComponent(c.longitude)},${encodeURIComponent(c.latitude)}&name=${encodeURIComponent(vendor.name || "店铺")}`;
   }
 
-  async function renderDetail(postId) {
+  async function renderDetail(postId, sort = state.detailSort || "latest") {
     document.title = "帖子详情 · 饭搭子社区";
+    state.detailPostId = postId;
+    state.detailSort = ["latest", "helpful", "images"].includes(sort) ? sort : "latest";
     renderApp(loadingShell("正在打开帖子…"), { nav: false });
     let post;
     try {
-      const data = await api(`/community/posts/${encodeURIComponent(postId)}`, { auth: Boolean(state.token) });
+      const data = await api(`/community/posts/${encodeURIComponent(postId)}?commentSort=${encodeURIComponent(state.detailSort)}`, { auth: Boolean(state.token) });
       post = data.post;
     } catch (error) {
       renderApp(pageError(error.message), { nav: true });
@@ -510,7 +538,7 @@
         <h1 class="detail-title">${esc(post.title)}</h1>
         <p class="detail-body">${esc(post.body)}</p>
         ${media.length ? `<div class="detail-media ${mediaClass(media.length)}">${media.slice(0, 3).map((item) => `<img src="${esc(safeUrl(item.url))}" alt="" loading="lazy" />`).join("")}</div>` : ""}
-        ${post.offer ? offerHtml(post.offer, post.status) : ""}
+        ${post.offer ? offerHtml(post.offer, post.status, true) : ""}
         <div class="action-row">
           ${isMerchant
             ? `<button class="btn btn-primary" type="button" data-action="want" data-id="${esc(post.id)}">${ico("heart", 15)} ${post.viewer.wanted ? "已想吃" : "想吃"} · ${post.wantCount}</button>`
@@ -532,7 +560,9 @@
         ${post.suggestionStatus ? `<div class="suggestion-line"><span class="status-pill ${post.suggestionStatus}">建议${esc(STATUS_LABEL[post.suggestionStatus] || post.suggestionStatus)}</span>${suggestionSetter}${merchantReplyButton ? "" : ""}</div>` : ""}
         <div class="comments-head">
           <strong>同学反馈 ${post.commentCount}</strong>
-          <div class="chips"><span>最新</span><span>带图</span></div>
+          <div class="chips comment-sort">
+            ${[["latest", "最新"], ["helpful", "最有帮助"], ["images", "带图"]].map(([key, label]) => `<button type="button" data-action="comment-sort" data-sort="${key}" class="${state.detailSort === key ? "active" : ""}">${label}</button>`).join("")}
+          </div>
         </div>
         ${post.comments.length ? post.comments.map(commentHtml).join("") : `<div class="empty">还没有评论。你可以说点真实的，或者给商家提个建议。</div>`}
         <div class="community-footnote">${post.offer || post.type.startsWith("merchant_") ? "优惠由商家提供，平台已核验发布者身份与价格字段。若现场价格不符，点右上角举报“虚假优惠”，我们会优先处理。" : "这是同学的个人体验，不代表平台结论；商家回复不等于平台背书。"}</div>
@@ -544,6 +574,8 @@
             <option value="comment">评论</option>
             <option value="suggestion">提建议</option>
           </select>
+          <label class="round" for="comment-photos" aria-label="添加图片" title="添加图片">${ico("camera", 16)}</label>
+          <input id="comment-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
           <button class="round send" type="submit" aria-label="发送评论">${ico("send", 16)}</button>
         </form>
       ` : `
@@ -759,7 +791,7 @@
       <div class="composer-top">
         <a class="icon-btn" href="/community" aria-label="关闭">${ico("close", 17)}</a>
         <span class="title">发布动态</span>
-        <span style="width:34px"></span>
+        <button class="preview-btn" type="button" data-action="preview-post">预览</button>
       </div>
       <div class="composer-wrap">
         ${state.merchant && isMerchantType ? merchantIdentity() : ""}
@@ -957,6 +989,42 @@
     setTimeout(() => document.getElementById("login-email")?.focus(), 30);
   }
 
+  function openPostPreview() {
+    const draft = ensureDraft();
+    const type = selectedType();
+    const isMerchantType = type.startsWith("merchant_");
+    const typeLabel = [...MERCHANT_TYPES, ...USER_TYPES].find(([key]) => key === type)?.[1] || type;
+    const photos = state.photos || [];
+    const offer = type === "merchant_offer" ? `
+      <div class="preview-offer">
+        <b>${esc(draft.dealTitle || "未填写优惠内容")}</b>
+        <span>${draft.price === "" ? "—" : `¥${esc(draft.price)}`} / 份${draft.originalPrice ? ` · 原价 ¥${esc(draft.originalPrice)}` : ""}</span>
+        <span>${esc(draft.validFrom || "")} → ${esc(draft.validUntil || "")}</span>
+        <span>${draft.quotaPerDay ? `每天限 ${esc(draft.quotaPerDay)} 份` : "未设每日限量"} · ${esc(draft.usage || "未填写使用说明")}</span>
+      </div>
+    ` : "";
+    modalRoot.innerHTML = `
+      <div class="modal-layer" data-modal="preview">
+        <div class="modal-card preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+          <button class="modal-close" type="button" data-action="modal-close" aria-label="关闭">${ico("close", 15)}</button>
+          <h2 id="preview-title">发布预览</h2>
+          <div class="preview-post">
+            <span class="type-pill ${type}">${esc(typeLabel)}</span>
+            <h3>${esc(draft.title || "还没写标题")}</h3>
+            <p>${esc(draft.body || "还没写正文")}</p>
+            ${photos.length ? `<div class="preview-media">${photos.map((photo) => `<img src="${esc(safeUrl(photo.url))}" alt="" />`).join("")}</div>` : ""}
+            ${offer}
+            ${isMerchantType ? `<div class="preview-meta">将以认证商家身份发布；首 3 条内容先审后发。</div>` : `<div class="preview-meta">将以同学个人体验发布；请确保内容真实。</div>`}
+          </div>
+          <div class="modal-actions">
+            <button class="btn btn-secondary" type="button" data-action="modal-close">继续编辑</button>
+            <button class="btn btn-primary" type="button" data-action="preview-submit">${isMerchantType ? "提交审核" : "发布"}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function openReport(type, id) {
     state.reportTarget = { type, id };
     modalRoot.innerHTML = `
@@ -1006,6 +1074,20 @@
   async function handleAction(action, el) {
     try {
       if (action === "login") return openLogin();
+      if (action === "comment-sort") {
+        state.detailSort = el.dataset.sort || "latest";
+        return renderDetail(state.detailPostId, state.detailSort);
+      }
+      if (action === "preview-post") {
+        captureDraft();
+        return openPostPreview();
+      }
+      if (action === "preview-submit") {
+        closeModal();
+        const form = document.getElementById("composer-form");
+        if (form) return submitComposer(form);
+        return;
+      }
       if (action === "logout") {
         setToken("");
         state.my = null;
@@ -1225,8 +1307,21 @@
     const kind = form.querySelector("#comment-kind")?.value || "comment";
     if (!body) return toast("先写两句再发", "error");
     const postId = form.dataset.postId;
+    const photoIds = [];
+    const accepted = ["image/jpeg", "image/png", "image/webp"];
     try {
-      await api(`/community/posts/${encodeURIComponent(postId)}/comments`, { method: "POST", body: { body, kind } });
+      const files = Array.from(form.querySelector("#comment-photos")?.files || []).slice(0, 3);
+      for (const file of files) {
+        if (!accepted.includes(file.type)) return toast(`${file.name} 不是 JPG/PNG/WebP`, "error");
+        if (file.size > 1_500_000) return toast(`${file.name} 超过 1.5MB`, "error");
+        const data = await fileToBase64(file);
+        const result = await api("/uploads", {
+          method: "POST",
+          body: { name: file.name, type: file.type, data },
+        });
+        photoIds.push(result.photo.id);
+      }
+      await api(`/community/posts/${encodeURIComponent(postId)}/comments`, { method: "POST", body: { body, kind, photoIds } });
       rememberScroll();
       toast("已发布", "ok");
       await route();

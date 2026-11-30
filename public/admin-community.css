@@ -235,3 +235,50 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .kpi strong { font-size: 22px; }
   .review-actions .btn { flex: 1; }
 }
+
+/* design parity additions */
+.queue-search {
+  display: flex; gap: 6px; padding: 0 15px 10px;
+}
+.queue-search input {
+  flex: 1; height: 30px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: #fffdf8; color: var(--ink); font-size: 9px;
+}
+.queue-search button {
+  padding: 0 10px; border-radius: 999px;
+  background: #f6ecdd; color: #8f7d6d; font-size: 8px;
+}
+.review-context {
+  display: grid; gap: 6px; margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.context-block {
+  padding: 8px 9px; border: 1px solid #f0e6da; border-radius: 8px;
+  background: #fffdf8; font-size: 8.5px; color: var(--soft); line-height: 1.6;
+}
+.context-block h4 {
+  margin-bottom: 3px; color: var(--ink); font-size: 8.5px; font-weight: 850;
+}
+.context-list { display: grid; gap: 2px; margin-top: 4px; }
+.context-list span { color: #7a6a60; font-size: 8px; }
+.health-bars {
+  display: flex; align-items: flex-end; gap: 8px;
+  min-height: 72px; padding: 8px 15px 12px;
+}
+.health-bars-legend {
+  display: grid; gap: 3px; align-self: flex-start;
+  color: var(--muted); font-size: 7px;
+}
+.health-bars-legend i {
+  display: inline-block; width: 6px; height: 6px; border-radius: 2px; margin-right: 3px;
+}
+.health-day { display: grid; gap: 4px; justify-items: center; flex: 1; }
+.health-day > span { color: var(--muted); font-size: 7px; white-space: nowrap; }
+.health-bar-pair { display: flex; gap: 2px; align-items: flex-end; height: 48px; }
+.health-bar-pair i { width: 5px; border-radius: 3px 3px 1px 1px; display: block; }
+.bar-posts { background: #f08a7a; }
+.bar-actions { background: #87a98b; }
+@media (max-width: 760px) {
+  .review-context { grid-template-columns: 1fr; }
+}
